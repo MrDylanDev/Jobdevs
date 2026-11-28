@@ -88,6 +88,11 @@ class Disputa(models.Model):
     class Meta:
         db_table = 'disputas'
         ordering = ['-fecha_creacion']
+        indexes = [
+            models.Index(fields=['estado', '-fecha_creacion'], name='disputas_est_fecha_idx'),
+            models.Index(fields=['proyecto', 'estado'], name='disputas_proy_est_idx'),
+            models.Index(fields=['iniciado_por', '-fecha_creacion'], name='disputas_ini_fecha_idx'),
+        ]
 
     def __str__(self):
         return f"Disputa #{self.pk} - {self.proyecto_id} ({self.get_estado_display()})"

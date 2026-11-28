@@ -318,6 +318,7 @@ class TestDashboardAccess:
 def test_dev_dashboard_muestra_chat_de_postulacion_en_negociacion(dev_client, desarrollador_user, db):
     from django.urls import reverse
 
+    from contrataciones.models import ContratoDigital
     from postulaciones.models import Postulacion
     from proyectos.models import Proyecto
     from usuarios.models import Usuario
@@ -328,9 +329,10 @@ def test_dev_dashboard_muestra_chat_de_postulacion_en_negociacion(dev_client, de
     proyecto = Proyecto.objects.create(
         empresa=empresa, titulo="Proyecto Negociacion Test", estado="publicado"
     )
-    Postulacion.objects.create(
+    postulacion = Postulacion.objects.create(
         proyecto=proyecto, desarrollador=desarrollador_user, estado="en_negociacion"
     )
+    ContratoDigital.objects.create(postulacion=postulacion)
 
     response = dev_client.get(reverse('dashboard_desarrollador'))
     assert response.status_code == 200
@@ -343,6 +345,49 @@ def test_dev_dashboard_muestra_chat_de_postulacion_en_negociacion(dev_client, de
     assert f'data-receptor="{empresa.id}"' in content
     assert f'data-proyecto="{proyecto.id}"' in content
     assert "En Negociación" in content
+
+
+def test_dev_dashboard_get_is_idempotent_and_annotates_vacantes(dev_client, desarrollador_user, db):
+    """GET /desarrollador/dashboard/ must not mutate ContratoDigital and must annotate disponibles_anotadas."""
+    from django.urls import reverse
+
+    from contrataciones.models import ContratoDigital
+    from postulaciones.models import Postulacion
+    from proyectos.models import Proyecto
+    from usuarios.models import Usuario
+
+    empresa = Usuario.objects.create_user(
+        username="emp_idemp", email="emp_idemp@test.local", rol="empresa", estado="activo"
+    )
+    proyecto_nego = Proyecto.objects.create(
+        empresa=empresa, titulo="Proyecto Sin Contrato", estado="publicado", vacantes=1
+    )
+    Postulacion.objects.create(
+        proyecto=proyecto_nego, desarrollador=desarrollador_user, estado="en_negociacion"
+    )
+    proyecto_abierto = Proyecto.objects.create(
+        empresa=empresa, titulo="Proyecto Disponible", estado="publicado", vacantes=2
+    )
+    proyecto_lleno = Proyecto.objects.create(
+        empresa=empresa, titulo="Proyecto Lleno", estado="publicado", vacantes=1
+    )
+    otro_dev = Usuario.objects.create_user(
+        username="otro_dev_idemp", email="otro_dev@test.local", rol="desarrollador", estado="activo"
+    )
+    Postulacion.objects.create(
+        proyecto=proyecto_lleno, desarrollador=otro_dev, estado="en_negociacion"
+    )
+
+    response = dev_client.get(reverse('dashboard_desarrollador'))
+    assert response.status_code == 200
+    assert not ContratoDigital.objects.filter(postulacion__proyecto=proyecto_nego).exists()
+
+    explorar = response.context['proyectos_explorar']
+    explorar_ids = [p.id for p in explorar]
+    assert proyecto_abierto.id in explorar_ids
+    assert proyecto_lleno.id not in explorar_ids
+    abierto_obj = next(p for p in explorar if p.id == proyecto_abierto.id)
+    assert getattr(abierto_obj, 'disponibles_anotadas', None) == 2
 
 def test_dev_dashboard_muestra_boton_firmar_contrato_digital_en_negociacion(dev_client, desarrollador_user, db):
     """SCRUM-203: El dashboard del desarrollador muestra el botón y enlace para firmar el contrato digital."""

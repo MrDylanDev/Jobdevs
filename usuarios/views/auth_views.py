@@ -9,19 +9,23 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db.models import Q
+from django.db import transaction
+from django.db.models import F, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_http_methods
 
 logger = logging.getLogger(__name__)
 
+from ..decorators import api_ratelimit
 from ..models import Usuario
 from ..utils import invalidar_sesiones_activas_usuario
 
 
+@api_ratelimit(max_requests=20, window_seconds=60, methods=('POST',))
 def login_view(request):
     if request.method == 'POST':
         identificador = (request.POST.get('email') or request.POST.get('username') or '').strip()
@@ -71,20 +75,24 @@ def login_view(request):
         # authenticate() ejecutó exactamente un ciclo criptográfico (hasher real o dummy).
         # Si el usuario existe en DB, incrementamos intentos fallidos y bloqueamos al llegar a 5,
         # pero NUNCA exponemos la existencia de la cuenta ni el conteo en el mensaje de error.
-        user_to_check = Usuario.objects.filter(
-            Q(email__iexact=identificador) | Q(username__iexact=identificador)
-        ).first()
-        if user_to_check:
-            user_to_check.intentos_fallidos += 1
-            if user_to_check.intentos_fallidos >= 5:
-                # Solo marcar bloqueado_por_intentos si la cuenta no estaba ya suspendida administrativamente
-                if user_to_check.estado not in ('suspendido', 'inactivo'):
-                    user_to_check.bloqueado_por_intentos = True
-                user_to_check.estado = 'suspendido'
-                user_to_check.is_active = False  # Bloquear a nivel Django
-                user_to_check.save(update_fields=['intentos_fallidos', 'estado', 'is_active', 'bloqueado_por_intentos'])
-            else:
-                user_to_check.save(update_fields=['intentos_fallidos'])
+        with transaction.atomic():
+            user_to_check = (
+                Usuario.objects.select_for_update()
+                .filter(Q(email__iexact=identificador) | Q(username__iexact=identificador))
+                .first()
+            )
+            if user_to_check:
+                Usuario.objects.filter(pk=user_to_check.pk).update(
+                    intentos_fallidos=F('intentos_fallidos') + 1
+                )
+                user_to_check.refresh_from_db(fields=['intentos_fallidos', 'estado', 'is_active', 'bloqueado_por_intentos'])
+                if user_to_check.intentos_fallidos >= 5:
+                    # Solo marcar bloqueado_por_intentos si la cuenta no estaba ya suspendida administrativamente
+                    if user_to_check.estado not in ('suspendido', 'inactivo'):
+                        user_to_check.bloqueado_por_intentos = True
+                    user_to_check.estado = 'suspendido'
+                    user_to_check.is_active = False  # Bloquear a nivel Django
+                    user_to_check.save(update_fields=['estado', 'is_active', 'bloqueado_por_intentos'])
 
         messages.error(request, "Correo o contraseña incorrectos.")
         return redirect('inicio')
@@ -96,10 +104,8 @@ def login_view(request):
         return redirect(f'/?login=1&next={quote(next_url, safe="/")}')
     return redirect('/?login=1')
 
-from django.views.decorators.http import require_http_methods
 
-
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["POST"])
 def logout_view(request):
     logout(request)
     return redirect('inicio')
@@ -114,6 +120,8 @@ def api_sesion(request):
         )
     return JsonResponse({'ok': True, 'usuario_id': request.user.id})
 
+
+@api_ratelimit(max_requests=10, window_seconds=60, methods=('POST',))
 def recuperar_view(request):
     if request.method == 'POST':
         quiere_json = (

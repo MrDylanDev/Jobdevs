@@ -25,17 +25,23 @@ def requiere_usuario_activo(view_func):
     return _wrapped_view
 
 
-def api_ratelimit(max_requests=60, window_seconds=60):
+def api_ratelimit(max_requests=60, window_seconds=60, methods=None):
     """
     Limita la tasa de peticiones a un endpoint de API usando la cache de Django de forma atómica.
     Retorna 429 Too Many Requests si se excede el límite dentro de la ventana de tiempo.
     Usa X-Real-IP (sobreescrito por proxy inverso) para evitar spoofing vía X-Forwarded-For.
     Utiliza buckets temporales fijos en la clave para garantizar una ventana exacta independientemente
     del backend de caché (como DatabaseCache) y calcular Retry-After con precisión.
+    Si se especifica `methods` (ej. ('POST',)), solo limita esos métodos HTTP.
     """
+    allowed_methods = {m.upper() for m in methods} if methods else None
+
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped_view(request, *args, **kwargs):
+            if allowed_methods is not None and request.method.upper() not in allowed_methods:
+                return view_func(request, *args, **kwargs)
+
             # Priorizar HTTP_X_REAL_IP (sobreescrito por Nginx) sobre REMOTE_ADDR.
             # Evitar HTTP_X_FORWARDED_FOR ya que puede ser manipulado por el cliente.
             ip = request.META.get('HTTP_X_REAL_IP') or request.META.get('REMOTE_ADDR') or '127.0.0.1'

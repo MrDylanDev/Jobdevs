@@ -288,25 +288,76 @@ class TestLoginView:
         empresa_user.refresh_from_db()
         assert empresa_user.intentos_fallidos == initial + 1
 
+    def test_login_post_rate_limited_after_20_requests(self, client):
+        """POST /login/ returns 429 with Retry-After once rate limit is exceeded."""
+        from django.core.cache import cache
+
+        cache.clear()
+        for _ in range(20):
+            resp = client.post(
+                reverse('login'),
+                {'username': 'nobody', 'password': 'bad'},
+                REMOTE_ADDR='10.0.0.55',
+            )
+            assert resp.status_code == 302
+        blocked = client.post(
+            reverse('login'),
+            {'username': 'nobody', 'password': 'bad'},
+            REMOTE_ADDR='10.0.0.55',
+        )
+        assert blocked.status_code == 429
+        assert 'Retry-After' in blocked
+        # GET redirect is not blocked by POST rate limit
+        get_resp = client.get(reverse('login'), REMOTE_ADDR='10.0.0.55')
+        assert get_resp.status_code == 302
+
 
 class TestLogoutView:
     """Tests for logout_view at /logout/"""
 
-    def test_logout_redirects_to_inicio(self, auth_client):
-        """Logout clears session and redirects."""
+    def test_logout_get_not_allowed(self, auth_client):
+        """GET /logout/ is rejected to prevent CSRF-triggered logouts."""
         response = auth_client.get(reverse('logout'))
+        assert response.status_code == 405
+
+    def test_logout_redirects_to_inicio(self, auth_client):
+        """POST logout clears session and redirects."""
+        response = auth_client.post(reverse('logout'))
         assert response.status_code == 302
         assert response.url == reverse('inicio')
 
     def test_logout_clears_session(self, auth_client, client):
-        """After logout, dashboard is inaccessible."""
-        auth_client.get(reverse('logout'))
+        """After POST logout, dashboard is inaccessible."""
+        auth_client.post(reverse('logout'))
         response = client.get(reverse('dashboard_empresa'))
         assert response.status_code == 302  # Redirects to login
 
 
 class TestRecoveryView:
     """Tests for recuperar_view at /recuperar/"""
+
+    @pytest.fixture(autouse=True)
+    def _clear_rate_limit_cache(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    def test_recovery_post_rate_limited_after_10_requests(self, client):
+        """POST /recuperar/ returns 429 after 10 requests in 60s."""
+        for _ in range(10):
+            resp = client.post(
+                reverse('recuperar'),
+                {'email': 'nobody@example.com'},
+                REMOTE_ADDR='10.0.0.66',
+            )
+            assert resp.status_code == 302
+        blocked = client.post(
+            reverse('recuperar'),
+            {'email': 'nobody@example.com'},
+            REMOTE_ADDR='10.0.0.66',
+        )
+        assert blocked.status_code == 429
+        assert 'Retry-After' in blocked
 
     def test_recovery_get_redirects_to_landing(self, client):
         """GET /recuperar/ redirects to landing with login param."""

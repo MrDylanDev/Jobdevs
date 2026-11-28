@@ -72,7 +72,10 @@
 
     <hr class="sidebar-sep" style="margin-top:auto;">
     <div style="padding:12px;">
-      <a class="nav-item danger" href="{% url 'logout' %}"><i data-lucide="log-out"></i><span>Cerrar Sesión</span></a>
+      <form method="post" action="{% url 'logout' %}" style="margin:0;">
+        {% csrf_token %}
+        <button type="submit" class="nav-item danger" style="width:100%; background:none; border:none; cursor:pointer; text-align:left;"><i data-lucide="log-out"></i><span>Cerrar Sesión</span></button>
+      </form>
     </div>
   </aside>
 

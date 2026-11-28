@@ -23,6 +23,10 @@ class Avance(models.Model):
 
     class Meta:
         db_table = 'avances'
+        indexes = [
+            models.Index(fields=['proyecto', 'estado'], name='avances_proy_estado_idx'),
+            models.Index(fields=['desarrollador', '-fecha_hora'], name='avances_dev_fecha_idx'),
+        ]
 
     def __str__(self):
         return f"Avance: {self.entregable.titulo} - {self.proyecto.titulo}"

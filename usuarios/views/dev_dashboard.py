@@ -1,7 +1,20 @@
+from datetime import datetime
+
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Count, FloatField, Prefetch, Q, Value
-from django.db.models.functions import Coalesce
+from django.db.models import (
+    Avg,
+    Count,
+    F,
+    FloatField,
+    IntegerField,
+    OuterRef,
+    Prefetch,
+    Q,
+    Subquery,
+    Value,
+)
+from django.db.models.functions import Coalesce, TruncMonth
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -217,11 +230,6 @@ def dashboard_desarrollador(request):
             })
             proyectos_v_ids.add(post.proyecto_id)
 
-    # Asegurar que cualquier postulación en negociación tenga su contrato digital asociado
-    for post_nego in mis_postulaciones.filter(estado='en_negociacion').exclude(proyecto__estado__in=['finalizado', 'inactivo', 'rechazado']):
-        if not hasattr(post_nego, 'contrato_digital'):
-            ContratoDigital.objects.get_or_create(postulacion=post_nego)
-
     mis_contratos_digitales_todos = ContratoDigital.objects.filter(
         postulacion__desarrollador=request.user
     ).select_related(
@@ -264,26 +272,58 @@ def dashboard_desarrollador(request):
     notificaciones_recientes, notificaciones_pendientes_count = get_notificaciones_context(request.user.id)
 
     # Proyectos para la sección integrada de Explorar (RF 3.1.1)
-    proyectos_explorar_qs = Proyecto.objects.filter(
-        (Q(estado='publicado') | Q(estado='en_desarrollo')),
-        (Q(fecha_limite__isnull=True) | Q(fecha_limite__gte=timezone.now().date()))
-    ).exclude(
-        id__in=proyectos_con_accion
-    ).select_related('empresa', 'empresa__perfil_empresa', 'categoria').annotate(
-        num_postulaciones=Count('postulaciones', distinct=True),
-        empresa_reputacion=Coalesce(Avg('empresa__valoraciones_como_empresa__puntuacion',
-            filter=Q(empresa__valoraciones_como_empresa__rol_evaluador='desarrollador')),
-            Value(0.0), output_field=FloatField())
-    ).order_by('-fecha_publicacion')
+    contratos_activos_sq = (
+        Contratacion.objects.filter(
+            proyecto_id=OuterRef('pk'), estado__in=('activa', 'en_disputa')
+        )
+        .values('proyecto_id')
+        .annotate(total=Count('*'))
+        .values('total')
+    )
+    negociaciones_sq = (
+        Postulacion.objects.filter(
+            proyecto_id=OuterRef('pk'), estado='en_negociacion'
+        )
+        .values('proyecto_id')
+        .annotate(total=Count('*'))
+        .values('total')
+    )
+    proyectos_explorar_qs = (
+        Proyecto.objects.filter(
+            (Q(estado='publicado') | Q(estado='en_desarrollo')),
+            (Q(fecha_limite__isnull=True) | Q(fecha_limite__gte=timezone.now().date())),
+        )
+        .exclude(id__in=proyectos_con_accion)
+        .select_related('empresa', 'empresa__perfil_empresa', 'categoria')
+        .annotate(
+            num_postulaciones=Count('postulaciones', distinct=True),
+            empresa_reputacion=Coalesce(
+                Avg(
+                    'empresa__valoraciones_como_empresa__puntuacion',
+                    filter=Q(empresa__valoraciones_como_empresa__rol_evaluador='desarrollador'),
+                ),
+                Value(0.0),
+                output_field=FloatField(),
+            ),
+            contratos_activos=Coalesce(
+                Subquery(contratos_activos_sq, output_field=IntegerField()), Value(0)
+            ),
+            negociaciones_abiertas=Coalesce(
+                Subquery(negociaciones_sq, output_field=IntegerField()), Value(0)
+            ),
+        )
+        .annotate(
+            disponibles_anotadas=F('vacantes')
+            - F('contratos_activos')
+            - F('negociaciones_abiertas'),
+        )
+        .filter(disponibles_anotadas__gt=0)
+        .order_by('-fecha_publicacion')
+    )
 
     from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
 
-    proyectos_explorar_todos = [
-        p for p in proyectos_explorar_qs
-        if p.vacantes_disponibles > 0
-    ]
-
-    paginator_explorar = Paginator(proyectos_explorar_todos, 15)
+    paginator_explorar = Paginator(proyectos_explorar_qs, 15)
     page_explorar_num = request.GET.get('page') or request.GET.get('page_explorar', 1)
 
     try:
@@ -352,29 +392,56 @@ def dashboard_desarrollador(request):
     from avances.models import Avance
     hoy_grafica = timezone.now().date()
     meses_nombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
+    ventana_meses = [
+        (
+            hoy_grafica.year - (1 if (hoy_grafica.month - i - 1) < 0 else 0),
+            (hoy_grafica.month - i - 1) % 12 + 1,
+        )
+        for i in range(5, -1, -1)
+    ]
+    inicio_ventana = timezone.make_aware(
+        datetime(ventana_meses[0][0], ventana_meses[0][1], 1)
+    )
+    avances_por_mes = {
+        (row['mes'].year, row['mes'].month): row['total']
+        for row in Avance.objects.filter(
+            desarrollador=request.user,
+            fecha_hora__gte=inicio_ventana,
+        )
+        .annotate(mes=TruncMonth('fecha_hora'))
+        .values('mes')
+        .annotate(total=Count('id'))
+        if row['mes'] is not None
+    }
+    posts_por_mes = {
+        (row['mes'].year, row['mes'].month): row['total']
+        for row in mis_postulaciones.filter(fecha__gte=inicio_ventana)
+        .annotate(mes=TruncMonth('fecha'))
+        .values('mes')
+        .annotate(total=Count('id'))
+        if row['mes'] is not None
+    }
+    valoraciones_por_mes = {
+        (row['mes'].year, row['mes'].month): row['promedio']
+        for row in Valoracion.objects.filter(
+            desarrollador=request.user,
+            rol_evaluador='empresa',
+            fecha__gte=inicio_ventana,
+        )
+        .annotate(mes=TruncMonth('fecha'))
+        .values('mes')
+        .annotate(promedio=Avg('puntuacion'))
+        if row['mes'] is not None
+    }
+
     serie_puntos = []
     total_hitos_6m = 0
     total_posts_6m = 0
 
-    for i in range(5, -1, -1):
-        m = (hoy_grafica.month - i - 1) % 12 + 1
-        y = hoy_grafica.year - ((hoy_grafica.month - i - 1) // 12 * -1 if (hoy_grafica.month - i - 1) < 0 else 0)
-        c_avances = Avance.objects.filter(
-            desarrollador=request.user,
-            fecha_hora__year=y,
-            fecha_hora__month=m
-        ).count()
-        c_posts = mis_postulaciones.filter(
-            fecha__year=y,
-            fecha__month=m
-        ).count()
-
-        v_mes = Valoracion.objects.filter(
-            desarrollador=request.user,
-            rol_evaluador='empresa',
-            fecha__year=y,
-            fecha__month=m
-        ).aggregate(Avg('puntuacion'))['puntuacion__avg']
+    for y, m in ventana_meses:
+        c_avances = avances_por_mes.get((y, m), 0)
+        c_posts = posts_por_mes.get((y, m), 0)
+        v_mes = valoraciones_por_mes.get((y, m))
         calif_num = round(float(v_mes), 1) if v_mes else 0.0
 
         serie_puntos.append({

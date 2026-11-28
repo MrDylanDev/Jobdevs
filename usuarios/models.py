@@ -108,7 +108,6 @@ class PerfilEmpresa(models.Model):
     logo = models.ImageField(upload_to='perfiles/empresas/', blank=True, null=True)
     stack_interes = models.CharField(max_length=500, blank=True, null=True, help_text="Tecnologías o especialidades de interés separadas por comas")
     calificacion_promedio = models.DecimalField(max_digits=3, decimal_places=2, default=0.00)
-    stack_interes = models.CharField(max_length=500, blank=True, null=True, help_text="Tecnologías o especialidades de interés separadas por comas")
 
     # Verificación de identidad
     tipo_persona = models.CharField(max_length=20, choices=TIPO_PERSONA_CHOICES, default='juridica')

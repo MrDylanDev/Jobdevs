@@ -16,6 +16,11 @@ class LogAuditoria(models.Model):
     class Meta:
         db_table = 'logs_auditoria'
         verbose_name_plural = "Logs de Auditoría"
+        indexes = [
+            models.Index(fields=['-fecha_hora'], name='logs_aud_fecha_idx'),
+            models.Index(fields=['tabla_afectada', '-fecha_hora'], name='logs_aud_tabla_fecha_idx'),
+            models.Index(fields=['usuario', '-fecha_hora'], name='logs_aud_usr_fecha_idx'),
+        ]
 
     def save(self, *args, **kwargs):
         if not self._state.adding:
