@@ -7,6 +7,40 @@ from django.core.cache import cache
 from django.http import JsonResponse
 from django.shortcuts import redirect
 
+from config.http import espera_json
+
+
+def requiere_rol(
+    *roles,
+    allow_superuser=False,
+    json_response=False,
+    error_message='Acceso denegado.',
+    redirect_to='inicio',
+):
+    """
+    Restringe una vista a usuarios autenticados cuyo rol pertenezca a `roles`.
+    Responde 403 JSON cuando `json_response=True` o el cliente espera JSON;
+    en caso contrario redirige a `redirect_to`.
+    """
+    allowed = set(roles)
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped_view(request, *args, **kwargs):
+            user = getattr(request, 'user', None)
+            is_auth = bool(user and user.is_authenticated)
+            has_role = is_auth and (
+                getattr(user, 'rol', None) in allowed
+                or (allow_superuser and getattr(user, 'is_superuser', False))
+            )
+            if not has_role:
+                if json_response or espera_json(request):
+                    return JsonResponse({'error': error_message}, status=403)
+                return redirect(redirect_to)
+            return view_func(request, *args, **kwargs)
+        return _wrapped_view
+    return decorator
+
 
 def requiere_usuario_activo(view_func):
     """

@@ -58,15 +58,16 @@ class Proyecto(models.Model):
         ('presencial', 'Presencial'),
         ('hibrido', 'Híbrido'),
     ]
-    ESTADO = [
-        ('publicado', 'Publicado'),
-        ('en_desarrollo', 'En Desarrollo'),
-        ('en_revision', 'En Revisión'),
-        ('finalizado', 'Finalizado'),
-        ('rechazado', 'Rechazado'),
-        ('inactivo', 'Inactivo'),
-        ('en_disputa', 'En Disputa'),
-    ]
+    class Estado(models.TextChoices):
+        PUBLICADO = 'publicado', 'Publicado'
+        EN_DESARROLLO = 'en_desarrollo', 'En Desarrollo'
+        EN_REVISION = 'en_revision', 'En Revisión'
+        FINALIZADO = 'finalizado', 'Finalizado'
+        RECHAZADO = 'rechazado', 'Rechazado'
+        INACTIVO = 'inactivo', 'Inactivo'
+        EN_DISPUTA = 'en_disputa', 'En Disputa'
+
+    ESTADO = Estado.choices
 
     empresa = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='proyectos_empresa')
     titulo = models.CharField(max_length=200)

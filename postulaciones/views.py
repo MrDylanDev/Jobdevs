@@ -26,21 +26,17 @@ from .models import Postulacion
 logger = logging.getLogger(__name__)
 
 
+from config.http import es_htmx, espera_json
+
+
 def _espera_json(request):
     """Detecta peticiones asíncronas modernas vía Fetch (Accept: application/json) o XHR."""
-    return (
-        'application/json' in request.headers.get('Accept', '')
-        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or request.GET.get('format') == 'json'
-    )
+    return espera_json(request, allow_format_param=True)
 
 
 def _es_htmx(request):
     """Detecta peticiones HTMX que esperan HTML parcial (sin pedir JSON explícito)."""
-    return (
-        request.headers.get('HX-Request') == 'true'
-        and not _espera_json(request)
-    )
+    return es_htmx(request, allow_format_param=True)
 
 
 def _build_postulaciones_empresa_context(proyecto, estado_filtro='', programa='', ficha='', habilidad=''):

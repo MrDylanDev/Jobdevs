@@ -186,18 +186,8 @@ def notificaciones_stream(request):
     response['X-Accel-Buffering'] = 'no'
     return response
 
-def _espera_json(request):
-    return (
-        'application/json' in request.headers.get('Accept', '')
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    )
-
-
-def _es_htmx(request):
-    return (
-        request.headers.get('HX-Request') == 'true'
-        and not _espera_json(request)
-    )
+from config.http import es_htmx as _es_htmx
+from config.http import espera_json as _espera_json
 
 
 def _render_lista_notificaciones_htmx(request, toast_msg, toast_tipo='success'):

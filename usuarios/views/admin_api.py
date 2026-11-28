@@ -10,9 +10,10 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.dateparse import parse_date
 
+from config.http import es_htmx
 from logs.models import LogAuditoria
 
-from ..decorators import api_ratelimit
+from ..decorators import api_ratelimit, requiere_rol
 from ..models import Usuario
 from ..utils import invalidar_sesiones_activas_usuario
 
@@ -28,10 +29,13 @@ def invalidar_cache_administradores():
 
 
 @login_required
+@requiere_rol(
+    'administrador',
+    json_response=True,
+    error_message='Acceso denegado. Solo administradores pueden listar usuarios.',
+)
 @api_ratelimit(max_requests=60, window_seconds=60)
 def api_usuarios(request):
-    if request.user.rol != 'administrador':
-        return JsonResponse({'error': 'Acceso denegado. Solo administradores pueden listar usuarios.'}, status=403)
 
     q = (request.GET.get('q') or request.GET.get('search') or '').strip()
     rol = request.GET.get('rol', '').strip()
@@ -64,12 +68,7 @@ def api_usuarios(request):
     if fecha_hasta_parsed:
         qs = qs.filter(date_joined__date__lte=fecha_hasta_parsed)
 
-    es_htmx = (
-        request.headers.get('HX-Request') == 'true'
-        and request.GET.get('format') != 'json'
-        and 'application/json' not in request.headers.get('Accept', '')
-    )
-    if es_htmx:
+    if es_htmx(request, allow_format_param=True):
         usuarios_qs = list(qs.order_by('-date_joined', '-id'))
         return render(request, 'administrador/partials/_tabla_usuarios.html', {
             'usuarios': usuarios_qs,
@@ -102,11 +101,9 @@ def api_usuarios(request):
 
 
 @login_required
+@requiere_rol('administrador', json_response=True)
 @api_ratelimit(max_requests=60, window_seconds=60)
 def api_usuario_detalle(request, usuario_id):
-    if request.user.rol != 'administrador':
-        return JsonResponse({'error': 'Acceso denegado.'}, status=403)
-    
     if request.method != 'GET':
         return JsonResponse({'error': 'Método no permitido.'}, status=405)
 
@@ -123,11 +120,9 @@ def api_usuario_detalle(request, usuario_id):
 
 
 @login_required
+@requiere_rol('administrador', json_response=True)
 @api_ratelimit(max_requests=30, window_seconds=60)
 def api_crear_usuario(request):
-    if request.user.rol != 'administrador':
-        return JsonResponse({'error': 'Acceso denegado.'}, status=403)
-    
     if request.method != 'POST':
         return JsonResponse({'error': 'Método no permitido. Use POST.'}, status=405)
 
@@ -440,12 +435,7 @@ def api_auditoria(request):
         .order_by('tabla_afectada')
     )
 
-    es_htmx = (
-        request.headers.get('HX-Request') == 'true'
-        and request.GET.get('format') != 'json'
-        and 'application/json' not in request.headers.get('Accept', '')
-    )
-    if es_htmx:
+    if es_htmx(request, allow_format_param=True):
         return render(request, 'administrador/partials/_tabla_auditoria_logs.html', {
             'logs': page_obj,
             'page': page_obj.number,

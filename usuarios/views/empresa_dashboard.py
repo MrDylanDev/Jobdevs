@@ -6,7 +6,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Avg, Count, Prefetch, Q, Sum
 from django.db.models.functions import TruncDate, TruncMonth
 from django.http import JsonResponse
-from django.shortcuts import get_object_or_404, redirect, render
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
 from avances.models import Avance
@@ -17,7 +17,7 @@ from mensajes.models import Mensaje
 from postulaciones.models import Postulacion
 from proyectos.models import CategoriaSolucion, Entregable, Proyecto, Valoracion
 
-from ..decorators import requiere_usuario_activo
+from ..decorators import requiere_rol, requiere_usuario_activo
 from ..models import PerfilEmpresa, Usuario
 from ..utils import get_admin_id
 from ._helpers import get_notificaciones_context
@@ -94,17 +94,16 @@ def _build_inicio_activity_series(empresa_user, hoy=None):
 
 @login_required
 @requiere_usuario_activo
+@requiere_rol('empresa', json_response=True, error_message='No autorizado')
 def api_inicio_actividad_empresa(request):
     """Devuelve las series diarias reales de #inicio para actualización en vivo."""
-    if request.user.rol != 'empresa':
-        return JsonResponse({'error': 'No autorizado'}, status=403)
     return JsonResponse(_build_inicio_activity_series(request.user))
 
 
 @login_required
 @requiere_usuario_activo
+@requiere_rol('empresa')
 def dashboard_empresa(request):
-    if request.user.rol != 'empresa': return redirect('inicio')
     
     hoy = timezone.localdate()
     resumen_proyectos = Proyecto.objects.filter(empresa=request.user).aggregate(

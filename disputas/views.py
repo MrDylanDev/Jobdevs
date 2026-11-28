@@ -25,18 +25,22 @@ from .services import (
 ESTADOS_MENSAJERIA = ('abierta', 'en_mediacion')
 
 
+from config.http import es_htmx, espera_json
+
+
 def _quiere_json(request, allow_origen_dashboard=False):
-    return (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or 'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-        or (allow_origen_dashboard and request.POST.get('origen') == 'dashboard')
+    return espera_json(
+        request,
+        allow_format_param=True,
+        allow_origen_dashboard=allow_origen_dashboard,
     )
 
 
 def _es_htmx(request, allow_origen_dashboard=False):
-    return request.headers.get('HX-Request') == 'true' and not _quiere_json(
-        request, allow_origen_dashboard=allow_origen_dashboard
+    return es_htmx(
+        request,
+        allow_format_param=True,
+        allow_origen_dashboard=allow_origen_dashboard,
     )
 
 

@@ -6,11 +6,12 @@ from usuarios.models import Usuario
 
 
 class Avance(models.Model):
-    ESTADOS = [
-        ('pendiente', 'Pendiente de Revisión'),
-        ('aceptado', 'Aceptado'),
-        ('rechazado', 'Rechazado'),
-    ]
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente de Revisión'
+        ACEPTADO = 'aceptado', 'Aceptado'
+        RECHAZADO = 'rechazado', 'Rechazado'
+
+    ESTADOS = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='avances')
     desarrollador = models.ForeignKey(Usuario, on_delete=models.CASCADE, limit_choices_to={'rol': 'desarrollador'}, related_name='avances_realizados')
     entregable = models.ForeignKey('proyectos.Entregable', on_delete=models.CASCADE, db_column='entregable_id')

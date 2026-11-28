@@ -27,16 +27,15 @@ MAX_AVANCE_BYTES = 10 * 1024 * 1024  # 10 MB
 ESTADOS_PROYECTO_REVISABLES = ('en_desarrollo', 'en_revision')
 
 
+from config.http import es_htmx, espera_json
+
+
 def _es_ajax(request):
-    return (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or 'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-    )
+    return espera_json(request, allow_format_param=True)
 
 
 def _es_htmx(request):
-    return request.headers.get('HX-Request') == 'true' and not _es_ajax(request)
+    return es_htmx(request, allow_format_param=True)
 
 
 def _json_error(msg, status=400):

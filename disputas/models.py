@@ -8,12 +8,13 @@ from .validators import validar_evidencia_archivo
 
 
 class Disputa(models.Model):
-    ESTADO = [
-        ('abierta', 'Abierta'),
-        ('en_mediacion', 'En Mediación'),
-        ('resuelta', 'Resuelta'),
-        ('cancelada', 'Cancelada'),
-    ]
+    class Estado(models.TextChoices):
+        ABIERTA = 'abierta', 'Abierta'
+        EN_MEDIACION = 'en_mediacion', 'En Mediación'
+        RESUELTA = 'resuelta', 'Resuelta'
+        CANCELADA = 'cancelada', 'Cancelada'
+
+    ESTADO = Estado.choices
     RESOLUCION = [
         ('reanudar_proyecto', 'Reanudar Proyecto'),
         ('cancelar_contrato', 'Cancelar Contrato'),

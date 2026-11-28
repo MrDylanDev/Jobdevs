@@ -28,7 +28,7 @@ from mensajes.models import Mensaje
 from postulaciones.models import Postulacion
 from proyectos.models import CategoriaSolucion, Entregable, Proyecto, Valoracion
 
-from ..decorators import requiere_usuario_activo
+from ..decorators import requiere_rol, requiere_usuario_activo
 from ..forms import PerfilDesarrolladorForm
 from ..models import PerfilDesarrollador, Usuario
 from ..utils import get_admin_id
@@ -43,8 +43,8 @@ SECCIONES_DASHBOARD = {
 
 @login_required
 @requiere_usuario_activo
+@requiere_rol('desarrollador')
 def dashboard_desarrollador(request):
-    if request.user.rol != 'desarrollador': return redirect('inicio')
 
     promedio = Valoracion.objects.filter(desarrollador=request.user, rol_evaluador='empresa').aggregate(Avg('puntuacion'))['puntuacion__avg'] or 0
     p_comp = Contratacion.objects.filter(desarrollador=request.user, estado='finalizada').count()

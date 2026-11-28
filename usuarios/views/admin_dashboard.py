@@ -29,6 +29,7 @@ from django.utils import timezone
 from django.utils.dateparse import parse_date, parse_datetime
 from django.views.decorators.http import require_POST
 
+from config.http import es_htmx, htmx_toast_header
 from contrataciones.models import Contratacion, SolicitudCancelacion
 from disputas.models import Disputa
 from logs.models import LogAuditoria
@@ -59,21 +60,12 @@ from ._helpers import cached_or_compute, get_notificaciones_context
 
 
 def _es_htmx_request(request):
-    return (
-        request.headers.get('HX-Request') == 'true'
-        and request.GET.get('format') != 'json'
-        and 'application/json' not in request.headers.get('Accept', '')
-    )
+    return es_htmx(request, allow_format_param=True)
 
 
 def _htmx_admin_section_response(request, template_name, context, toast_tipo, toast_mensaje):
     response = render(request, template_name, context)
-    response['HX-Trigger'] = json.dumps({
-        'jobdevs:toast': {
-            'tipo': toast_tipo,
-            'mensaje': toast_mensaje,
-        }
-    })
+    response['HX-Trigger'] = htmx_toast_header(toast_mensaje, tipo=toast_tipo)
     return response
 
 

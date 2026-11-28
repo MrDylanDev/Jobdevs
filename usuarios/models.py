@@ -31,23 +31,25 @@ class Usuario(AbstractUser):
     fecha_nacimiento = models.DateField(null=True, blank=True)
     email = models.EmailField(max_length=150, unique=True)
     
+    class Rol(models.TextChoices):
+        EMPRESA = 'empresa', 'Empresa'
+        DESARROLLADOR = 'desarrollador', 'Desarrollador'
+        ADMINISTRADOR = 'administrador', 'Administrador'
+
+    class Estado(models.TextChoices):
+        ACTIVO = 'activo', 'Activo'
+        INACTIVO = 'inactivo', 'Inactivo'
+        SUSPENDIDO = 'suspendido', 'Suspendido'
+
     rol = models.CharField(
         max_length=20,
-        choices=[
-            ('empresa', 'Empresa'),
-            ('desarrollador', 'Desarrollador'),
-            ('administrador', 'Administrador'),
-        ],
-        default='desarrollador'
+        choices=Rol.choices,
+        default=Rol.DESARROLLADOR,
     )
     estado = models.CharField(
         max_length=20,
-        choices=[
-            ('activo', 'Activo'),
-            ('inactivo', 'Inactivo'),
-            ('suspendido', 'Suspendido'),
-        ],
-        default='activo'
+        choices=Estado.choices,
+        default=Estado.ACTIVO,
     )
     
     # Campos técnicos para recuperación y seguridad
