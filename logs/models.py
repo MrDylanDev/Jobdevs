@@ -39,16 +39,17 @@ class LogAuditoria(models.Model):
         return f"{self.fecha_hora} - {self.usuario.username if self.usuario else 'Sistema'}: {self.accion}"
 
 class CopiaSeguridad(models.Model):
-    ESTADO = [
-        ('exitoso', 'Exitoso'),
-        ('fallido', 'Fallido'),
-        ('pendiente', 'Pendiente'),
-    ]
+    class Estado(models.TextChoices):
+        EXITOSO = 'exitoso', 'Exitoso'
+        FALLIDO = 'fallido', 'Fallido'
+        PENDIENTE = 'pendiente', 'Pendiente'
+
+    ESTADO = Estado.choices
     ejecutado_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, blank=True, db_column='ejecutado_por')
     archivo_url = models.CharField(max_length=500)
     tamano_mb = models.DecimalField(max_digits=10, decimal_places=2, null=True, blank=True)
     fecha = models.DateTimeField(auto_now_add=True)
-    estado = models.CharField(max_length=15, choices=ESTADO, default='pendiente')
+    estado = models.CharField(max_length=15, choices=Estado.choices, default=Estado.PENDIENTE)
 
     class Meta:
         db_table = 'copias_seguridad'

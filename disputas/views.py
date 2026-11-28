@@ -12,6 +12,7 @@ from django.views.decorators.http import require_POST
 from contrataciones.models import Contratacion
 from notificaciones.models import Notificacion
 from proyectos.models import Proyecto
+from usuarios.decorators import requiere_rol
 from usuarios.models import Usuario
 
 from .models import Disputa, MensajeDisputa
@@ -445,9 +446,12 @@ def enviar_mensaje_disputa_view(request, disputa_id):
 
 @login_required
 @require_POST
+@requiere_rol(
+    'administrador',
+    raise_exception=True,
+    error_message='Solo un administrador puede resolver disputas.',
+)
 def resolver_disputa_view(request, disputa_id):
-    if request.user.rol != 'administrador':
-        raise PermissionDenied('Solo un administrador puede resolver disputas.')
 
     disputa = _get_disputa(disputa_id)
     resolucion = request.POST.get('resolucion', '').strip()

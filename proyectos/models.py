@@ -312,11 +312,12 @@ class ConfiguracionReputacion(models.Model):
 
 
 class Entregable(models.Model):
-    ESTADO_CHOICES = [
-        ('pendiente', 'Pendiente'),
-        ('en_revision', 'En Revisión'),
-        ('completado', 'Completado'),
-    ]
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente'
+        EN_REVISION = 'en_revision', 'En Revisión'
+        COMPLETADO = 'completado', 'Completado'
+
+    ESTADO_CHOICES = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='entregables', db_column='proyecto_id')
     equipo = models.ForeignKey('Equipo', on_delete=models.SET_NULL, null=True, blank=True, related_name='hitos', db_column='equipo_id')
     # SCRUM-309 (HU-E13): asignación individual del hito a un desarrollador concreto
@@ -330,7 +331,7 @@ class Entregable(models.Model):
     )
     titulo = models.CharField(max_length=200)
     descripcion = models.TextField(blank=True, null=True)
-    estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='pendiente')
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 
     class Meta:

@@ -8,14 +8,16 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Avg, Count, FloatField, Q, Value
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, JsonResponse
-from django.shortcuts import redirect, render
+from django.shortcuts import render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 
+from config.http import espera_json
 from contrataciones.models import Contratacion
 from logs.models import LogAuditoria
 from logs.pdf_reports import render_reporte_mensual_pdf, render_reporte_tabla_pdf
 from proyectos.models import Proyecto
+from usuarios.decorators import requiere_rol
 from usuarios.models import PerfilDesarrollador, PerfilEmpresa, Usuario
 
 MAX_EXPORT_AUDITORIA = 5000
@@ -171,10 +173,9 @@ def reporte_mensual_pdf(request):
     )
 
 @login_required
+@requiere_rol('administrador')
 def reporte_proyectos_csv(request):
     """Generar reporte detallado de proyectos en Excel"""
-    if request.user.rol != 'administrador':
-        return redirect('inicio')
 
     estado = request.GET.get('estado', '').strip()
     fecha_desde = request.GET.get('fecha_desde', '').strip()
@@ -266,10 +267,9 @@ def reporte_proyectos_csv(request):
     return response
 
 @login_required
+@requiere_rol('administrador')
 def reporte_aprendices_csv(request):
     """Generar reporte de desempeño de aprendices en CSV (SCRUM-177 / sin N+1)"""
-    if request.user.rol != 'administrador':
-        return redirect('inicio')
 
     fecha_desde = request.GET.get('fecha_desde', '').strip()
     fecha_hasta = request.GET.get('fecha_hasta', '').strip()
@@ -356,10 +356,9 @@ def reporte_aprendices_csv(request):
     return response
 
 @login_required
+@requiere_rol('administrador')
 def reporte_vista_impresion(request):
     """Vista optimizada para imprimir reportes generales"""
-    if request.user.rol != 'administrador':
-        return redirect('inicio')
 
     _registrar_auditoria_reporte(request.user, 'Vista de impresión de reportes')
     
@@ -372,10 +371,9 @@ def reporte_vista_impresion(request):
     return render(request, 'logs/reporte_impresion.html', context)
 
 @login_required
+@requiere_rol('administrador')
 def reporte_empresas_csv(request):
     """Generar reporte de todas las empresas en CSV (Excel) (SCRUM-177 / sin N+1)"""
-    if request.user.rol != 'administrador':
-        return redirect('inicio')
 
     fecha_desde = request.GET.get('fecha_desde', '').strip()
     fecha_hasta = request.GET.get('fecha_hasta', '').strip()
@@ -469,10 +467,9 @@ def reporte_empresas_csv(request):
 
 
 @login_required
+@requiere_rol('administrador')
 def reporte_auditoria_csv(request):
     """Generar reporte de registros de auditoría en CSV o PDF."""
-    if request.user.rol != 'administrador':
-        return redirect('inicio')
 
     tabla = request.GET.get('tabla', '').strip()
     fecha_desde = request.GET.get('fecha_desde', '').strip()
@@ -579,10 +576,9 @@ def reporte_auditoria_csv(request):
 
 
 @login_required
+@requiere_rol('administrador', raise_exception=True)
 def visor_logs_tecnicos(request):
     """SCRUM-317 (HU-A18): últimas líneas del log técnico, solo administradores."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     try:
         lineas = int(request.GET.get('lineas', 100))
@@ -603,7 +599,7 @@ def visor_logs_tecnicos(request):
     except OSError:
         lineas_leidas = ["(Archivo de log técnico jobdevs.log inicializándose...)"]
 
-    if request.GET.get('format') == 'json' or request.headers.get('x-requested-with') == 'XMLHttpRequest':
+    if espera_json(request, allow_format_param=True):
         return JsonResponse({
             'lineas': lineas_leidas,
             'total': len(lineas_leidas),

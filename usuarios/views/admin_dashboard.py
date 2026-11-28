@@ -6,7 +6,7 @@ from datetime import timedelta
 from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied, ValidationError
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
 from django.db import transaction
 from django.db.models import (
@@ -46,7 +46,7 @@ from proyectos.models import (
 )
 from proyectos.services import regularizar_cierre_historico
 
-from ..decorators import requiere_usuario_activo
+from ..decorators import requiere_rol, requiere_usuario_activo
 from ..models import (
     ExcepcionFichaSena,
     FichaSena,
@@ -344,8 +344,8 @@ def _contexto_sec_chat_config(incluir_catalogo_y_chat=False, admin_ids=None, act
 
 @login_required
 @requiere_usuario_activo
+@requiere_rol('administrador')
 def dashboard_admin(request):
-    if request.user.rol != 'administrador': return redirect('inicio')
     
     # RNF-10: agregados globales cacheados (TTL 60s) — son consultas de solo
     # lectura sobre tablas completas, las más costosas con +10.000 registros.
@@ -535,9 +535,8 @@ def dashboard_admin(request):
 @login_required
 @requiere_usuario_activo
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_actualizar_configuracion_negociacion(request):
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
     try:
         plazo_dias = int(request.POST.get('plazo_dias', ''))
         postulaciones_services.actualizar_plazo_negociacion_dias(
@@ -569,9 +568,8 @@ def admin_actualizar_configuracion_negociacion(request):
 @login_required
 @requiere_usuario_activo
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_regularizar_cierre_proyecto(request, proyecto_id):
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = redirect(reverse('dashboard_admin') + '?section=projectsSection')
     fecha_cierre = parse_datetime(request.POST.get('fecha_cierre', ''))
@@ -613,8 +611,8 @@ def admin_regularizar_cierre_proyecto(request, proyecto_id):
 
 @login_required
 @require_POST
+@requiere_rol('administrador')
 def admin_toggle_usuario(request, usuario_id):
-    if request.user.rol != 'administrador': return redirect('inicio')
     user = get_object_or_404(Usuario, id=usuario_id)
 
     if user.id == request.user.id:
@@ -705,10 +703,9 @@ def admin_reactivar_proyecto(request, proyecto_id):
 
 @login_required
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_crear_ficha_sena(request):
     """Crea una nueva ficha en la lista blanca oficial del SENA (solo administrador)."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = redirect(reverse('dashboard_admin') + '?section=fichasSenaSection')
     es_htmx = _es_htmx_request(request)
@@ -773,10 +770,9 @@ def admin_crear_ficha_sena(request):
 
 @login_required
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_toggle_ficha_sena(request, ficha_id):
     """Activa o desactiva una ficha SENA en la lista blanca (solo administrador)."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = redirect(reverse('dashboard_admin') + '?section=fichasSenaSection')
     with transaction.atomic():
@@ -807,10 +803,9 @@ def admin_toggle_ficha_sena(request, ficha_id):
 
 @login_required
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_crear_excepcion_ficha_sena(request):
     """SCRUM-225 (RF 9.1.2): autoriza una excepción individual a la lista blanca SENA."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = redirect(reverse('dashboard_admin') + '?section=fichasSenaSection')
     es_htmx = _es_htmx_request(request)
@@ -884,10 +879,9 @@ def admin_crear_excepcion_ficha_sena(request):
 
 @login_required
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_revocar_excepcion_ficha_sena(request, excepcion_id):
     """SCRUM-225 (RF 9.1.2): revoca una excepción individual a la lista blanca SENA."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = redirect(reverse('dashboard_admin') + '?section=fichasSenaSection')
     with transaction.atomic():
@@ -922,10 +916,9 @@ def admin_revocar_excepcion_ficha_sena(request, excepcion_id):
 
 @login_required
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_depurar_notificaciones(request):
     """SCRUM-316 (HU-A16): depura notificaciones antiguas desde el panel admin."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = reverse('dashboard_admin') + '?section=reportsSection'
 

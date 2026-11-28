@@ -3,15 +3,19 @@
 import json
 
 import pytest
+from django.core.exceptions import PermissionDenied
 from django.http import HttpResponse
 from django.test import RequestFactory
 from django.urls import reverse
 
 from avances.models import Avance
 from config.http import es_htmx, espera_json, htmx_toast_header
+from contrataciones.models import Contratacion, ContratoDigital, SolicitudCancelacion
 from disputas.models import Disputa
+from logs.models import CopiaSeguridad
+from notificaciones.models import Notificacion
 from postulaciones.models import Postulacion
-from proyectos.models import Proyecto
+from proyectos.models import Entregable, Proyecto
 from usuarios.decorators import requiere_rol
 from usuarios.models import Usuario
 
@@ -98,6 +102,16 @@ class TestRequiereRolDecorator:
         req.user = admin_user
         assert dummy(req).status_code == 200
 
+    def test_raise_exception_flag_raises_permission_denied(self, desarrollador_user):
+        @requiere_rol('administrador', raise_exception=True, error_message='Solo admin')
+        def protected(request):
+            return HttpResponse('ok')
+
+        req = self.rf.get('/x/')
+        req.user = desarrollador_user
+        with pytest.raises(PermissionDenied, match='Solo admin'):
+            protected(req)
+
 
 class TestTextChoicesCompatibility:
     def test_core_enums_preserve_string_values_and_legacy_aliases(self):
@@ -105,9 +119,23 @@ class TestTextChoicesCompatibility:
         assert Usuario.Estado.ACTIVO == 'activo'
         assert Proyecto.Estado.EN_DESARROLLO == 'en_desarrollo'
         assert Proyecto.ESTADO == Proyecto.Estado.choices
+        assert Entregable.Estado.EN_REVISION == 'en_revision'
+        assert Entregable.ESTADO_CHOICES == Entregable.Estado.choices
         assert Postulacion.Estado.EN_NEGOCIACION == 'en_negociacion'
         assert Postulacion.ESTADO == Postulacion.Estado.choices
+        assert Contratacion.Estado.ACTIVA == 'activa'
+        assert Contratacion.ESTADO == Contratacion.Estado.choices
+        assert SolicitudCancelacion.Causal.ACUERDO_MUTUO == 'acuerdo_mutuo'
+        assert SolicitudCancelacion.CAUSALES == SolicitudCancelacion.Causal.choices
+        assert SolicitudCancelacion.Estado.PENDIENTE_ACUERDO == 'pendiente_acuerdo'
+        assert SolicitudCancelacion.ESTADOS == SolicitudCancelacion.Estado.choices
+        assert ContratoDigital.Estado.FIRMADO == 'firmado'
+        assert ContratoDigital.ESTADO_CONTRATO == ContratoDigital.Estado.choices
         assert Avance.Estado.PENDIENTE == 'pendiente'
         assert Avance.ESTADOS == Avance.Estado.choices
         assert Disputa.Estado.EN_MEDIACION == 'en_mediacion'
         assert Disputa.ESTADO == Disputa.Estado.choices
+        assert Notificacion.Tipo.ALERTA == 'alerta'
+        assert Notificacion.TIPO_CHOICES == Notificacion.Tipo.choices
+        assert CopiaSeguridad.Estado.EXITOSO == 'exitoso'
+        assert CopiaSeguridad.ESTADO == CopiaSeguridad.Estado.choices

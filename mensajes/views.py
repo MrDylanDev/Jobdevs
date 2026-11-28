@@ -15,6 +15,7 @@ from django.utils.dateparse import parse_date
 from django.utils.html import format_html, format_html_join
 from django.views.decorators.http import require_POST
 
+from config.http import es_htmx
 from logs.models import LogAuditoria
 from proyectos.models import Proyecto
 from usuarios.models import Usuario
@@ -338,7 +339,7 @@ def admin_auditar_mensajes(request):
             'total': paginator.count,
         })
 
-    if request.headers.get('HX-Request') == 'true':
+    if es_htmx(request):
         return render(request, 'administrador/partials/_tabla_auditoria_chats.html', {
             'mensajes': page_obj,
             'pagina': page_obj.number,

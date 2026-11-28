@@ -10,6 +10,8 @@ from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
 
 from avances.models import Avance
+from config.http import es_htmx as es_htmx_request
+from config.http import espera_json
 from contrataciones.models import Contratacion, ContratoDigital
 from contrataciones.services import datos_dashboard_cancelaciones
 from disputas.services import datos_dashboard_disputas
@@ -823,16 +825,8 @@ def detalle_empresa(request, empresa_id):
     proyectos_finalizados_count = Proyecto.objects.filter(empresa=empresa, estado='finalizado').count()
     proyectos_activos_count = Proyecto.objects.filter(empresa=empresa, estado='en_desarrollo').count()
 
-    es_htmx = (
-        request.headers.get('HX-Request') == 'true'
-        and request.GET.get('format') != 'json'
-        and 'application/json' not in request.headers.get('Accept', '')
-    )
-    quiere_json = (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or 'application/json' in request.headers.get('Accept', '')
-        or request.GET.get('format') == 'json'
-    )
+    es_htmx = es_htmx_request(request, allow_format_param=True)
+    quiere_json = espera_json(request, allow_format_param=True)
 
     if es_htmx or quiere_json:
         resenas_data = [

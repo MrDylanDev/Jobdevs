@@ -14,6 +14,8 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from config.http import espera_json
+
 from .models import Notificacion
 
 
@@ -308,10 +310,7 @@ def limpiar_notificaciones(request):
     eliminadas, _ = Notificacion.objects.filter(usuario=request.user).delete()
     mensaje = "Todas las notificaciones han sido eliminadas."
 
-    is_ajax = (
-        request.headers.get('Accept') == 'application/json'
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    )
+    is_ajax = espera_json(request)
     if is_ajax:
         return JsonResponse({
             'status': 'ok',

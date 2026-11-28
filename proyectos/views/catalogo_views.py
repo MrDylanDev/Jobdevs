@@ -21,6 +21,7 @@ from django.utils import timezone
 from django.utils.formats import date_format
 from django.views.decorators.http import require_http_methods
 
+from config.http import es_htmx, espera_json
 from contrataciones.models import Contratacion
 from favoritos.models import Favorito
 from postulaciones.models import Postulacion
@@ -148,14 +149,8 @@ def listar_proyectos(request):
             'ubicacion_display': p.ubicacion_display,
         })
 
-    wants_json = (
-        'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-    )
-    is_htmx = request.headers.get('HX-Request') == 'true' and not wants_json
-    is_ajax = wants_json or (
-        request.headers.get('X-Requested-With') == 'XMLHttpRequest' and not is_htmx
-    )
+    is_htmx = es_htmx(request, allow_format_param=True)
+    is_ajax = espera_json(request, allow_format_param=True)
     if is_ajax:
         proyectos_json = []
         for p in proyectos:
@@ -240,11 +235,7 @@ def api_detalle_proyecto(request, proyecto_id):
     ).exists()
     es_publicado = proyecto.estado == 'publicado'
 
-    wants_htmx = (
-        request.headers.get('HX-Request') == 'true'
-        and 'application/json' not in request.headers.get('Accept', '')
-        and request.GET.get('format') != 'json'
-    )
+    wants_htmx = es_htmx(request, allow_format_param=True)
 
     es_dev = user.rol == 'desarrollador' and (
         esta_contratado or tiene_postulacion or es_publicado

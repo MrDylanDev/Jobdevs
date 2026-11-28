@@ -164,10 +164,7 @@ def ver_postulaciones_empresa(request, proyecto_id):
 
 def _es_peticion_ajax(request):
     """El modal del dashboard envía X-Requested-With y origen=dashboard."""
-    return (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or request.POST.get('origen') == 'dashboard'
-    )
+    return espera_json(request, allow_origen_dashboard=True)
 
 
 def _respuesta_error_postulacion_htmx(mensaje, nivel='error', status=400, requiere_verificacion=False):

@@ -4,6 +4,7 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.shortcuts import redirect
 
@@ -14,13 +15,15 @@ def requiere_rol(
     *roles,
     allow_superuser=False,
     json_response=False,
+    raise_exception=False,
     error_message='Acceso denegado.',
     redirect_to='inicio',
 ):
     """
     Restringe una vista a usuarios autenticados cuyo rol pertenezca a `roles`.
-    Responde 403 JSON cuando `json_response=True` o el cliente espera JSON;
-    en caso contrario redirige a `redirect_to`.
+    Responde 403 JSON cuando `json_response=True`, lanza `PermissionDenied`
+    cuando `raise_exception=True`, responde 403 JSON si el cliente espera JSON
+    o redirige a `redirect_to` en caso contrario.
     """
     allowed = set(roles)
 
@@ -34,7 +37,11 @@ def requiere_rol(
                 or (allow_superuser and getattr(user, 'is_superuser', False))
             )
             if not has_role:
-                if json_response or espera_json(request):
+                if json_response:
+                    return JsonResponse({'error': error_message}, status=403)
+                if raise_exception:
+                    raise PermissionDenied(error_message)
+                if espera_json(request):
                     return JsonResponse({'error': error_message}, status=403)
                 return redirect(redirect_to)
             return view_func(request, *args, **kwargs)

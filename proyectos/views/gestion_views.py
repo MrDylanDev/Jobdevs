@@ -23,12 +23,8 @@ from ._helpers import _es_htmx, _espera_json
 
 @login_required
 def crear_proyecto(request):
-    wants_json = (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or 'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-    )
-    es_htmx = request.headers.get('HX-Request') == 'true' and not wants_json
+    wants_json = _espera_json(request, allow_format_param=True)
+    es_htmx = _es_htmx(request, allow_format_param=True)
     es_ajax = wants_json
 
     def responder_error(msg):

@@ -18,6 +18,9 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_http_methods
 
+from config.http import es_htmx as es_htmx_request
+from config.http import espera_json
+
 logger = logging.getLogger(__name__)
 
 from ..decorators import api_ratelimit
@@ -124,12 +127,8 @@ def api_sesion(request):
 @api_ratelimit(max_requests=10, window_seconds=60, methods=('POST',))
 def recuperar_view(request):
     if request.method == 'POST':
-        quiere_json = (
-            request.headers.get('x-requested-with') == 'XMLHttpRequest'
-            or 'application/json' in request.headers.get('accept', '')
-            or request.GET.get('format') == 'json'
-        )
-        es_htmx = request.headers.get('HX-Request') == 'true' and not quiere_json
+        quiere_json = espera_json(request, allow_format_param=True)
+        es_htmx = es_htmx_request(request, allow_format_param=True)
 
         email = (request.POST.get('email') or '').strip()
         if es_htmx and not email:

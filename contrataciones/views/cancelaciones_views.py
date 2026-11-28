@@ -7,6 +7,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from usuarios.decorators import requiere_rol
+
 from .. import services
 from ..models import Contratacion, SolicitudCancelacion
 from ._helpers import _es_htmx
@@ -20,10 +22,9 @@ def _destino_cancelaciones(usuario):
 
 
 @login_required
+@requiere_rol('empresa')
 def listar_contrataciones_empresa(request):
     """Listado de todos los desarrolladores contratados por la empresa"""
-    if request.user.rol != 'empresa':
-        return redirect('inicio')
 
     contrataciones = Contratacion.objects.filter(empresa=request.user).select_related('proyecto', 'desarrollador').order_by('-fecha_inicio')
     return render(request, 'contrataciones/lista_empresa.html', {'contrataciones': contrataciones})
@@ -93,10 +94,9 @@ def _render_cancelaciones_htmx(request, *, toast=None):
 
 @login_required
 @require_POST
+@requiere_rol('empresa', 'desarrollador', raise_exception=True)
 def cancelar_contratacion(request, contratacion_id):
     """Ruta histórica: inicia una solicitud; nunca cancela inmediatamente."""
-    if request.user.rol not in ('empresa', 'desarrollador'):
-        raise PermissionDenied
 
     titular = 'empresa' if request.user.rol == 'empresa' else 'desarrollador'
     contrato = get_object_or_404(Contratacion, id=contratacion_id, **{titular: request.user})

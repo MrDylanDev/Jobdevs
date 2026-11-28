@@ -8,6 +8,8 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from config.http import es_htmx as es_htmx_request
+from config.http import espera_json
 from contrataciones.models import Contratacion
 
 from .. import services
@@ -21,12 +23,7 @@ def finalizar_proyecto(request, proyecto_id):
     La vista se queda con permisos, parseo del input y mensajes; las reglas de
     negocio (estado, hitos, cupos, transiciones) viven en proyectos/services.py.
     """
-    wants_json = (
-        'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
-    )
-    es_htmx = request.headers.get('HX-Request') == 'true' and not wants_json
+    es_htmx = es_htmx_request(request, allow_format_param=True)
 
     if request.user.rol != 'empresa':
         if es_htmx:
@@ -273,13 +270,12 @@ def finalizar_proyecto(request, proyecto_id):
 @login_required
 def calificar_empresa(request, proyecto_id):
     """Permite al desarrollador calificar a la empresa tras finalizar un proyecto"""
-    wants_json = (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or 'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-        or request.POST.get('origen') == 'dashboard'
+    wants_json = espera_json(
+        request, allow_format_param=True, allow_origen_dashboard=True
     )
-    es_htmx = request.headers.get('HX-Request') == 'true' and not wants_json
+    es_htmx = es_htmx_request(
+        request, allow_format_param=True, allow_origen_dashboard=True
+    )
     es_ajax = wants_json
     es_obligatorio = request.GET.get('obligatorio') in (
         '1',

@@ -4,17 +4,18 @@ from usuarios.models import Usuario
 
 
 class Notificacion(models.Model):
-    TIPO_CHOICES = [
-        ('postulacion', 'Postulación'),
-        ('avance', 'Avance'),
-        ('aprobacion', 'Aprobación'),
-        ('mensaje', 'Mensaje'),
-        ('alerta', 'Alerta'),
-        ('otro', 'Otro'),
-    ]
+    class Tipo(models.TextChoices):
+        POSTULACION = 'postulacion', 'Postulación'
+        AVANCE = 'avance', 'Avance'
+        APROBACION = 'aprobacion', 'Aprobación'
+        MENSAJE = 'mensaje', 'Mensaje'
+        ALERTA = 'alerta', 'Alerta'
+        OTRO = 'otro', 'Otro'
+
+    TIPO_CHOICES = Tipo.choices
     usuario = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='mis_notificaciones')
     proyecto = models.ForeignKey('proyectos.Proyecto', on_delete=models.CASCADE, null=True, blank=True, related_name='notificaciones')
-    tipo = models.CharField(max_length=20, choices=TIPO_CHOICES, default='otro')
+    tipo = models.CharField(max_length=20, choices=Tipo.choices, default=Tipo.OTRO)
     mensaje = models.TextField()
     leida = models.BooleanField(default=False) 
     fecha = models.DateTimeField(auto_now_add=True)

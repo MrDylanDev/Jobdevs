@@ -20,6 +20,8 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 
+from config.http import es_htmx as es_htmx_request
+from config.http import espera_json
 from contrataciones.models import Contratacion, ContratoDigital
 from disputas.services import datos_dashboard_disputas
 from favoritos.models import Favorito
@@ -346,7 +348,7 @@ def dashboard_desarrollador(request):
     if seccion_activa not in SECCIONES_DASHBOARD:
         seccion_activa = 'inicio'
     if request.method == 'POST' and request.POST.get('accion') == 'perfil':
-        es_ajax = request.headers.get('x-requested-with') == 'XMLHttpRequest' or 'application/json' in request.headers.get('Accept', '')
+        es_ajax = espera_json(request)
         perfil_form = PerfilDesarrolladorForm(
             request.POST, request.FILES, instance=perfil
         )
@@ -575,16 +577,8 @@ def detalle_desarrollador(request, desarrollador_id):
         h.strip() for h in (perfil.habilidades or '').split(',') if h.strip()
     ]
 
-    es_htmx = (
-        request.headers.get('HX-Request') == 'true'
-        and request.GET.get('format') != 'json'
-        and 'application/json' not in request.headers.get('Accept', '')
-    )
-    quiere_json = (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or 'application/json' in request.headers.get('Accept', '')
-        or request.GET.get('format') == 'json'
-    )
+    es_htmx = es_htmx_request(request, allow_format_param=True)
+    quiere_json = espera_json(request, allow_format_param=True)
 
     if es_htmx or quiere_json:
         foto_url = None

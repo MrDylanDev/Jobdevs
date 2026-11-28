@@ -14,7 +14,7 @@ from django.views.decorators.http import require_POST
 from logs.models import LogAuditoria
 from notificaciones.models import Notificacion
 
-from ..decorators import requiere_usuario_activo
+from ..decorators import requiere_rol, requiere_usuario_activo
 from ..models import PerfilDesarrollador, PerfilEmpresa, Usuario
 from ..services_sena import (
     admin_resolver_verificacion_desarrollador as resolver_desarrollador_sena_service,
@@ -106,9 +106,8 @@ def _validar_solicitud(request, perfil):
 
 @login_required
 @requiere_usuario_activo
+@requiere_rol('empresa', raise_exception=True)
 def solicitar_verificacion_empresa(request):
-    if request.user.rol != 'empresa':
-        raise PermissionDenied
 
     perfil, _ = PerfilEmpresa.objects.get_or_create(usuario=request.user)
 
@@ -194,10 +193,9 @@ def solicitar_verificacion_empresa(request):
 
 @login_required
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_resolver_verificacion_empresa(request, perfil_id):
     """Aprueba, rechaza o solicita un nuevo documento de verificación de empresa."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = redirect(reverse('dashboard_admin') + '?section=verificacionEmpresasSection')
     es_htmx = _es_htmx_request(request)
@@ -366,10 +364,9 @@ def admin_resolver_verificacion_empresa(request, perfil_id):
 
 @login_required
 @require_POST
+@requiere_rol('administrador', raise_exception=True)
 def admin_resolver_verificacion_desarrollador(request, perfil_id):
     """Aprueba o rechaza una solicitud de verificación manual de aprendiz SENA (solo administrador)."""
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
 
     destino = redirect(reverse('dashboard_admin') + '?section=verificacionDevsSection')
     accion = request.POST.get('accion', '').strip()
@@ -446,10 +443,9 @@ def _respuesta_verificacion_inline(perfil, ok, mensaje='', errores=None, valores
 
 @login_required
 @requiere_usuario_activo
+@requiere_rol('desarrollador', raise_exception=True)
 def solicitar_verificacion_desarrollador(request):
     """Permite al desarrollador verificar su identidad SENA de forma automática o manual."""
-    if request.user.rol != 'desarrollador':
-        raise PermissionDenied
 
     perfil, _ = PerfilDesarrollador.objects.get_or_create(usuario=request.user)
     # El dashboard envía el formulario del modal; en ese caso respondemos JSON
