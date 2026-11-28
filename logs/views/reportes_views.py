@@ -1,18 +1,16 @@
+"""CSV, PDF, and print report export views for administration."""
+
 import csv
-from collections import deque
+import sys
 from datetime import datetime
 
-from django.conf import settings
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import PermissionDenied
 from django.db.models import Avg, Count, FloatField, Q, Value
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
 from django.utils import timezone
-from django.utils.dateparse import parse_date
 
-from config.http import espera_json
 from contrataciones.models import Contratacion
 from logs.models import LogAuditoria
 from logs.pdf_reports import render_reporte_mensual_pdf, render_reporte_tabla_pdf
@@ -20,100 +18,20 @@ from proyectos.models import Proyecto
 from usuarios.decorators import requiere_rol
 from usuarios.models import PerfilDesarrollador, PerfilEmpresa, Usuario
 
-MAX_EXPORT_AUDITORIA = 5000
+from ._helpers import (
+    MAX_EXPORT_AUDITORIA,
+    _csv_safe,
+    _exigir_admin,
+    _parsear_rango_fechas,
+    _registrar_auditoria_reporte,
+)
 
 
-def _exigir_admin(request):
-    if request.user.rol != 'administrador':
-        raise PermissionDenied
-
-
-def _parsear_rango_fechas(fecha_desde, fecha_hasta):
-    """Valida fechas AAAA-MM-DD y devuelve (desde, hasta, error_response)."""
-    try:
-        desde = parse_date(fecha_desde) if fecha_desde else None
-        hasta = parse_date(fecha_hasta) if fecha_hasta else None
-    except ValueError:
-        return None, None, JsonResponse(
-            {'error': 'Las fechas deben usar el formato AAAA-MM-DD.'},
-            status=400,
-        )
-    if (fecha_desde and desde is None) or (fecha_hasta and hasta is None):
-        return None, None, JsonResponse(
-            {'error': 'Las fechas deben usar el formato AAAA-MM-DD.'},
-            status=400,
-        )
-    return desde, hasta, None
-
-
-def _csv_safe(value):
-    text = '' if value is None else str(value)
-    if text and text[0] in ('=', '+', '-', '@', '\t', '\r'):
-        return "'" + text
-    return text
-
-
-def _registrar_auditoria_reporte(user, nombre, filtros=None):
-    detalle = ''
-    if filtros:
-        activos = ', '.join(f'{k}={v}' for k, v in filtros.items() if v)
-        if activos:
-            detalle = f' [{activos}]'
-    return LogAuditoria.objects.create(
-        usuario=user,
-        accion=f'Generó {nombre}{detalle}'[:300],
-        tabla_afectada='reportes',
-    )
-
-
-@login_required
-def historial_actividad(request):
-    """Consulta filtrable adicional de la bitácora para administración."""
-    _exigir_admin(request)
-
-    logs = LogAuditoria.objects.select_related('usuario').order_by('-fecha_hora')
-    usuario = request.GET.get('usuario', '').strip()
-    tipo = request.GET.get('tipo', '').strip()
-    accion = request.GET.get('accion', '').strip()
-    desde_texto = request.GET.get('desde', '').strip()
-    hasta_texto = request.GET.get('hasta', '').strip()
-
-    if usuario:
-        if usuario.isdigit():
-            logs = logs.filter(usuario_id=int(usuario))
-        else:
-            logs = logs.filter(usuario__username__icontains=usuario)
-    if tipo:
-        logs = logs.filter(tabla_afectada__iexact=tipo)
-    if accion:
-        logs = logs.filter(accion__icontains=accion)
-
-    desde, hasta, error_fechas = _parsear_rango_fechas(desde_texto, hasta_texto)
-    if error_fechas is not None:
-        return error_fechas
-    if desde:
-        logs = logs.filter(fecha_hora__date__gte=desde)
-    if hasta:
-        logs = logs.filter(fecha_hora__date__lte=hasta)
-
-    total = logs.count()
-    resultados = list(logs[:200])
-    return JsonResponse({
-        'total': total,
-        'resultados': [
-            {
-                'id': log.id,
-                'usuario': log.usuario.username if log.usuario else 'Sistema',
-                'accion': log.accion,
-                'tipo': log.tabla_afectada,
-                'registro_id': log.registro_id,
-                'valor_anterior': log.valor_anterior,
-                'valor_nuevo': log.valor_nuevo,
-                'fecha_hora': timezone.localtime(log.fecha_hora).isoformat(),
-            }
-            for log in resultados
-        ],
-    })
+def _max_export_auditoria():
+    pkg = sys.modules.get('logs.views')
+    if pkg is not None:
+        return getattr(pkg, 'MAX_EXPORT_AUDITORIA', MAX_EXPORT_AUDITORIA)
+    return MAX_EXPORT_AUDITORIA
 
 
 @login_required
@@ -171,6 +89,7 @@ def reporte_mensual_pdf(request):
         desglose_roles=desglose_roles,
         desglose_proyectos=desglose_proyectos,
     )
+
 
 @login_required
 @requiere_rol('administrador')
@@ -266,6 +185,7 @@ def reporte_proyectos_csv(request):
         ])
     return response
 
+
 @login_required
 @requiere_rol('administrador')
 def reporte_aprendices_csv(request):
@@ -278,10 +198,10 @@ def reporte_aprendices_csv(request):
         promedio_estrellas=Coalesce(
             Avg(
                 'usuario__valoraciones_como_dev__puntuacion',
-                filter=Q(usuario__valoraciones_como_dev__rol_evaluador='empresa')
+                filter=Q(usuario__valoraciones_como_dev__rol_evaluador='empresa'),
             ),
             Value(0.0),
-            output_field=FloatField()
+            output_field=FloatField(),
         )
     ).order_by('usuario__username')
     fecha_desde_parsed, fecha_hasta_parsed, error_fechas = _parsear_rango_fechas(
@@ -355,13 +275,14 @@ def reporte_aprendices_csv(request):
         ])
     return response
 
+
 @login_required
 @requiere_rol('administrador')
 def reporte_vista_impresion(request):
     """Vista optimizada para imprimir reportes generales"""
 
     _registrar_auditoria_reporte(request.user, 'Vista de impresión de reportes')
-    
+
     context = {
         'proyectos': Proyecto.objects.select_related('empresa', 'categoria').order_by('-fecha_publicacion'),
         'aprendices': PerfilDesarrollador.objects.all().order_by('-calificacion_promedio'),
@@ -369,6 +290,7 @@ def reporte_vista_impresion(request):
         'total_proyectos': Proyecto.objects.count(),
     }
     return render(request, 'logs/reporte_impresion.html', context)
+
 
 @login_required
 @requiere_rol('administrador')
@@ -383,11 +305,11 @@ def reporte_empresas_csv(request):
         promedio_estrellas=Coalesce(
             Avg(
                 'usuario__valoraciones_como_empresa__puntuacion',
-                filter=Q(usuario__valoraciones_como_empresa__rol_evaluador='desarrollador')
+                filter=Q(usuario__valoraciones_como_empresa__rol_evaluador='desarrollador'),
             ),
             Value(0.0),
-            output_field=FloatField()
-        )
+            output_field=FloatField(),
+        ),
     ).order_by('usuario__username')
     fecha_desde_parsed, fecha_hasta_parsed, error_fechas = _parsear_rango_fechas(
         fecha_desde, fecha_hasta
@@ -497,11 +419,13 @@ def reporte_auditoria_csv(request):
     )
     qs = qs.exclude(pk=log_reporte.pk)
 
+    max_export = _max_export_auditoria()
+
     if formato == 'pdf':
-        registros = list(qs[:MAX_EXPORT_AUDITORIA + 1])
-        truncado = len(registros) > MAX_EXPORT_AUDITORIA
+        registros = list(qs[:max_export + 1])
+        truncado = len(registros) > max_export
         if truncado:
-            registros = registros[:MAX_EXPORT_AUDITORIA]
+            registros = registros[:max_export]
         encabezados = ['ID', 'Usuario', 'Acción', 'Tabla', 'Registro ID', 'Fecha y Hora']
         filas_datos = [
             [
@@ -546,8 +470,8 @@ def reporte_auditoria_csv(request):
     writer = csv.writer(response)
     writer.writerow(['ID', 'Usuario', 'Acción', 'Tabla', 'Registro ID', 'Valor Anterior', 'Valor Nuevo', 'Fecha y Hora'])
     truncado = False
-    for idx, log in enumerate(qs[:MAX_EXPORT_AUDITORIA + 1].iterator(chunk_size=500)):
-        if idx >= MAX_EXPORT_AUDITORIA:
+    for idx, log in enumerate(qs[:max_export + 1].iterator(chunk_size=500)):
+        if idx >= max_export:
             truncado = True
             break
         writer.writerow([
@@ -565,7 +489,7 @@ def reporte_auditoria_csv(request):
         writer.writerow([
             '',
             'ADVERTENCIA',
-            f'Exportación truncada: se superó el límite de {MAX_EXPORT_AUDITORIA} registros. Aplique filtros de fecha o tabla para obtener el resto.',
+            f'Exportación truncada: se superó el límite de {max_export} registros. Aplique filtros de fecha o tabla para obtener el resto.',
             '',
             '',
             '',
@@ -573,40 +497,3 @@ def reporte_auditoria_csv(request):
             '',
         ])
     return response
-
-
-@login_required
-@requiere_rol('administrador', raise_exception=True)
-def visor_logs_tecnicos(request):
-    """SCRUM-317 (HU-A18): últimas líneas del log técnico, solo administradores."""
-
-    try:
-        lineas = int(request.GET.get('lineas', 100))
-    except (TypeError, ValueError):
-        lineas = 100
-    lineas = max(20, min(lineas, 500))
-
-    LogAuditoria.objects.create(
-        usuario=request.user,
-        accion=f"Consultó visor de logs técnicos ({lineas} líneas)",
-        tabla_afectada='logs_tecnicos',
-    )
-
-    archivo = settings.LOG_FILE_APP
-    try:
-        with open(archivo, encoding='utf-8', errors='replace') as f:
-            lineas_leidas = [linea.rstrip('\n') for linea in deque(f, maxlen=lineas)]
-    except OSError:
-        lineas_leidas = ["(Archivo de log técnico jobdevs.log inicializándose...)"]
-
-    if espera_json(request, allow_format_param=True):
-        return JsonResponse({
-            'lineas': lineas_leidas,
-            'total': len(lineas_leidas),
-            'archivo': 'jobdevs.log',
-        })
-
-    return HttpResponse(
-        "\n".join(lineas_leidas),
-        content_type='text/plain; charset=utf-8',
-    )
