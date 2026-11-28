@@ -1,10 +1,3 @@
-/* ==========================================================================
-   JobDevs — Panel Administrador (Cyber Tech Theme matching Landing Page)
-   Base / Layout — Módulos de dominio cargados en paralelo vía <link>:
-   modules/admin_stats_bento.css, modules/admin_users_pro.css,
-   modules/admin_light_theme.css
-   ========================================================================== */
-
 /* Tokens compartidos (superficies, texto, bordes, acento, estados y fuentes)
    heredados de dashboard.css. Aquí sólo se declaran overrides propios del rol. */
 :root {
@@ -15,7 +8,6 @@
   --shadow-lg:      0 10px 40px rgba(0, 0, 0, 0.65);
 }
 
-/* ========== BASE OVERRIDE (reset, ::selection y texturas en dashboard.css) ========== */
 html, body {
   background-color: var(--bg);
   color: var(--fg);
@@ -24,7 +16,6 @@ html, body {
   height: 100vh;
 }
 
-/* ========== CUSTOM SCROLLBAR (ESTILO LANDING) ========== */
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: var(--bg-darker); }
 ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.16); border-radius: 4px; }
@@ -34,7 +25,6 @@ html, body {
   html { scrollbar-width: thin; scrollbar-color: rgba(255, 255, 255, 0.16) var(--bg-darker); }
 }
 
-/* ========== SIDEBAR (base, layout y colapsado heredados de dashboard.css) ========== */
 .sidebar-footer-note {
   margin-top: auto;
   padding: 14px 18px;
@@ -44,7 +34,6 @@ html, body {
   letter-spacing: 0.03em;
 }
 
-/* ========== TOPBAR OVERRIDES (base heredada de dashboard.css) ========== */
 .top-header {
   background: var(--bg-darker);
   padding: 0 24px;
@@ -74,7 +63,6 @@ html, body {
   font-family: var(--font-mono);
 }
 
-/* ========== TOPBAR MINIMAL & ADMIN USER DROPDOWN ========== */
 .top-header.top-header--minimal {
   position: absolute;
   top: 14px;
@@ -126,12 +114,10 @@ html, body {
   box-shadow: none;
 }
 
-/* ========== MAIN CONTENT AREA ========== */
 .main-content {
   padding: 20px 28px 24px;
 }
 
-/* ========== METRIC CARDS OVERRIDES (base heredada de dashboard.css) ========== */
 .metric-card {
   background: var(--bg-card);
   padding: 18px 20px;
@@ -198,7 +184,6 @@ html, body {
   font-family: var(--font-main);
 }
 
-/* ========== CARDS, TABLES, BADGES & BUTTONS (base heredada de dashboard.css) ========== */
 /* Grid helpers */
 .grid-2col {
   display: grid;
@@ -255,7 +240,6 @@ code {
   padding: 0;
 }
 
-/* ========== FORM CONTROLS (clases base en dashboard.css; inputs sin clase en Admin) ========== */
 input[type="text"],
 input[type="email"],
 input[type="password"],
@@ -294,7 +278,6 @@ input[type="checkbox"] {
   cursor: pointer;
 }
 
-/* ========== MODALS (base heredada de dashboard.css) ========== */
 .modal-overlay {
   background: rgba(0, 0, 0, 0.82);
   backdrop-filter: blur(8px);
@@ -377,7 +360,6 @@ input[type="checkbox"] {
   color: #e2e8f0;
 }
 
-/* ========== NOTIFICACIONES & LISTAS (base en dashboard.css) ========== */
 .notif-item {
   gap: 12px;
   padding: 12px 14px;
@@ -409,7 +391,6 @@ input[type="checkbox"] {
   .nav-item i, .nav-item svg.lucide { font-size: 16px !important; margin: 0 !important; }
 }
 
-/* ========== LUCIDE ICONS SUPPORT (base heredada de dashboard.css) ========== */
 .mc-icon svg.lucide {
   width: 18px;
   height: 18px;
@@ -422,8 +403,6 @@ input[type="checkbox"] {
   margin-top: 3px;
   filter: drop-shadow(0 0 4px var(--accent-glow));
 }
-
-/* ========== EXPLORAR CATÁLOGO & PROJECT CARDS (tag-solucion y project-desc en dashboard.css) ========== */
 
 .admin-explore-card,
 .dev-explore-card {

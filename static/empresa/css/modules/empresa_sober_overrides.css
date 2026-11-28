@@ -1,14 +1,3 @@
-/* ============================================================
-   JobDevs - Empresa Module: Square/Sober Redesign Overrides,
-   Micro-interacciones, Language Switcher, Bell Ring & Modal Calificar
-   ALWAYS loaded LAST so cascade order is 100% preserved.
-   ============================================================ */
-
-/* ============================================================
-   PANEL DE CONTROL (#inicio) — TARJETAS CUADRADAS CORPORATIVAS
-   Geometría arquitectónica (border-radius: 0), superficies planas
-   con bordes 1px hairline, tipografía tabular y jerarquía B2B.
-   ============================================================ */
 #inicio {
   margin: 0;
   padding: 16px 24px 64px;
@@ -253,7 +242,6 @@
   box-shadow: none;
 }
 
-
 #inicio .inicio-line-svg-wrap {
   width: 100%;
   min-height: 210px;
@@ -479,7 +467,6 @@
   gap: 10px;
 }
 
-
 /* Próxima Entrega y Talento SENA Activo en columna derecha */
 #inicio .inicio-next-milestone-box {
   padding: 14px 16px;
@@ -595,7 +582,6 @@
   margin-top: 4px;
 }
 
-
 #inicio .inicio-bottom-row .donut-legend-item {
   display: flex;
   justify-content: space-between;
@@ -627,11 +613,6 @@
   }
 }
 
-/* ============================================================
-   CENTRO DE MENSAJES (#centro-chat) — DELTAS DE EMPRESA
-   Layout 100dvh, resizer, panel contextual, wallpaper y burbujas
-   heredados de dashboard.css.
-   ============================================================ */
 body .app-layout .main-content.is-chat-active {
   padding: 0;
   overflow: hidden;
@@ -700,9 +681,6 @@ body .app-layout .main-content.is-chat-active {
   }
 }
 
-/* ============================================================
-   OFERTAS & CONVOCATORIAS (#ofertas) — LISTA ESTRUCTURADA EN FILAS
-   ============================================================ */
 #ofertas .btn-corp-primary,
 #ofertas .btn-corp-action,
 #ofertas .offers-filter-pill,
@@ -988,9 +966,6 @@ body .app-layout .main-content.is-chat-active {
   }
 }
 
-/* ============================================================
-   DRAWER DE CANDIDATOS (#drawerCandidatos) — TABS SOBRIOS
-   ============================================================ */
 #drawerCandidatos .drawer-panel {
   border-left: 1px solid var(--corp-border);
 }
@@ -1092,9 +1067,6 @@ body .app-layout .main-content.is-chat-active {
   }
 }
 
-/* ============================================================
-   PROYECTOS EN MARCHA (#desarrollo) — TARJETA EXTERIOR CUADRADA
-   ============================================================ */
 #desarrollo .dev-card-corp {
   border-radius: 0;
   box-shadow: none;
@@ -1111,9 +1083,6 @@ body .app-layout .main-content.is-chat-active {
   box-shadow: none;
 }
 
-/* ============================================================
-   CONTRATOS DIGITALES (#contratos) — TARJETA EXTERIOR CUADRADA
-   ============================================================ */
 #contratos .contract-card-corp {
   border-radius: 0;
   box-shadow: none;
@@ -1178,9 +1147,6 @@ body .app-layout .main-content.is-chat-active {
   text-transform: uppercase;
 }
 
-/* ============================================================
-   MODAL DE CONTRATO DIGITAL (#modalContratoDigital) — SOBRIO
-   ============================================================ */
 #modalContratoDigital .contract-modal-box {
   border-radius: 10px;
   box-shadow: var(--corp-shadow-pop);
@@ -1301,16 +1267,12 @@ body .app-layout .main-content.is-chat-active {
   font-size: 12px;
 }
 
-
 #modalContratoDigital .btn-corp-primary,
 #modalContratoDigital .btn-corp-action,
 #modalContratoDigital .form-input-corp {
   border-radius: 6px;
 }
 
-/* ============================================================
-   SOLICITUDES DE CANCELACIÓN (#cancelaciones) — CUADRADO SOBRIO
-   ============================================================ */
 #cancelaciones .cancel-workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1378,9 +1340,6 @@ body .app-layout .main-content.is-chat-active {
   text-transform: uppercase;
 }
 
-/* ============================================================
-   GESTIÓN DE HITOS (#panelHitos, #panelAvances) — TARJETAS RECTANGULARES
-   ============================================================ */
 #panelHitos .card,
 #panelHitos .activity-empty,
 #panelAvances .card,
@@ -1406,9 +1365,6 @@ body .app-layout .main-content.is-chat-active {
   box-shadow: none;
 }
 
-/* ============================================================
-   HISTORIAL (#historial) — TARJETAS SOBRIAS Y CONTROLES SIN CAJAS
-   ============================================================ */
 #historial .ledger-metric-card,
 #historial .ledger-chart-box,
 #historial .distribution-card-corp,
@@ -1467,10 +1423,6 @@ body .app-layout .main-content.is-chat-active {
   color: var(--text-primary);
 }
 
-
-/* ============================================================
-   PERFIL CORPORATIVO (#perfil) — RECTANGULAR Y SIN ÓVALOS
-   ============================================================ */
 #perfil .linkedin-profile-card,
 #perfil .linkedin-content-card,
 #perfil .linkedin-job-card,
@@ -1657,9 +1609,6 @@ body .app-layout .main-content.is-chat-active {
   color: var(--text-primary);
 }
 
-/* ============================================================
-   MICRO-INTERACCIONES SOBRIAS Y SPINNER MINIMALISTA
-   ============================================================ */
 @keyframes corpSectionFade {
   from {
     opacity: 0;
@@ -1752,7 +1701,6 @@ body .app-layout .main-content.is-chat-active {
   animation: corpDropdownIn 140ms cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-
 #inicio .command-progress-fill,
 #inicio .financial-card-progress-fill {
   transition: width 450ms cubic-bezier(0.16, 1, 0.3, 1);
@@ -1772,7 +1720,6 @@ body .app-layout .main-content.is-chat-active {
   display: inline-block;
 }
 
-
 /* Overrides de Empresa sobre theme-toggle-morph heredado de dashboard.css */
 .theme-toggle-morph {
   --morph-bg: var(--corp-surface);
@@ -1784,9 +1731,6 @@ body .app-layout .main-content.is-chat-active {
   --morph-fg: var(--corp-slate-700);
 }
 
-/* ============================================================
-   LANGUAGE SWITCHER MICRO-INTERACTION
-   ============================================================ */
 .lang-toggle-item .lang-globe-icon {
   transition: transform 260ms cubic-bezier(0.16, 1, 0.3, 1), color 150ms ease;
 }
@@ -1820,9 +1764,6 @@ body .app-layout .main-content.is-chat-active {
   transition: opacity 110ms ease;
 }
 
-/* ============================================================
-   BELL RING ANIMATION (.notif-btn)
-   ============================================================ */
 .notif-btn .bell {
   width: 16px;
   height: 16px;
@@ -1868,10 +1809,6 @@ body .app-layout .main-content.is-chat-active {
   }
 }
 
-
-/* ============================================================
-   MODAL CALIFICAR EQUIPO (#modalCalificarEquipo)
-   ============================================================ */
 .calificar-dev-summary {
   padding: 12px 14px;
   background: var(--corp-surface-alt);

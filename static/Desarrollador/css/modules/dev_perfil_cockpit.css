@@ -1,8 +1,3 @@
-/* ==========================================================================
-   Mi Perfil integrado + modal de Verificación SENA
-   Misma paleta Cyber Tech del dashboard (negro + verde neón).
-   ========================================================================== */
-
 /* ── Aviso de verificación (sustituye el amarillo claro) ── */
 .jd-alert {
   display: flex;
@@ -56,9 +51,6 @@
   background: rgba(255, 171, 0, 0.14);
 }
 
-/* ============================================================
-   MI PERFIL (HERO CARD + CREDENCIAL SENA)
-   ============================================================ */
 .perfil-hero-card {
   background: rgba(255, 255, 255, 0.015);
   border: 1px solid rgba(255, 255, 255, 0.08);
@@ -787,10 +779,6 @@
   }
 }
 
-/* ============================================================
-   COCKPIT DASHBOARD (SECCIÓN INICIO) - REDISEÑO LINEAR / GITHUB
-   ============================================================ */
-
 /* 1. Tarjetas de Métricas (Dev Cards Grid) */
 .dev-cards-grid {
   display: grid;
@@ -1385,9 +1373,6 @@
   margin-bottom: 34px;
 }
 
-/* ============================================================
-   GRÁFICA DE ACTIVIDAD COCKPIT DEV (100% VANILLA SVG)
-   ============================================================ */
 .cockpit-chart-card {
   background: #0a0a0a !important;
   border: 1px solid rgba(255, 255, 255, 0.08) !important;

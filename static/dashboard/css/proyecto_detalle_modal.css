@@ -1,8 +1,3 @@
-/* ─────────────────────────────────────────────────────────────
-   Modal compartido "Ver proyecto" — JobDevs Cockpit
-   Estética profesional de alta gama: negro puro, verde esmeralda neón y tipografía limpia.
-   ───────────────────────────────────────────────────────────── */
-
 .jdp-modal[hidden] { display: none !important; }
 
 .jdp-modal {
@@ -487,9 +482,6 @@
   to { transform: rotate(360deg); }
 }
 
-/* ==========================================================================
-   Tema Claro: Contraste y Legibilidad en Modal Ficha de Proyecto
-   ========================================================================== */
 [data-theme="light"] .jdp-card {
   background: var(--surface-elevated);
   border: 1px solid var(--border-hover);

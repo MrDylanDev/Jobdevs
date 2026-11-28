@@ -630,10 +630,6 @@ button[type="submit"]:active {
   }
 }
 
-/* ── Tema claro ─────────────────────────────────────────────────────────────
-   El registro tiene su propia piel (no comparte index.css), así que necesita
-   su propio juego de tokens. El acento oscuro del tema claro da 6.1:1 sobre
-   blanco; el verde brillante de la piel oscura queda en 1.6:1 y no sirve acá. */
 [data-theme="light"] {
   --bg: #ffffff;
   --bg-card: #ffffff;

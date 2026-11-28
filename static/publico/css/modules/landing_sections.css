@@ -1,9 +1,7 @@
-/* ========== SECTION TECH ========== */
 section[id] { scroll-margin-top: 80px; }
 .section-tech { padding: 130px 5%; border-top: 1px solid var(--gray-border); position: relative; }
 .section-inner { max-width: 1200px; margin: 0 auto; }
 
-/* ========== CIERRE: HERO FULL-BLEED ========== */
 .cta-hero {
   position: relative;
   padding: 0;
@@ -90,11 +88,9 @@ section[id] { scroll-margin-top: 80px; }
   .cta-hero-btn { padding: 14px 24px; font-size: 0.72rem; letter-spacing: 0.12em; }
 }
 
-/* ========== QUÉ ES JOBDEVS (hereda la piel de la banda de empresas) ========== */
 .what-section { padding: 104px 0 96px; }
 .what-head { margin-bottom: 0; }
 
-/* ========== WORKFLOW (FULL BLEED + BARRA INFERIOR 4 COLUMNAS) ========== */
 .wf-hero-section {
   position: relative;
   min-height: clamp(760px, 105vh, 980px);
@@ -162,7 +158,6 @@ section[id] { scroll-margin-top: 80px; }
   gap: 32px;
 }
 
-/* ========== ROLES (HERO-STYLE FULL BLEED) ========== */
 .roles-hero-section {
   position: relative;
   min-height: 90vh;
@@ -336,7 +331,6 @@ section[id] { scroll-margin-top: 80px; }
 .rp-label { font-family: var(--font-mono); color: var(--muted); font-size: 0.8rem; margin-bottom: 20px; display: block; letter-spacing: 0.15em; text-transform: uppercase; }
 .rp-label--accent { color: var(--accent); }
 
-/* ========== ROLES: SELECTOR Y DETALLE ========== */
 .roles-role-switcher {
   display: flex;
   gap: 14px;
@@ -489,7 +483,6 @@ section[id] { scroll-margin-top: 80px; }
   }
 }
 
-/* ========== TESTIMONIALS CAROUSEL ========== */
 .story-section { overflow: hidden; background: var(--gray-band); }
 .story-viewport { position: relative; overflow: hidden; }
 
@@ -547,7 +540,6 @@ section[id] { scroll-margin-top: 80px; }
 }
 .carousel-btn:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
-/* ========== FOOTER ========== */
 .foot-tech { position: relative; overflow: hidden; border-top: 1px solid var(--gray-border-strong); background: var(--bg); padding: 80px 5% 40px; }
 .foot-grid { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 60px; }
 .foot-brand {
@@ -613,7 +605,6 @@ details[open] .faq-q::after { content: '−'; }
   letter-spacing: 0.1em;
 }
 
-/* ========== EMPRESAS QUE CONFÍAN (CARRUSEL CONTINUO) ========== */
 .logos-marquee-section,
 .what-section,
 .story-section {

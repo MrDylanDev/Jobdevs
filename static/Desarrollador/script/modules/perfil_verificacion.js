@@ -11,9 +11,6 @@ import {
   _cleanupModalFocusTrap,
 } from './ui_core.js';
 
-// ═══════════════════════════════════════════════
-// MODAL DE EDICIÓN DE PERFIL
-// ═══════════════════════════════════════════════
 let _perfilModalLastFocus = null;
 
 export function abrirModalPerfilDev() {
@@ -44,9 +41,6 @@ export function cerrarModalPerfilDev() {
   _perfilModalLastFocus = null;
 }
 
-// ═══════════════════════════════════════════════
-// MODAL FLOTANTE: VERIFICACIÓN SENA
-// ═══════════════════════════════════════════════
 let _verifModalLastFocus = null;
 
 export function abrirVerificacion() {
@@ -103,9 +97,6 @@ window.cerrarModalPerfilDev = cerrarModalPerfilDev;
 window.abrirVerificacion = abrirVerificacion;
 window.cerrarVerificacion = cerrarVerificacion;
 
-// ═══════════════════════════════════════════════
-// INICIALIZACIÓN PERFIL Y VERIFICACIÓN
-// ═══════════════════════════════════════════════
 export function initPerfilVerificacion() {
   // Manejo AJAX del guardado de perfil para evitar recarga de pantalla
   const formPerfil = document.getElementById('formPerfilDev');

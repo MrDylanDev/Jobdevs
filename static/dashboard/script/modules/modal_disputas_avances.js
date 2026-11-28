@@ -203,9 +203,6 @@ async function cargarPartialJdm(url, config) {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// 2. VER AVANCES & HISTORIAL
-// ─────────────────────────────────────────────────────────────
 export async function cargarAvances(url) {
   return cargarPartialJdm(url, {
     cardClass: 'jdm-card-lg',
@@ -233,9 +230,6 @@ export async function cargarAvances(url) {
   });
 }
 
-// ─────────────────────────────────────────────────────────────
-// 3. REGISTRAR AVANCE FORMULARIO
-// ─────────────────────────────────────────────────────────────
 export async function cargarFormularioAvance(url) {
   return cargarPartialJdm(url, {
     cardClass: '',
@@ -249,9 +243,6 @@ export async function cargarFormularioAvance(url) {
   });
 }
 
-// ─────────────────────────────────────────────────────────────
-// 6. SALA DE DISPUTA & EXPEDIENTE
-// ─────────────────────────────────────────────────────────────
 export async function cargarSalaDisputa(url) {
   return cargarPartialJdm(url, {
     cardClass: 'jdm-card-lg',
@@ -265,9 +256,6 @@ export async function cargarSalaDisputa(url) {
   });
 }
 
-// ─────────────────────────────────────────────────────────────
-// 7. ABRIR DISPUTA FORMULARIO
-// ─────────────────────────────────────────────────────────────
 export async function cargarFormularioAbrirDisputa(url) {
   const jdmUrl = url + (url.indexOf('?') !== -1 ? '&' : '?') + 'jdm=1';
   return cargarPartialJdm(jdmUrl, {

@@ -73,9 +73,6 @@ export function mostrarToast(mensaje, esError) {
   }, 4000);
 }
 
-// ─────────────────────────────────────────────────────────────
-// Modal Personalizado de Confirmación In-Situ (Reemplaza window.confirm)
-// ─────────────────────────────────────────────────────────────
 let confirmEl = null;
 let activeConfirmCleanup = null;
 
@@ -199,9 +196,6 @@ export function confirmarAccion(opciones) {
   });
 }
 
-// ─────────────────────────────────────────────────────────────
-// Modal Base Manager
-// ─────────────────────────────────────────────────────────────
 let modalEl = null;
 let lastFocusEl = null;
 

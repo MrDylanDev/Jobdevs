@@ -1,11 +1,4 @@
-/* =========================================
-   Jobdevs // SYSTEM.ROOT — Theme & Language Controls
-   ========================================= */
-
 export function initThemeLang() {
-  /* ============================
-     CAMBIO DE IDIOMA (MICRO-INTERACCIÓN)
-     ============================ */
   const langSwitchBtn = document.querySelector('.lang-switch');
   if (langSwitchBtn && langSwitchBtn.href) {
     langSwitchBtn.addEventListener('click', function (e) {
@@ -19,11 +12,6 @@ export function initThemeLang() {
     });
   }
 
-  /* ============================
-     TEMA CLARO / OSCURO
-     El tema inicial ya lo fijó el script de <head> antes del primer paint.
-     Acá solo se sincroniza la UI, se alterna y se recuerda la elección.
-     ============================ */
   const CLAVE_TEMA = 'jobdevs-theme';
   const botonTema = document.getElementById('themeToggle');
 

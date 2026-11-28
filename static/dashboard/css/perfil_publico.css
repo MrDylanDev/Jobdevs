@@ -88,7 +88,6 @@
   color: #cbd5e1;
 }
 
-/* ---------- Hero ---------- */
 .pp-hero {
   position: relative;
   display: flex;
@@ -161,7 +160,6 @@
   color: var(--pp-ink);
 }
 
-/* ---------- Badges de verificación ---------- */
 .pp-badge {
   display: inline-flex;
   align-items: center;
@@ -205,7 +203,6 @@
   color: #4b5563;
 }
 
-/* ---------- Banner de verificación SENA ---------- */
 .pp-verified-banner {
   display: inline-flex;
   align-items: center;
@@ -250,7 +247,6 @@
   color: #3f6212;
 }
 
-/* ---------- Metadatos ---------- */
 .pp-meta {
   display: flex;
   flex-wrap: wrap;
@@ -272,7 +268,6 @@
   color: #9ca3af;
 }
 
-/* ---------- Score de reputación ---------- */
 .pp-score {
   display: flex;
   flex-direction: column;
@@ -295,7 +290,6 @@
   color: var(--pp-muted);
 }
 
-/* ---------- Estrellas ---------- */
 .pp-stars {
   display: inline-flex;
   align-items: center;
@@ -330,7 +324,6 @@
   height: 13px;
 }
 
-/* ---------- Métricas ---------- */
 .pp-stat {
   height: 100%;
   padding: 18px 16px;
@@ -367,7 +360,6 @@
   color: var(--pp-muted);
 }
 
-/* ---------- Tarjetas de sección ---------- */
 .pp-card {
   padding: 22px;
   background: var(--pp-surface);
@@ -411,7 +403,6 @@
   white-space: nowrap;
 }
 
-/* ---------- Reseñas / testimonios ---------- */
 .pp-review-list {
   display: flex;
   flex-direction: column;
@@ -511,7 +502,6 @@
   color: #374151;
 }
 
-/* ---------- Distribución de estrellas ---------- */
 .pp-rating-list {
   display: flex;
   flex-direction: column;
@@ -575,7 +565,6 @@
   font-size: 2rem;
 }
 
-/* ---------- Stack / chips ---------- */
 .pp-chip-list {
   display: flex;
   flex-wrap: wrap;
@@ -594,7 +583,6 @@
   color: #3730a3;
 }
 
-/* ---------- Portafolio ---------- */
 .pp-portfolio-card {
   display: flex;
   align-items: center;
@@ -661,7 +649,6 @@
   height: 14px;
 }
 
-/* ---------- Oportunidades ---------- */
 .pp-project-list {
   display: flex;
   flex-direction: column;
@@ -753,7 +740,6 @@
   height: 13px;
 }
 
-/* ---------- Estados vacíos ---------- */
 .pp-empty {
   padding: 34px 16px;
   text-align: center;
@@ -778,7 +764,6 @@
   color: var(--pp-muted);
 }
 
-/* ---------- Responsive ---------- */
 @media (max-width: 767.98px) {
   .pp-hero {
     padding: 20px;
@@ -813,9 +798,6 @@
   }
 }
 
-/* ============================================================
-   PERFIL PÚBLICO DE EMPRESA (.pp-page--empresa) — SOBRIO Y ORDENADO
-   ============================================================ */
 .pp-page--empresa .pp-hero {
   background: var(--pp-surface);
   border: 1px solid var(--pp-line);

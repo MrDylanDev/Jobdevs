@@ -51,9 +51,6 @@ async function cargarPerfilModal(url, config) {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
-// 5. DETALLE EMPRESA
-// ─────────────────────────────────────────────────────────────
 export async function cargarDetalleEmpresa(url) {
   return cargarPerfilModal(url, {
     loadingKicker: 'PERFIL // INSTITUCIONAL',
@@ -63,9 +60,6 @@ export async function cargarDetalleEmpresa(url) {
   });
 }
 
-// ─────────────────────────────────────────────────────────────
-// 5B. DETALLE PÚBLICO DE DESARROLLADOR (IN-SITU)
-// ─────────────────────────────────────────────────────────────
 export async function cargarDetalleDesarrollador(url) {
   return cargarPerfilModal(url, {
     loadingKicker: 'TALENTO SENA // PERFIL PÚBLICO',

@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador: Auditoría (Logs & Chats),
- * Gráficas Estadísticas (Donut & Líneas) y Reportes
- * ============================================================
- */
-
 import { adminNotify, registerSectionHook } from './ui_core.js';
 
 // --- Dashboard Bento Analytics Charts ---

@@ -1,9 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Corporate DatePicker Suite
- * ============================================================
- */
-
 import { t } from './ui_core.js';
 
 function obtenerMeses() {

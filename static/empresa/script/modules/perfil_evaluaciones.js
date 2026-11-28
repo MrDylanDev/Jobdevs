@@ -1,11 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Perfil y Evaluaciones Barrel
- * Re-exports perfil_modales & evaluaciones_modales, attaches
- * global window.* contracts, and initializes modal backdrops.
- * ============================================================
- */
-
 import {
   abrirModalPerfil,
   cerrarModalPerfil,

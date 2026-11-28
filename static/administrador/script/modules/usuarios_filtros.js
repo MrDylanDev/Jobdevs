@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador: Filtros y Búsqueda de
- * Usuarios, Proyectos, Explorar Catálogo y Quick Search
- * ============================================================
- */
-
 import { debounce } from './ui_core.js';
 
 // --- Users & Projects Search & Filter (SCRUM-408) ---

@@ -11,9 +11,6 @@ import {
 } from './ui_core.js';
 import { abrirVerificacion } from './perfil_verificacion.js';
 
-// ═══════════════════════════════════════════════
-// FILTRADO DINÁMICO: Explorar Proyectos (Dev)
-// ═══════════════════════════════════════════════
 export function filterDevExplore() {
   const searchInput = document.getElementById('devExploreSearch');
   const catSelect = document.getElementById('devExploreCategory');
@@ -55,9 +52,6 @@ export function resetDevExploreFilters() {
   filterDevExplore();
 }
 
-// ═══════════════════════════════════════════════
-// MODAL FLOTANTE: POSTULACIÓN A PROYECTO
-// ═══════════════════════════════════════════════
 let postulacionUrl = '';
 let postulacionCard = null;
 
@@ -160,9 +154,6 @@ window.resetDevExploreFilters = resetDevExploreFilters;
 window.abrirPostulacion = abrirPostulacion;
 window.cerrarPostulacion = cerrarPostulacion;
 
-// ═══════════════════════════════════════════════
-// INICIALIZACIÓN PROYECTOS Y POSTULACIONES
-// ═══════════════════════════════════════════════
 export function initProyectosPostulaciones() {
   const search = document.getElementById('devExploreSearch');
   const cat = document.getElementById('devExploreCategory');

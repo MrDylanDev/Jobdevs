@@ -1,12 +1,3 @@
-/* ============================================================
-   JobDevs - Empresa Module: Ofertas, Candidatos, Desarrollo,
-   Reputación e Historial
-   Loaded in parallel after empresa.css (before empresa_sober_overrides.css).
-   ============================================================ */
-
-/* ============================================================
-   SECCIÓN: MIS OFERTAS PUBLICADAS
-   ============================================================ */
 .offers-grid-corp {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -24,7 +15,6 @@
   justify-content: space-between;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
-
 
 .offer-badges-row {
   display: flex;
@@ -44,7 +34,6 @@
   padding: 2px 8px;
   border-radius: 6px;
 }
-
 
 .offer-title {
   font-size: 16px;
@@ -72,9 +61,6 @@
   margin-top: auto;
 }
 
-/* ============================================================
-   DRAWER / SLIDE-OVER DE CANDIDATOS IN-SITU
-   ============================================================ */
 .drawer-overlay {
   display: none;
   position: fixed;
@@ -203,10 +189,6 @@
   flex-wrap: wrap;
 }
 
-
-/* ============================================================
-   SECCIÓN: PROYECTOS EN DESARROLLO (EN MARCHA)
-   ============================================================ */
 .dev-list-corp {
   display: flex;
   flex-direction: column;
@@ -221,7 +203,6 @@
   box-shadow: var(--corp-shadow-xs);
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
-
 
 .dev-card-header {
   display: flex;
@@ -396,9 +377,6 @@
   opacity: 0.7;
 }
 
-/* ============================================================
-   SECCIÓN: REPUTACIÓN CORPORATIVA (SAAS EVALUATION SUITE)
-   ============================================================ */
 .reputation-layout-corp {
   display: grid;
   grid-template-columns: 360px 1fr;
@@ -413,7 +391,6 @@
   padding: 26px 24px;
   box-shadow: var(--corp-shadow-xs);
 }
-
 
 .rep-summary-label {
   font-size: 12px;
@@ -447,7 +424,6 @@
 
 /* Histograma de distribución de estrellas */
 
-
 .rep-histo-fill {
   height: 100%;
   background: var(--corp-gold);
@@ -455,9 +431,7 @@
   transition: width 0.4s ease;
 }
 
-
 /* Indicadores de confianza */
-
 
 .reviews-list-corp {
   display: flex;
@@ -569,9 +543,6 @@
   text-align: right;
 }
 
-/* ============================================================
-   SECCIÓN: HISTORIAL DE PROYECTOS (SEGMENTED CONTROL & CARDS)
-   ============================================================ */
 .segmented-filters-corp {
   display: flex;
   flex-wrap: wrap;
@@ -635,7 +606,6 @@
   gap: 18px;
 }
 
-
 .history-status-badge {
   display: inline-flex;
   align-items: center;
@@ -681,11 +651,6 @@
   gap: 8px;
 }
 
-
-
-/* ============================================================
-   Historial Toolbar Unificada, Subnav & Panes (Proyectos / Disputas)
-   ============================================================ */
 .history-toolbar-corp {
   display: flex;
   justify-content: space-between;
@@ -703,7 +668,6 @@
 .history-toolbar-corp .segmented-filters-corp {
   margin-bottom: 0;
 }
-
 
 .history-tab-btn {
   display: inline-flex;
@@ -732,7 +696,6 @@
   background: var(--corp-surface);
   box-shadow: 0 1px 2px rgba(15, 23, 42, 0.08);
 }
-
 
 .history-empty-state-corp {
   grid-column: 1 / -1;
@@ -787,10 +750,6 @@
   animation: fadeSlide 0.2s ease;
 }
 
-
-/* ============================================================
-   OFERTAS: FILTRO DE MODALIDAD Y ALERTA DE VENCIMIENTO
-   ============================================================ */
 .offers-filter-bar {
   display: inline-flex;
   align-items: center;
@@ -836,10 +795,6 @@
   border-radius: 6px;
 }
 
-
-/* ============================================================
-   FLAT-BY-DEFAULT & PRO SURFACE OVERRIDES (Ofertas / Desarrollo)
-   ============================================================ */
 .drawer-candidate-card,
 .review-card-corp,
 .history-card-corp,

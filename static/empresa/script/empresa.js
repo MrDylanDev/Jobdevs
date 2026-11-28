@@ -1,9 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa (ES Module Orchestrator)
- * ============================================================
- */
-
 import {
   onReady,
   initUiCore,

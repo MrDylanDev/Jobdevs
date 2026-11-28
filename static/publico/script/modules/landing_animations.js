@@ -1,7 +1,3 @@
-/* =========================================
-   Jobdevs // SYSTEM.ROOT — Landing Animations & Interactive Sections
-   ========================================= */
-
 class StoriesCarousel {
   constructor(track, opts = {}) {
     this.track = track;
@@ -157,9 +153,6 @@ class StoriesCarousel {
 }
 
 export function initLandingAnimations() {
-  /* ============================
-     MARQUEE — clone for seamless loop
-     ============================ */
   const marqueeTrack = document.getElementById('marqueeTrack');
   if (marqueeTrack) {
     // El keyframe mueve la pista un -50%: para que el loop cierre sin hueco, esa
@@ -188,9 +181,6 @@ export function initLandingAnimations() {
     }, { passive: true });
   }
 
-  /* ============================
-     HERO REEL — frame cycler
-     ============================ */
   let heroVisible = true;
   let tickZoomId = null;
   let tickZoom = null;
@@ -232,9 +222,6 @@ export function initLandingAnimations() {
     tickZoomId = requestAnimationFrame(tickZoom);
   }
 
-  /* ============================
-     REVEAL ON SCROLL
-     ============================ */
   const revealObserver = new IntersectionObserver((entries) => {
     entries.forEach(entry => {
       if (entry.isIntersecting) {
@@ -248,9 +235,6 @@ export function initLandingAnimations() {
     revealObserver.observe(el);
   });
 
-  /* ============================
-     HERO VISIBILITY OBSERVER
-     ============================ */
   const heroSection = document.getElementById('inicio');
   if (heroSection) {
     const heroObserver = new IntersectionObserver((entries) => {
@@ -271,9 +255,6 @@ export function initLandingAnimations() {
     heroObserver.observe(heroSection);
   }
 
-  /* ============================
-     GRAIN PARALLAX
-     ============================ */
   const grain = document.getElementById('grain');
   if (grain) {
     let targetY = 0;
@@ -301,9 +282,6 @@ export function initLandingAnimations() {
     }, { passive: true });
   }
 
-  /* ============================
-     HERO REEL PARALLAX & NAVBAR SCROLL
-     ============================ */
   const reelContainer = document.getElementById('reelContainer');
   const navbarEl = document.getElementById('navbar');
   window.addEventListener('scroll', () => {
@@ -320,22 +298,13 @@ export function initLandingAnimations() {
     }
   }, { passive: true });
 
-  /* ============================
-     STORIES CAROUSEL — drag/snap
-     ============================ */
   new StoriesCarousel(document.getElementById('storyTrack'), { interval: 4500 });
 
-  /* ============================
-     HEADLINE CHAR REVEAL (triggers after 400ms)
-     ============================ */
   setTimeout(function () {
     const heroContent = document.querySelector('.hero-content');
     if (heroContent) heroContent.classList.add('in-view');
   }, 400);
 
-  /* ============================
-     MOBILE MENU
-     ============================ */
   const mobileMenuBtn = document.getElementById('mobileMenuBtn');
   const navLinksEl = document.getElementById('navLinks');
   if (mobileMenuBtn && navLinksEl) {
@@ -351,9 +320,6 @@ export function initLandingAnimations() {
     });
   }
 
-  /* ============================
-     ROLES INTERACTIVE SWITCHER
-     ============================ */
   const roleNavBtns = document.querySelectorAll('.role-nav-btn');
   const rolePanes = document.querySelectorAll('.role-stage-pane');
   const roleBgFrames = document.querySelectorAll('.role-bg-frame');
@@ -378,9 +344,6 @@ export function initLandingAnimations() {
     });
   }
 
-  /* ============================
-     WORKFLOW HERO-STYLE STEPPER
-     ============================ */
   const stepItems = document.querySelectorAll('.wf-step-item');
   const wfBgFrames = document.querySelectorAll('.wf-bg-frame');
   if (stepItems.length && wfBgFrames.length) {
@@ -426,9 +389,6 @@ export function initLandingAnimations() {
     }, 6000);
   }
 
-  /* ============================
-     CUSTOM CURSOR
-     ============================ */
   if (window.matchMedia('(hover: hover)').matches) {
     const dot = document.getElementById('cursorDot');
     const ring = document.getElementById('cursorRing');

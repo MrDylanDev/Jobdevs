@@ -1,12 +1,3 @@
-/* ============================================================
-   JobDevs - Empresa Module: Perfil Corporativo (LinkedIn Style),
-   Verificación & Mediación / Disputas
-   Loaded in parallel after empresa.css (before empresa_sober_overrides.css).
-   ============================================================ */
-
-/* ============================================================
-   SECCIÓN: PERFIL EMPRESA (LINKEDIN STYLE)
-   ============================================================ */
 .linkedin-profile-card {
   background: var(--corp-surface);
   border: 1px solid var(--corp-border);
@@ -86,7 +77,6 @@
   transform: translateY(-1px);
   box-shadow: var(--corp-shadow-sm);
 }
-
 
 .btn-linkedin-verify {
   display: inline-flex;
@@ -379,7 +369,6 @@
   color: var(--corp-slate-800);
 }
 
-
 .analytics-stat-box {
   background: var(--corp-slate-50);
   border: 1px solid var(--corp-border);
@@ -427,7 +416,6 @@
   }
   
 }
-
 
 /* === Verification Page (verificacion.html) === */
 .verif-main {
@@ -610,10 +598,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* ============================================================
-   MEDIACIÓN Y DISPUTAS (#disputas y vistas compartidas)
-   Bloque consolidado con estética rectangular sobria (sin óvalos).
-   ============================================================ */
 .disputas-filtros {
   display: flex;
   flex-wrap: wrap;

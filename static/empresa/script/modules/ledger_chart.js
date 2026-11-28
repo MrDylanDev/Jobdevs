@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Gráfica Ledger (#historial)
- * y Tooltips Interactivos SVG (Línea, Hito, Dona)
- * ============================================================
- */
-
 import { t, prefersReducedMotion } from './ui_utils.js';
 import { animarTextoNumericoCorp } from './ui_animations.js';
 

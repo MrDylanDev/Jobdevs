@@ -1,8 +1,3 @@
-/* ==========================================================================
-   JobDevs — Panel Administrador: Estadísticas, Gráficas, Bento y Reportes
-   ========================================================================== */
-
-/* ========== DASHBOARD ADMIN REDESIGN (statsSection) ========== */
 .admin-dashboard-header {
   display: flex;
   align-items: center;
@@ -118,7 +113,6 @@
   height: 15px;
 }
 
-/* ========== GRÁFICAS ESTADÍSTICAS ADMIN ========== */
 .admin-chart-card {
   display: flex;
   flex-direction: column;
@@ -201,7 +195,6 @@
   font-weight: 500;
 }
 
-/* ========== BENTO EJECUTIVO & GRÁFICA DE LÍNEAS INTERACTIVA ========== */
 .bento-kpi-row {
   grid-template-columns: repeat(4, 1fr);
   margin-bottom: 18px;
@@ -358,7 +351,6 @@
   .bento-bottom-grid { grid-template-columns: 1fr; }
 }
 
-/* ========== REPORTES OFICIALES (COMPACT EXECUTIVE LIST) ========== */
 .reports-list-shell {
   background: var(--card-bg);
   border: 1px solid var(--border);

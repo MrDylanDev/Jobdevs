@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Sidebar, Tabs, Notifications
- * Popover & User Menu Navigation
- * ============================================================
- */
-
 import { t, csrfTokenActual, prefersReducedMotion, mostrarToastCorp } from './ui_utils.js';
 import { animarSeccionCorp } from './ui_animations.js';
 

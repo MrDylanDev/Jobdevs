@@ -1,7 +1,3 @@
-/* ============================================================
-   LIGHT MODE: CARDS, PANELS, RIBBON & MODAL POSTULACION
-   ============================================================ */
-
 html[data-theme="light"],
 [data-theme="light"] html,
 [data-theme="light"] body,
@@ -173,10 +169,6 @@ html[data-theme="light"],
   border-color: var(--border-hover);
   color: var(--text-strong);
 }
-
-/* ============================================================
-   LIGHT MODE: CONTRAST FIXES (BUTTONS, TABLES, LINKS & META)
-   ============================================================ */
 
 /* Light-mode cockpit & secondary buttons (base .btn-secondary heredada de dashboard.css) */
 [data-theme="light"] .btn-cockpit,
@@ -470,9 +462,6 @@ html[data-theme="light"],
   border: 1px solid var(--border-dim);
 }
 
-/* ============================================================
-   LIGHT THEME: CONTRATOS & POSTULACIONES (ALTO CONTRASTE)
-   ============================================================ */
 [data-theme="light"] .contratos-subtabs-bar {
   border-bottom: 2px solid var(--border);
 }
@@ -655,9 +644,6 @@ html[data-theme="light"],
   color: var(--text-muted);
 }
 
-/* ============================================================
-   LIGHT THEME: CENTRO DE HISTORIAL TABS (ALTO CONTRASTE)
-   ============================================================ */
 [data-theme="light"] .historial-tabs {
   border-bottom: 2px solid var(--border);
 }
@@ -711,9 +697,6 @@ html[data-theme="light"],
   border: 1px solid rgba(0, 113, 63, 0.3);
 }
 
-/* ============================================================
-   LIGHT THEME: PROYECTOS EN DESARROLLO (ALTO CONTRASTE)
-   ============================================================ */
 [data-theme="light"] .active-project-card {
   background: var(--surface-elevated) !important;
   border: 1px solid var(--border) !important;

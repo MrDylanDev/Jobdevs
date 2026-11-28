@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: UI Shared Utilities, Theme,
- * Language Switcher & Logout Helpers
- * ============================================================
- */
-
 // --- Shared Utilities ---
 
 export function onReady(fn) {

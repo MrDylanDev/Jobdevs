@@ -1,8 +1,3 @@
-/* ==========================================================================
-   JobDevs — Panel Administrador: Corporate Light Theme & Reduced Motion
-   ========================================================================== */
-
-/* ========== CORPORATE LIGHT THEME OVERRIDE ([data-theme="light"]) ========== */
 /* Tokens y componentes compartidos en modo claro heredados de dashboard.css;
    aquí sólo van overrides específicos del panel Administrador. */
 :root[data-theme="light"] {

@@ -1,8 +1,3 @@
-/* ==========================================================================
-   JobDevs — Panel Administrador: Directorio de Usuarios Pro, Verificaciones y Chat Móvil
-   ========================================================================== */
-
-/* ========== CHAT CENTRAL AMPLIADO (base compartida en dashboard.css; ajustes móviles de Admin) ========== */
 @media (max-width: 768px) {
   #chatSection.active {
     height: auto !important;
@@ -22,7 +17,6 @@
   }
 }
 
-/* ========== DIRECTORIO DE USUARIOS PROFESIONAL ========== */
 .admin-tabs--with-action {
   justify-content: space-between;
   align-items: center;
@@ -196,7 +190,6 @@
   background: rgba(239, 68, 68, 0.10);
 }
 
-/* ========== USERS PRO SHELL (STRIPE / LINEAR) ========== */
 .users-summary-strip {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
@@ -406,7 +399,6 @@
   .users-summary-strip { grid-template-columns: repeat(2, 1fr); }
 }
 
-/* ========== QUICK SEARCH EN VERIFICACIONES ========== */
 .admin-quick-search-wrap {
   margin-bottom: 14px;
 }
