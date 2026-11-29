@@ -22,7 +22,7 @@ from django.db.models import Avg, Count, QuerySet
 from django.utils import timezone
 
 from contrataciones.models import Contratacion
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 from notificaciones.models import Notificacion
 from usuarios.models import PerfilDesarrollador, PerfilEmpresa, Usuario
 
@@ -83,7 +83,7 @@ def actualizar_minimo_confianza_reputacion(
         configuracion.full_clean()
         configuracion.save(update_fields=['minimo_confianza', 'actualizado_en'])
         if anterior != nuevo_minimo:
-            LogAuditoria.objects.create(
+            registrar_auditoria(
                 usuario=ejecutado_por,
                 accion='Actualizó el mínimo de confianza de reputación',
                 tabla_afectada='configuracion_reputacion',
@@ -259,7 +259,7 @@ def regularizar_cierre_historico(
             referencia_evidencia=(referencia_evidencia or '').strip(),
             registrado_por=registrado_por,
         )
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=registrado_por,
             accion=f"Regularizó la fecha real de cierre del proyecto '{proyecto.titulo}'",
             tabla_afectada='regularizaciones_cierre_proyecto',
@@ -418,3 +418,34 @@ def valorar_y_finalizar_si_ultima(
             return True, 0
 
     return False, restantes
+
+
+def registrar_valoracion_empresa(
+    proyecto: Proyecto,
+    desarrollador: Usuario,
+    puntuacion: int,
+    comentario: str,
+) -> Valoracion:
+    """Atomically record a developer's rating of the company and refresh company reputation."""
+    from django.db import IntegrityError
+
+    with transaction.atomic():
+        if Valoracion.objects.filter(
+            proyecto=proyecto,
+            empresa=proyecto.empresa,
+            desarrollador=desarrollador,
+            rol_evaluador='desarrollador',
+        ).exists():
+            raise IntegrityError("Ya has calificado a esta empresa para este proyecto.")
+
+        valoracion = Valoracion.objects.create(
+            proyecto=proyecto,
+            empresa=proyecto.empresa,
+            desarrollador=desarrollador,
+            puntuacion=puntuacion,
+            comentario=comentario,
+            rol_evaluador='desarrollador',
+        )
+        recalcular_reputacion_empresa(proyecto.empresa_id)
+
+    return valoracion

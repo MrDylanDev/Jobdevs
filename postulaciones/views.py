@@ -18,7 +18,7 @@ from contrataciones.models import Contratacion, ContratoDigital
 from logs.models import LogAuditoria
 from notificaciones.models import Notificacion
 from proyectos.models import Proyecto
-from usuarios.models import PerfilDesarrollador, Usuario
+from usuarios.models import PerfilDesarrollador
 
 from . import services
 from .models import Postulacion
@@ -284,47 +284,7 @@ def postularse_a_proyecto(request, proyecto_id):
         mensaje = f"CARTA DE PRESENTACIÓN:\n{carta}\n\nEXPERIENCIA:\n{experiencia}\n\nPORTAFOLIO/ENLACE:\n{link}"
 
         try:
-            with transaction.atomic():
-                # Hallazgo 12: Bloquear el registro del usuario para prevenir race condition en el límite de postulaciones
-                Usuario.objects.select_for_update().get(id=request.user.id)
-
-                # Validar duplicado
-                if Postulacion.objects.filter(proyecto=proyecto, desarrollador=request.user).exists():
-                    return fallo(
-                        "Ya te habías postulado a este proyecto anteriormente.",
-                        nivel='warning',
-                        status=409,
-                    )
-
-                # Validar límite de 3 postulaciones/proyectos activos
-                active_count = (
-                    Postulacion.objects.filter(desarrollador=request.user, estado__in=['pendiente', 'en_negociacion']).count() +
-                    Contratacion.objects.filter(desarrollador=request.user, estado='activa').count()
-                )
-                if active_count >= 3:
-                    return fallo(
-                        "Límite alcanzado: No puedes tener más de 3 postulaciones o proyectos activos.",
-                        status=409,
-                    )
-
-                postulacion = Postulacion.objects.create(
-                    proyecto=proyecto,
-                    desarrollador=request.user,
-                    mensaje=mensaje,
-                    estado='pendiente'
-                )
-
-                # RF 6.2.2: la empresa debe enterarse de inmediato de la postulación.
-                Notificacion.objects.create(
-                    usuario=proyecto.empresa,
-                    proyecto=proyecto,
-                    tipo='postulacion',
-                    mensaje=(
-                        f"{request.user.nombre} se postuló a tu proyecto "
-                        f"'{proyecto.titulo}'."
-                    ),
-                )
-
+            postulacion = services.crear_postulacion(proyecto, request.user, mensaje)
             if htmx or ajax:
                 perfil_emp = getattr(proyecto.empresa, 'perfil_empresa', None)
                 empresa_logo = perfil_emp.logo.url if (perfil_emp and perfil_emp.logo) else None
@@ -392,6 +352,8 @@ def postularse_a_proyecto(request, proyecto_id):
 
             messages.success(request, f"¡Te has postulado al proyecto '{proyecto.titulo}'!")
             return redirect('dashboard_desarrollador')
+        except services.ErrorPostulacion as err:
+            return fallo(err.mensaje, nivel=err.nivel, status=err.status)
         except Exception:
             logger.exception(
                 "Error inesperado al procesar postulación al proyecto %s por usuario %s",

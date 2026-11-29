@@ -21,8 +21,8 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
+from logs.services import registrar_auditoria
+from notificaciones.services import notificar_usuario
 
 from .models import ConfiguracionNegociacion, Postulacion
 from .policies import puede_rechazar_postulacion
@@ -47,7 +47,7 @@ def actualizar_plazo_negociacion_dias(
         configuracion.full_clean()
         configuracion.save(update_fields=['plazo_dias', 'actualizado_en'])
         if anterior != nuevo_plazo:
-            LogAuditoria.objects.create(
+            registrar_auditoria(
                 usuario=ejecutado_por,
                 accion='Actualizó el plazo global de negociación',
                 tabla_afectada='configuracion_negociacion',
@@ -105,7 +105,7 @@ def expirar_negociacion(postulacion_id: int) -> bool:
         postulacion.save(update_fields=['estado'])
 
         # Notificar al desarrollador
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=postulacion.desarrollador,
             proyecto=postulacion.proyecto,
             tipo='alerta',
@@ -117,7 +117,7 @@ def expirar_negociacion(postulacion_id: int) -> bool:
 
         # Notificar a la empresa
         if postulacion.proyecto.empresa:
-            Notificacion.objects.create(
+            notificar_usuario(
                 usuario=postulacion.proyecto.empresa,
                 proyecto=postulacion.proyecto,
                 tipo='alerta',
@@ -127,7 +127,7 @@ def expirar_negociacion(postulacion_id: int) -> bool:
                 ),
             )
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=postulacion.proyecto.empresa,
             accion=(
                 f"Expiró negociación de {postulacion.desarrollador.username} "
@@ -207,14 +207,14 @@ def rechazar_postulacion(
         if motivo.strip():
             mensaje_notif += f" Motivo: {motivo.strip()}"
 
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=postulacion.desarrollador,
             proyecto=postulacion.proyecto,
             tipo='alerta',
             mensaje=mensaje_notif[:500],
         )
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=ejecutado_por,
             accion=(
                 f"Rechazó postulación de {postulacion.desarrollador.username} "
@@ -225,3 +225,63 @@ def rechazar_postulacion(
         )
 
         return True
+
+
+class ErrorPostulacion(Exception):
+    """Domain error raised when a developer cannot apply to a project."""
+
+    def __init__(self, mensaje: str, *, status: int = 409, nivel: str = 'error') -> None:
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+        self.status = status
+        self.nivel = nivel
+
+
+def crear_postulacion(proyecto: Any, desarrollador: Any, mensaje: str) -> Postulacion:
+    """Atomically lock the developer, enforce uniqueness and the 3-active limit, and create application."""
+    from contrataciones.models import Contratacion
+    from usuarios.models import Usuario
+
+    with transaction.atomic():
+        Usuario.objects.select_for_update().get(id=desarrollador.id)
+
+        if Postulacion.objects.filter(proyecto=proyecto, desarrollador=desarrollador).exists():
+            raise ErrorPostulacion(
+                "Ya te habías postulado a este proyecto anteriormente.",
+                nivel='warning',
+                status=409,
+            )
+
+        active_count = (
+            Postulacion.objects.filter(
+                desarrollador=desarrollador,
+                estado__in=[Postulacion.Estado.PENDIENTE, Postulacion.Estado.EN_NEGOCIACION],
+            ).count()
+            + Contratacion.objects.filter(
+                desarrollador=desarrollador, estado=Contratacion.Estado.ACTIVA
+            ).count()
+        )
+        if active_count >= 3:
+            raise ErrorPostulacion(
+                "Límite alcanzado: No puedes tener más de 3 postulaciones o proyectos activos.",
+                status=409,
+            )
+
+        postulacion = Postulacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador,
+            mensaje=mensaje,
+            estado=Postulacion.Estado.PENDIENTE,
+        )
+
+        notificar_usuario(
+            usuario=proyecto.empresa,
+            proyecto=proyecto,
+            tipo='postulacion',
+            mensaje=(
+                f"{desarrollador.nombre} se postuló a tu proyecto "
+                f"'{proyecto.titulo}'."
+            ),
+        )
+
+    return postulacion
