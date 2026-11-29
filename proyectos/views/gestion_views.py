@@ -1,4 +1,5 @@
 import json
+import logging
 from datetime import datetime, timedelta
 
 from django.contrib import messages
@@ -13,12 +14,14 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from contrataciones.models import Contratacion
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
+from logs.services import registrar_auditoria
+from notificaciones.services import notificar_usuarios
 from postulaciones.models import Postulacion
 
 from ..models import CategoriaSolucion, Proyecto
 from ._helpers import _es_htmx, _espera_json
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -146,8 +149,9 @@ def crear_proyecto(request):
             return redirect(reverse('dashboard_empresa') + '#ofertas')
         except ValidationError as ve:
             return responder_error(f"Error de validación: {', '.join(ve.messages)}")
-        except Exception as e:
-            return responder_error(f"Error: {e}")
+        except Exception:
+            logger.exception("Error inesperado creando proyecto para usuario %s", request.user.id)
+            return responder_error("Ocurrió un error interno al crear el proyecto.")
 
     return redirect(reverse('dashboard_empresa') + '#ofertas')
 
@@ -268,7 +272,7 @@ def reabrir_postulaciones(request, proyecto_id):
                 anterior = proyecto.fecha_limite
                 proyecto.fecha_limite = nueva_fecha
                 proyecto.save(update_fields=['fecha_limite'])
-                LogAuditoria.objects.create(
+                registrar_auditoria(
                     usuario=request.user,
                     tabla_afectada='proyectos',
                     registro_id=proyecto.pk,
@@ -501,20 +505,15 @@ def desactivar_proyecto(request, proyecto_id):
             ).select_related('desarrollador')
 
             if postulaciones.exists():
-                # Notificaciones masivas para postulantes
-                notificaciones_lista = [
-                    Notificacion(
-                        usuario=pos.desarrollador,
-                        tipo='alerta',
-                        mensaje=f"El proyecto '{proyecto.titulo}' ha sido retirado por la empresa. Tu postulación ya no está vigente.",
-                    )
-                    for pos in postulaciones
-                ]
-
+                desarrolladores_notificar = [pos.desarrollador for pos in postulaciones]
                 # Actualización masiva de estados
                 postulaciones.update(estado='rechazada')
                 # Creación masiva de notificaciones
-                Notificacion.objects.bulk_create(notificaciones_lista)
+                notificar_usuarios(
+                    usuarios=desarrolladores_notificar,
+                    tipo='alerta',
+                    mensaje=f"El proyecto '{proyecto.titulo}' ha sido retirado por la empresa. Tu postulación ya no está vigente.",
+                )
 
             msg = f"El proyecto '{proyecto.titulo}' ha sido retirado y los desarrolladores han sido notificados."
             toast_tipo = 'info'

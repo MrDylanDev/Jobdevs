@@ -23,7 +23,6 @@ from django.utils import timezone
 
 from contrataciones.models import Contratacion
 from logs.services import registrar_auditoria
-from notificaciones.models import Notificacion
 from usuarios.models import PerfilDesarrollador, PerfilEmpresa, Usuario
 
 from .models import (
@@ -303,19 +302,16 @@ def _finalizar_bloque(proyecto, ejecutado_por):
     """
     contratos = Contratacion.objects.filter(proyecto=proyecto, estado='activa')
 
-    notificaciones = [
-        Notificacion(
-            usuario=contrato.desarrollador,
+    desarrolladores = list(contratos.values_list('desarrollador_id', flat=True))
+    if desarrolladores:
+        from notificaciones.services import notificar_usuarios
+
+        notificar_usuarios(
+            usuario_ids=desarrolladores,
             proyecto=proyecto,
             tipo='aprobacion',
             mensaje=f"El proyecto '{proyecto.titulo}' ha finalizado. ¡Gracias por tu trabajo!",
         )
-        for contrato in contratos
-    ]
-    if notificaciones:
-        Notificacion.objects.bulk_create(notificaciones)
-
-    desarrolladores = list(contratos.values_list('desarrollador_id', flat=True))
 
     contratos.update(estado='finalizada')
 
