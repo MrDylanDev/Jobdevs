@@ -16,11 +16,12 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 from notificaciones.models import Notificacion
+from notificaciones.services import notificar_usuario
 from proyectos.models import Proyecto
 
-from .models import Contratacion, SolicitudCancelacion
+from .models import Contratacion, ContratoDigital, SolicitudCancelacion
 from .policies import es_parte_del_contrato, puede_confirmar_acuerdo
 
 
@@ -76,7 +77,7 @@ def solicitar_cancelacion(
             )
             for uid in set(destinatarios)
         ])
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=empresa, accion=f'Solicitó cancelación de contratación #{contrato.pk} ({causal})',
             tabla_afectada='solicitudes_cancelacion', registro_id=solicitud.pk,
             valor_nuevo=estado,
@@ -135,11 +136,11 @@ def resolver_solicitud_cancelacion(
         if aprobar:
             cancelar_contratacion(contrato.pk, ejecutado_por, solicitud_id=solicitud.pk)
         for usuario_id in {contrato.empresa_id, contrato.desarrollador_id}:
-            Notificacion.objects.create(
+            notificar_usuario(
                 usuario_id=usuario_id, proyecto_id=contrato.proyecto_id, tipo='alerta',
                 mensaje=f'Solicitud de cancelación #{solicitud.pk} {solicitud.estado}. {dictamen}'[:500],
             )
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=ejecutado_por,
             accion=f'Resolvió solicitud de cancelación #{solicitud.pk}: {solicitud.estado}',
             tabla_afectada='solicitudes_cancelacion', registro_id=solicitud.pk,
@@ -212,7 +213,7 @@ def cancelar_contratacion(
                 'publicado', ejecutado_por, estado_anterior=estado_anterior
             )
 
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=contrato.desarrollador,
             proyecto=contrato.proyecto,
             tipo='alerta',
@@ -222,7 +223,7 @@ def cancelar_contratacion(
             )[:500],
         )
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=ejecutado_por,
             accion=f"Canceló contratación en {contrato.proyecto.titulo}: {motivo}"[:300],
             tabla_afectada='contrataciones',
@@ -265,3 +266,98 @@ def datos_dashboard_cancelaciones(empresa: Any) -> dict[str, Any]:
         'contratos_cancelables': contratos,
         'cancelaciones_pendientes_count': len(pendientes),
     }
+
+
+class ErrorFirmaContrato(Exception):
+    """Domain error raised when a digital contract cannot be signed."""
+
+    def __init__(self, mensaje: str, *, status: int = 400, nivel: str = 'error') -> None:
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+        self.status = status
+        self.nivel = nivel
+
+
+def firmar_contrato_digital_service(
+    contrato_id: int,
+    usuario: Any,
+    rol_contrato: str,
+    *,
+    activar_cb: Any,
+) -> tuple[ContratoDigital, str]:
+    """Atomically sign a digital contract, verify SHA integrity, and activate when both sign."""
+    with transaction.atomic():
+        contrato = ContratoDigital.objects.select_for_update().select_related(
+            'postulacion__proyecto__empresa', 'postulacion__desarrollador'
+        ).get(id=contrato_id)
+        postulacion = contrato.postulacion
+
+        if (
+            contrato.estado not in (ContratoDigital.Estado.BORRADOR, ContratoDigital.Estado.PENDIENTE_FIRMA)
+            or postulacion.estado != 'en_negociacion'
+        ):
+            raise ErrorFirmaContrato("Este contrato ya no está disponible para firma.", status=409)
+
+        if postulacion.fecha_limite_negociacion and postulacion.fecha_limite_negociacion < timezone.now():
+            from postulaciones.services import expirar_negociacion
+
+            expirar_negociacion(postulacion.id)
+            raise ErrorFirmaContrato("El plazo para formalizar este contrato ha expirado.", status=409)
+
+        ya_firmo = contrato.firmado_empresa if rol_contrato == 'empresa' else contrato.firmado_desarrollador
+        if ya_firmo:
+            raise ErrorFirmaContrato("Ya firmaste este contrato.", nivel='warning')
+
+        if contrato.hash_documento:
+            if contrato.hash_documento != contrato.calcular_hash_documento():
+                raise ErrorFirmaContrato(
+                    "El contenido firmado fue alterado; no se puede continuar.",
+                    status=409,
+                )
+        if not contrato.hash_documento:
+            contrato.perfil_profesional = contrato.obtener_perfil_profesional()
+
+        ahora = timezone.now()
+        if rol_contrato == 'empresa':
+            contrato.firmado_empresa = True
+            contrato.fecha_firma_empresa = ahora
+            otra_parte = postulacion.desarrollador
+        else:
+            contrato.firmado_desarrollador = True
+            contrato.fecha_firma_desarrollador = ahora
+            otra_parte = postulacion.proyecto.empresa
+        contrato.hash_documento = contrato.hash_documento or contrato.calcular_hash_documento()
+        contrato.hash_contrato = contrato.calcular_hash()
+
+        if contrato.esta_firmado:
+            activar_cb(contrato, postulacion.proyecto.empresa)
+            mensaje = "Contrato firmado por ambas partes. ¡La contratación quedó formalizada!"
+            valor_anterior = contrato.hash_documento
+            valor_nuevo = contrato.hash_contrato
+        else:
+            contrato.estado = ContratoDigital.Estado.PENDIENTE_FIRMA
+            notificar_usuario(
+                usuario=otra_parte,
+                proyecto=postulacion.proyecto,
+                tipo=Notificacion.Tipo.ALERTA,
+                mensaje=(
+                    f"{usuario.nombre} firmó el contrato digital del proyecto "
+                    f"'{postulacion.proyecto.titulo}'. El contrato espera tu firma."
+                ),
+            )
+            mensaje = "Has firmado el contrato. Queda pendiente la firma de la otra parte."
+            valor_anterior = None
+            valor_nuevo = contrato.hash_documento
+
+        registrar_auditoria(
+            usuario=usuario,
+            accion=f"Firmó el contrato digital #{contrato.id} ({rol_contrato})",
+            tabla_afectada='contratos_digitales',
+            registro_id=contrato.id,
+            valor_anterior=valor_anterior,
+            valor_nuevo=valor_nuevo,
+        )
+
+        contrato.save()
+
+    return contrato, mensaje
