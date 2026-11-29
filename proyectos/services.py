@@ -445,3 +445,116 @@ def registrar_valoracion_empresa(
         recalcular_reputacion_empresa(proyecto.empresa_id)
 
     return valoracion
+
+
+def reabrir_postulaciones_proyecto(
+    *,
+    proyecto_id: int,
+    empresa: Usuario,
+    fecha_limite_raw: str,
+) -> Proyecto:
+    """Atomically validate and extend application deadline after a cancellation."""
+    from datetime import datetime
+
+    from django.shortcuts import get_object_or_404
+    from django.utils import timezone
+
+    from logs.services import registrar_auditoria
+
+    with transaction.atomic():
+        proyecto = get_object_or_404(
+            Proyecto.objects.select_for_update(),
+            id=proyecto_id,
+            empresa=empresa,
+        )
+        hoy = timezone.localdate()
+        if not (
+            proyecto.estado == 'publicado'
+            and proyecto.fecha_limite is not None
+            and proyecto.fecha_limite < hoy
+            and Contratacion.objects.filter(
+                proyecto=proyecto, estado='cancelada'
+            ).exists()
+            and proyecto.vacantes_disponibles > 0
+        ):
+            raise ValidationError("Este proyecto no admite reabrir postulaciones.")
+
+        try:
+            nueva_fecha = datetime.strptime(fecha_limite_raw, '%Y-%m-%d').date()
+        except (TypeError, ValueError) as exc:
+            raise ValidationError(
+                "Indica una fecha válida de cierre de postulaciones."
+            ) from exc
+
+        if nueva_fecha <= hoy:
+            raise ValidationError("El nuevo cierre debe ser posterior a hoy.")
+
+        anterior = proyecto.fecha_limite
+        proyecto.fecha_limite = nueva_fecha
+        proyecto.save(update_fields=['fecha_limite'])
+        registrar_auditoria(
+            usuario=empresa,
+            tabla_afectada='proyectos',
+            registro_id=proyecto.pk,
+            accion=f"Amplió cierre de postulaciones de {proyecto.titulo}"[:300],
+            valor_anterior=anterior.isoformat(),
+            valor_nuevo=nueva_fecha.isoformat(),
+        )
+    return proyecto
+
+
+def desactivar_proyecto_oferta(
+    *,
+    proyecto_id: int,
+    empresa: Usuario,
+) -> tuple[bool, str]:
+    """Atomically withdraw a published offer without contracts, rejecting and notifying applicants."""
+    from django.shortcuts import get_object_or_404
+
+    from notificaciones.services import notificar_usuarios
+    from postulaciones.models import Postulacion
+
+    with transaction.atomic():
+        proyecto = get_object_or_404(
+            Proyecto.objects.select_for_update(),
+            id=proyecto_id,
+            empresa=empresa,
+        )
+
+        if (
+            proyecto.estado == 'publicado'
+            and not Contratacion.objects.filter(proyecto=proyecto).exists()
+        ):
+            estado_anterior = proyecto.estado
+            proyecto.estado = 'inactivo'
+            proyecto.save()
+            proyecto.registrar_cambio_estado(
+                'inactivo', empresa, estado_anterior=estado_anterior
+            )
+
+            postulaciones = Postulacion.objects.filter(
+                proyecto=proyecto, estado__in=['pendiente', 'en_negociacion']
+            ).select_related('desarrollador')
+
+            if postulaciones.exists():
+                desarrolladores_notificar = [pos.desarrollador for pos in postulaciones]
+                postulaciones.update(estado='rechazada')
+                notificar_usuarios(
+                    usuarios=desarrolladores_notificar,
+                    tipo='alerta',
+                    mensaje=(
+                        f"El proyecto '{proyecto.titulo}' ha sido retirado por la empresa. "
+                        "Tu postulación ya no está vigente."
+                    ),
+                )
+
+            return (
+                True,
+                f"El proyecto '{proyecto.titulo}' ha sido retirado y los desarrolladores han sido notificados.",
+            )
+
+        return (
+            False,
+            "Solo puedes retirar una oferta publicada sin contratos. "
+            "Los proyectos en ejecución requieren el flujo de terminación o resolución contractual.",
+        )
