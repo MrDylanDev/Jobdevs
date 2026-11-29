@@ -29,8 +29,8 @@ def analizar_documento_soporte_task(self, perfil_id: int, tipo_perfil: str) -> d
     del documento de soporte de una empresa o talento SENA.
     """
 
+    from .ia_docs import analizar_documento_soporte
     from .models import PerfilDesarrollador, PerfilEmpresa
-    from .services_ia_docs import analizar_documento_soporte
     from .utils import get_admin_ids
 
     logger.info("Iniciando análisis documental para perfil_id=%s, tipo=%s", perfil_id, tipo_perfil)

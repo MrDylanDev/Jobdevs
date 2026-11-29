@@ -8,8 +8,6 @@ from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
-from django.db.models import F, Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
@@ -24,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 from ..decorators import api_ratelimit
 from ..models import Usuario
+from ..services_auth import limpiar_intentos_login, registrar_intento_fallido_login
 from ..utils import invalidar_sesiones_activas_usuario
 
 
@@ -48,10 +47,7 @@ def login_view(request):
                 return redirect('inicio')
 
             # Login exitoso: Resetear intentos fallidos si tenía alguno
-            if user.intentos_fallidos > 0 or getattr(user, 'bloqueado_por_intentos', False):
-                user.intentos_fallidos = 0
-                user.bloqueado_por_intentos = False
-                user.save(update_fields=['intentos_fallidos', 'bloqueado_por_intentos'])
+            limpiar_intentos_login(user)
 
             login(request, user)
             request.session.cycle_key()
@@ -77,24 +73,7 @@ def login_view(request):
         # authenticate() ejecutó exactamente un ciclo criptográfico (hasher real o dummy).
         # Si el usuario existe en DB, incrementamos intentos fallidos y bloqueamos al llegar a 5,
         # pero NUNCA exponemos la existencia de la cuenta ni el conteo en el mensaje de error.
-        with transaction.atomic():
-            user_to_check = (
-                Usuario.objects.select_for_update()
-                .filter(Q(email__iexact=identificador) | Q(username__iexact=identificador))
-                .first()
-            )
-            if user_to_check:
-                Usuario.objects.filter(pk=user_to_check.pk).update(
-                    intentos_fallidos=F('intentos_fallidos') + 1
-                )
-                user_to_check.refresh_from_db(fields=['intentos_fallidos', 'estado', 'is_active', 'bloqueado_por_intentos'])
-                if user_to_check.intentos_fallidos >= 5:
-                    # Solo marcar bloqueado_por_intentos si la cuenta no estaba ya suspendida administrativamente
-                    if user_to_check.estado not in ('suspendido', 'inactivo'):
-                        user_to_check.bloqueado_por_intentos = True
-                    user_to_check.estado = 'suspendido'
-                    user_to_check.is_active = False  # Bloquear a nivel Django
-                    user_to_check.save(update_fields=['estado', 'is_active', 'bloqueado_por_intentos'])
+        registrar_intento_fallido_login(identificador)
 
         messages.error(request, "Correo o contraseña incorrectos.")
         return redirect('inicio')

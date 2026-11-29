@@ -61,7 +61,7 @@ def validar_archivo_adjunto(archivo: Any) -> str | None:
         try:
             with Image.open(archivo) as img:
                 img.verify()
-        except Exception:
+        except (OSError, SyntaxError, ValueError):
             return f"El archivo no es una imagen {ext[1:].upper()} válida o está dañada."
         finally:
             archivo.seek(0)
