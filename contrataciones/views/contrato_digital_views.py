@@ -1,4 +1,5 @@
 import json
+import logging
 import re
 from decimal import Decimal, InvalidOperation
 
@@ -12,12 +13,14 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
-from postulaciones.models import Postulacion
-from proyectos.models import Equipo, Proyecto
+from logs.services import registrar_auditoria
 
-from ..models import Contratacion, ContratoDigital
+from ..models import ContratoDigital
+from ..services import (
+    ErrorFirmaContrato,
+    activar_contratacion_formal,
+    firmar_contrato_digital_service,
+)
 from ._helpers import (
     _es_htmx,
     _es_modal_jdm,
@@ -26,6 +29,8 @@ from ._helpers import (
     _peticion_ajax,
     _rol_en_contrato,
 )
+
+logger = logging.getLogger(__name__)
 
 
 def _parsear_clausulas(clausulas_raw):
@@ -229,88 +234,6 @@ def _contrato_editable(contrato):
     )
 
 
-def activar_contratacion_formal(contrato, empresa):
-    """Formaliza la contratación cuando ambas partes firmaron. Debe llamarse dentro de una transacción."""
-    if not contrato.esta_firmado:
-        raise ValidationError('La contratación requiere ambas firmas.')
-    postulacion = contrato.postulacion
-    proyecto = Proyecto.objects.select_for_update().get(id=postulacion.proyecto_id)
-    desarrollador = postulacion.desarrollador
-
-    contrataciones_activas = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
-    if contrataciones_activas >= proyecto.vacantes:
-        raise ValidationError(
-            f"El proyecto '{proyecto.titulo}' ya ha alcanzado el límite de vacantes disponibles ({proyecto.vacantes})."
-        )
-
-    contrato.estado = 'firmado'
-
-    postulacion.estado = 'aceptada'
-    postulacion.save()
-
-    contratacion = Contratacion.objects.create(
-        proyecto=proyecto, empresa=empresa, desarrollador=desarrollador, estado='activa')
-    contrato.contratacion = contratacion
-
-    nombre_equipo = f'Equipo {proyecto.titulo}'[:100]
-    equipo, _ = Equipo.objects.get_or_create(
-        proyecto=proyecto,
-        nombre=nombre_equipo,
-        defaults={'nombre': nombre_equipo},
-    )
-    equipo.miembros.add(desarrollador)
-
-    if proyecto.estado == 'publicado':
-        estado_anterior = proyecto.estado
-        proyecto.estado = 'en_desarrollo'
-        proyecto.save()
-        proyecto.registrar_cambio_estado('en_desarrollo', empresa, estado_anterior=estado_anterior)
-
-    contrataciones_activas = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
-    if contrataciones_activas >= proyecto.vacantes:
-        pendientes_rechazadas = list(
-            Postulacion.objects.filter(proyecto=proyecto, estado='pendiente')
-            .select_related('desarrollador')
-        )
-        Postulacion.objects.filter(
-            id__in=[postulacion.id for postulacion in pendientes_rechazadas]
-        ).update(estado='rechazada')
-        Notificacion.objects.bulk_create([
-            Notificacion(
-                usuario=postulacion.desarrollador,
-                proyecto=proyecto,
-                tipo='postulacion',
-                mensaje=(
-                    f"Tu postulación al proyecto '{proyecto.titulo}' fue rechazada "
-                    "porque se completaron las vacantes disponibles."
-                ),
-            )
-            for postulacion in pendientes_rechazadas
-        ])
-
-    for destinatario in (empresa, desarrollador):
-        Notificacion.objects.create(
-            usuario=destinatario,
-            proyecto=proyecto,
-            tipo='aprobacion',
-            mensaje=(
-                f"El contrato digital del proyecto '{proyecto.titulo}' fue firmado por ambas partes "
-                f"y la contratación quedó formalizada."
-            ),
-        )
-
-    LogAuditoria.objects.create(
-        usuario=empresa,
-        accion=(
-            f"Contrato digital #{contrato.id} firmado por ambas partes; contratación formalizada de "
-            f"{desarrollador.nombre} en {proyecto.titulo}"
-        )[:300],
-        tabla_afectada='contratos_digitales',
-        registro_id=contrato.id,
-    )
-    return contratacion
-
-
 @login_required
 def ver_contrato_digital(request, contrato_id):
     """Muestra el contrato digital; la empresa puede editar los términos mientras no haya firmas."""
@@ -419,7 +342,7 @@ def ver_contrato_digital(request, contrato_id):
             contrato.medio_pago = medio_pago
             contrato.comentarios_adicionales = request.POST.get('comentarios_adicionales', '').strip()
             contrato.save()
-            LogAuditoria.objects.create(
+            registrar_auditoria(
                 usuario=request.user,
                 accion=f"Actualizó los términos del contrato digital #{contrato.id}",
                 tabla_afectada='contratos_digitales',
@@ -442,45 +365,6 @@ def ver_contrato_digital(request, contrato_id):
 
     postulacion = contrato.postulacion
     ya_firmo, puede_firmar = _permisos_firma(contrato, rol_contrato)
-
-    if _es_xhr(request) or request.headers.get('Accept') == 'application/json':
-        clausulas_raw = contrato.clausulas or ''
-        # Split numbered clauses like "1. FOO: ... 2. BAR: ..." into a list
-        clausulas_list = [c.strip() for c in re.split(r'(?=\d+\.\s)', clausulas_raw) if c.strip()]
-        return JsonResponse({
-            'ok': True,
-            'status': 'ok',
-            'contrato': {
-                'id': contrato.id,
-                'codigo': f"CTR-{contrato.id:04d}",
-                'proyecto_id': postulacion.proyecto_id,
-                'proyecto_titulo': postulacion.proyecto.titulo,
-                'empresa_id': postulacion.proyecto.empresa_id,
-                'empresa_nombre': postulacion.proyecto.empresa.nombre or postulacion.proyecto.empresa.username,
-                'desarrollador_id': postulacion.desarrollador_id,
-                'desarrollador_nombre': postulacion.desarrollador.nombre or postulacion.desarrollador.username,
-                'perfil_profesional': contrato.obtener_perfil_profesional(),
-                'monto': f"{contrato.monto:,.2f}" if contrato.monto else 'A convenir',
-                'monto_formateado': contrato.monto_formateado,
-                'moneda': contrato.get_moneda_display(),
-                'forma_pago': contrato.get_forma_pago_display(),
-                'medio_pago': contrato.get_medio_pago_display() if hasattr(contrato, 'get_medio_pago_display') else '',
-                'estado': contrato.estado,
-                'estado_label': contrato.get_estado_display(),
-                'firmado_empresa': contrato.firmado_empresa,
-                'fecha_firma_empresa': contrato.fecha_firma_empresa.strftime('%d/%m/%Y %H:%M') if contrato.fecha_firma_empresa else None,
-                'firmado_desarrollador': contrato.firmado_desarrollador,
-                'fecha_firma_desarrollador': contrato.fecha_firma_desarrollador.strftime('%d/%m/%Y %H:%M') if contrato.fecha_firma_desarrollador else None,
-                'puede_firmar': puede_firmar,
-                'ya_firmo': ya_firmo,
-                'clausulas': clausulas_list,
-                'comentarios': contrato.comentarios_adicionales or '',
-                'hash_documento': contrato.hash_documento or '',
-                'hash_contrato': contrato.hash_contrato or '',
-                'fecha_creacion': contrato.fecha_creacion.strftime('%d/%m/%Y %H:%M') if contrato.fecha_creacion else '',
-                'firma_url': reverse('firmar_contrato_digital', args=[contrato.id]),
-            }
-        })
 
     return render(request, 'contrataciones/contrato_digital.html', {
         'contrato': contrato,
@@ -537,83 +421,24 @@ def firmar_contrato_digital(request, contrato_id):
             request, contrato, "Debes aceptar los términos del contrato para firmarlo.")
 
     try:
-        with transaction.atomic():
-            contrato = ContratoDigital.objects.select_for_update().select_related(
-                'postulacion__proyecto__empresa', 'postulacion__desarrollador').get(id=contrato_id)
-            postulacion = contrato.postulacion
-
-            if contrato.estado not in ('borrador', 'pendiente_firma') or postulacion.estado != 'en_negociacion':
-                return _respuesta_firma_error(
-                    request, contrato, "Este contrato ya no está disponible para firma.", status=409)
-
-            if postulacion.fecha_limite_negociacion and postulacion.fecha_limite_negociacion < timezone.now():
-                from postulaciones.services import expirar_negociacion
-                expirar_negociacion(postulacion.id)
-                return _respuesta_firma_error(
-                    request, contrato, "El plazo para formalizar este contrato ha expirado.", status=409)
-
-            ya_firmo = contrato.firmado_empresa if rol_contrato == 'empresa' else contrato.firmado_desarrollador
-            if ya_firmo:
-                return _respuesta_firma_error(
-                    request, contrato, "Ya firmaste este contrato.", nivel='warning')
-
-            if contrato.hash_documento:
-                if contrato.hash_documento != contrato.calcular_hash_documento():
-                    return _respuesta_firma_error(
-                        request, contrato, "El contenido firmado fue alterado; no se puede continuar.",
-                        status=409)
-            if not contrato.hash_documento:
-                contrato.perfil_profesional = contrato.obtener_perfil_profesional()
-
-            ahora = timezone.now()
-            if rol_contrato == 'empresa':
-                contrato.firmado_empresa = True
-                contrato.fecha_firma_empresa = ahora
-                otra_parte = postulacion.desarrollador
-            else:
-                contrato.firmado_desarrollador = True
-                contrato.fecha_firma_desarrollador = ahora
-                otra_parte = postulacion.proyecto.empresa
-            contrato.hash_documento = contrato.hash_documento or contrato.calcular_hash_documento()
-            contrato.hash_contrato = contrato.calcular_hash()
-
-            if contrato.esta_firmado:
-                activar_contratacion_formal(contrato, postulacion.proyecto.empresa)
-                mensaje = "Contrato firmado por ambas partes. ¡La contratación quedó formalizada!"
-                valor_anterior = contrato.hash_documento
-                valor_nuevo = contrato.hash_contrato
-            else:
-                contrato.estado = 'pendiente_firma'
-                Notificacion.objects.create(
-                    usuario=otra_parte,
-                    proyecto=postulacion.proyecto,
-                    tipo='alerta',
-                    mensaje=(
-                        f"{request.user.nombre} firmó el contrato digital del proyecto "
-                        f"'{postulacion.proyecto.titulo}'. El contrato espera tu firma."
-                    ),
-                )
-                mensaje = "Has firmado el contrato. Queda pendiente la firma de la otra parte."
-                valor_anterior = None
-                valor_nuevo = contrato.hash_documento
-
-            LogAuditoria.objects.create(
-                usuario=request.user,
-                accion=f"Firmó el contrato digital #{contrato.id} ({rol_contrato})",
-                tabla_afectada='contratos_digitales',
-                registro_id=contrato.id,
-                valor_anterior=valor_anterior,
-                valor_nuevo=valor_nuevo,
-            )
-
-            contrato.save()
+        contrato, mensaje = firmar_contrato_digital_service(
+            contrato_id=contrato_id,
+            usuario=request.user,
+            rol_contrato=rol_contrato,
+            activar_cb=activar_contratacion_formal,
+        )
+    except ErrorFirmaContrato as err:
+        return _respuesta_firma_error(
+            request, contrato, err.mensaje, status=err.status, nivel=err.nivel
+        )
     except ValidationError as ve:
         mensaje_error = ve.messages[0] if hasattr(ve, 'messages') and ve.messages else str(ve)
         return _respuesta_firma_error(
             request, contrato, f"No es posible formalizar la contratación: {mensaje_error}")
-    except Exception as e:
+    except Exception:
+        logger.exception("Error inesperado al firmar el contrato digital #%s", contrato_id)
         return _respuesta_firma_error(
-            request, contrato, f"Error al firmar el contrato: {str(e)}")
+            request, contrato, "Error interno al firmar el contrato. Intenta nuevamente.")
 
     if _es_xhr(request):
         return JsonResponse({

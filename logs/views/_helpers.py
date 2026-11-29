@@ -4,7 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.utils.dateparse import parse_date
 
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 
 MAX_EXPORT_AUDITORIA = 5000
 
@@ -45,8 +45,8 @@ def _registrar_auditoria_reporte(user, nombre, filtros=None):
         activos = ', '.join(f'{k}={v}' for k, v in filtros.items() if v)
         if activos:
             detalle = f' [{activos}]'
-    return LogAuditoria.objects.create(
+    return registrar_auditoria(
         usuario=user,
-        accion=f'Generó {nombre}{detalle}'[:300],
+        accion=f'Generó {nombre}{detalle}',
         tabla_afectada='reportes',
     )

@@ -83,6 +83,12 @@ class Usuario(AbstractUser):
 
     class Meta:
         db_table = 'usuarios'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(intentos_fallidos__gte=0),
+                name='ck_usuario_intentos_fallidos_no_neg',
+            ),
+        ]
 
 class PerfilEmpresa(models.Model):
     TIPO_PERSONA_CHOICES = [
@@ -270,6 +276,12 @@ class PerfilDesarrollador(models.Model):
 
     class Meta:
         db_table = 'perfil_desarrollador'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(calificacion_promedio__gte=0, calificacion_promedio__lte=5),
+                name='ck_perfil_dev_calificacion_0_5',
+            ),
+        ]
 
 
 class ExcepcionFichaSena(models.Model):

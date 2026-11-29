@@ -977,7 +977,8 @@ class TestAvancesHtmxPartials:
         self, dev_client, escenario_htmx
     ):
         import json
-        proyecto, hito, _ = escenario_htmx
+        proyecto, hito, avance_previo = escenario_htmx
+        avance_previo.delete()
         response = dev_client.post(
             reverse('registrar_avance', args=[proyecto.id]),
             {

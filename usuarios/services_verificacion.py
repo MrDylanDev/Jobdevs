@@ -1,12 +1,17 @@
 """Domain services for company NIT/identity verification and admin resolution."""
 
+from __future__ import annotations
+
+from typing import Any
+
 from django.conf import settings as django_settings
 from django.db import transaction
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 from notificaciones.models import Notificacion
+from notificaciones.services import notificar_usuario, notificar_usuarios
 
 from .models import PerfilEmpresa, Usuario
 from .services_sena import (
@@ -16,7 +21,11 @@ from .services_sena import (
 
 
 @transaction.atomic
-def registrar_solicitud_verificacion_empresa(perfil, usuario, datos):
+def registrar_solicitud_verificacion_empresa(
+    perfil: PerfilEmpresa,
+    usuario: Usuario,
+    datos: dict[str, Any],
+) -> PerfilEmpresa:
     """Persist company verification request, audit log, admin notifications, and AI triage task."""
     perfil.tipo_persona = datos['tipo_persona']
     perfil.tipo_documento = datos['tipo_documento']
@@ -32,23 +41,20 @@ def registrar_solicitud_verificacion_empresa(perfil, usuario, datos):
     perfil.fecha_solicitud_verificacion = timezone.now()
     perfil.save()
 
-    LogAuditoria.objects.create(
+    registrar_auditoria(
         usuario=usuario,
-        accion=f'Solicitud de verificación de empresa ({perfil.documento_completo})'[:300],
+        accion=f'Solicitud de verificación de empresa ({perfil.documento_completo})',
         tabla_afectada='perfil_empresa',
         registro_id=perfil.id,
     )
-    Notificacion.objects.bulk_create([
-        Notificacion(
-            usuario=admin,
-            tipo=Notificacion.Tipo.ALERTA,
-            mensaje=(
-                f'La empresa {perfil.razon_social} ({usuario.nombre}) '
-                'solicitó verificación de identidad.'
-            ),
-        )
-        for admin in Usuario.objects.filter(rol=Usuario.Rol.ADMINISTRADOR)
-    ])
+    notificar_usuarios(
+        usuarios=Usuario.objects.filter(rol=Usuario.Rol.ADMINISTRADOR),
+        tipo=Notificacion.Tipo.ALERTA,
+        mensaje=(
+            f'La empresa {perfil.razon_social} ({usuario.nombre}) '
+            'solicitó verificación de identidad.'
+        ),
+    )
     from usuarios.tasks import analizar_documento_soporte_task
 
     transaction.on_commit(
@@ -57,7 +63,13 @@ def registrar_solicitud_verificacion_empresa(perfil, usuario, datos):
     return perfil
 
 
-def resolver_verificacion_empresa(perfil_id, admin_user, accion, notas='', dashboard_url=''):
+def resolver_verificacion_empresa(
+    perfil_id: int,
+    admin_user: Usuario,
+    accion: str,
+    notas: str = '',
+    dashboard_url: str = '',
+) -> tuple[bool, str, str]:
     """Approve, reject, or request a new document for a company verification profile.
 
     Returns ``(ok, toast_tipo, toast_msg)``.
@@ -115,9 +127,9 @@ def resolver_verificacion_empresa(perfil_id, admin_user, accion, notas='', dashb
                 toast_msg = f'Solicitud de {nombre} rechazada.'
         perfil.save()
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=admin_user,
-            accion=accion_log[:300],
+            accion=accion_log,
             tabla_afectada='perfil_empresa',
             registro_id=perfil.id,
         )
@@ -150,7 +162,7 @@ def resolver_verificacion_empresa(perfil_id, admin_user, accion, notas='', dashb
             )
 
         if resultado_depuracion != 'eliminada':
-            Notificacion.objects.create(
+            notificar_usuario(
                 usuario=perfil.usuario,
                 tipo=Notificacion.Tipo.APROBACION if accion == 'aprobar' else Notificacion.Tipo.ALERTA,
                 mensaje=mensaje,

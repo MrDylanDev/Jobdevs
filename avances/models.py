@@ -28,6 +28,13 @@ class Avance(models.Model):
             models.Index(fields=['proyecto', 'estado'], name='avances_proy_estado_idx'),
             models.Index(fields=['desarrollador', '-fecha_hora'], name='avances_dev_fecha_idx'),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['entregable'],
+                condition=models.Q(estado='pendiente', entregable__isnull=False),
+                name='uq_avance_pendiente_por_entregable',
+            ),
+        ]
 
     def __str__(self):
         return f"Avance: {self.entregable.titulo} - {self.proyecto.titulo}"

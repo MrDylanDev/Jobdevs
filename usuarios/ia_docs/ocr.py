@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import io
 import logging
-import sys
 from pathlib import Path
 
 from .types import (
@@ -49,18 +48,10 @@ def _importar_pil():
         return None
 
 
-def _resolve_facade_hook(name: str, fallback):
-    """Resolve optional test patches applied on ``usuarios.services_ia_docs``."""
-    facade = sys.modules.get("usuarios.services_ia_docs")
-    if facade is not None:
-        return getattr(facade, name, fallback)
-    return fallback
-
-
 def detectar_borrosidad(datos_imagen: bytes) -> tuple[bool, float]:
     """Detect image blurriness via Laplacian variance; returns ``(es_borrosa, varianza)``."""
-    cv2 = _resolve_facade_hook("_importar_cv2", _importar_cv2)()
-    Image = _resolve_facade_hook("_importar_pil", _importar_pil)()
+    cv2 = _importar_cv2()
+    Image = _importar_pil()
 
     if cv2 is None or Image is None:
         logger.warning("OpenCV o Pillow no disponibles; no se puede detectar borrosidad.")
@@ -80,8 +71,8 @@ def detectar_borrosidad(datos_imagen: bytes) -> tuple[bool, float]:
 
 def preprocesar_imagen_para_ocr(datos_imagen: bytes) -> bytes:
     """Apply grayscale -> Otsu binarization -> deskew preprocessing and return PNG bytes."""
-    cv2 = _resolve_facade_hook("_importar_cv2", _importar_cv2)()
-    Image = _resolve_facade_hook("_importar_pil", _importar_pil)()
+    cv2 = _importar_cv2()
+    Image = _importar_pil()
 
     if cv2 is None or Image is None:
         return datos_imagen
@@ -124,7 +115,7 @@ def preprocesar_imagen_para_ocr(datos_imagen: bytes) -> bytes:
 
 def extraer_texto_pdf_nativo(ruta_archivo: str) -> ResultadoExtraccion:
     """Extract text from a PDF using PyMuPDF without OCR."""
-    fitz = _resolve_facade_hook("_importar_fitz", _importar_fitz)()
+    fitz = _importar_fitz()
     resultado = ResultadoExtraccion()
 
     if fitz is None:
@@ -160,8 +151,8 @@ def extraer_texto_pdf_nativo(ruta_archivo: str) -> ResultadoExtraccion:
 
 def _ocr_imagen_bytes(datos: bytes, lang: str = "spa") -> str:
     """Apply Tesseract OCR to image bytes and return extracted text."""
-    pytesseract = _resolve_facade_hook("_importar_pytesseract", _importar_pytesseract)()
-    Image = _resolve_facade_hook("_importar_pil", _importar_pil)()
+    pytesseract = _importar_pytesseract()
+    Image = _importar_pil()
 
     if pytesseract is None or Image is None:
         return ""
@@ -178,8 +169,8 @@ def _ocr_imagen_bytes(datos: bytes, lang: str = "spa") -> str:
 
 def extraer_texto_con_ocr(ruta_archivo: str) -> ResultadoExtraccion:
     """Apply OCR to a PDF (rendering pages at 150 DPI) or image file."""
-    fitz = _resolve_facade_hook("_importar_fitz", _importar_fitz)()
-    Image = _resolve_facade_hook("_importar_pil", _importar_pil)()
+    fitz = _importar_fitz()
+    Image = _importar_pil()
     resultado = ResultadoExtraccion(metodo="ocr")
 
     if fitz is None:

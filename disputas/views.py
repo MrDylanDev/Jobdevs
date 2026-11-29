@@ -3,23 +3,21 @@ import json
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
 from contrataciones.models import Contratacion
-from notificaciones.models import Notificacion
 from proyectos.models import Proyecto
 from usuarios.decorators import requiere_rol
 from usuarios.models import Usuario
 
-from .models import Disputa, MensajeDisputa
+from .models import Disputa
 from .services import (
     abrir_disputa,
-    auditar_mensaje_disputa,
     datos_dashboard_disputas,
+    enviar_mensaje_disputa_service,
     resolver_disputa,
 )
 
@@ -374,39 +372,21 @@ def enviar_mensaje_disputa_view(request, disputa_id):
     contenido = request.POST.get('contenido', '').strip()
     error = None
 
-    with transaction.atomic():
-        disputa = _get_disputa(disputa_id)
-        if not _es_participante(user, disputa):
-            raise PermissionDenied
-        # Releer bloqueando para evitar carreras con la resolución.
-        estado_actual = (
-            Disputa.objects.select_for_update().values_list('estado', flat=True).get(pk=disputa.pk)
+    disputa = _get_disputa(disputa_id)
+    if not _es_participante(user, disputa):
+        raise PermissionDenied
+
+    try:
+        enviar_mensaje_disputa_service(
+            disputa=disputa,
+            emisor=user,
+            contenido=contenido,
+            destinatarios_fn=_destinatarios_mensaje,
+            estados_mensajeria=ESTADOS_MENSAJERIA,
+            canal='HTTP',
         )
-        disputa.estado = estado_actual
-
-        if estado_actual not in ESTADOS_MENSAJERIA:
-            error = 'La disputa está cerrada: no se pueden enviar nuevos mensajes.'
-        elif not contenido:
-            error = 'El mensaje no puede estar vacío.'
-        else:
-            if user.rol == 'administrador' and disputa.estado == 'abierta':
-                disputa.estado = 'en_mediacion'
-                if not disputa.mediador_id:
-                    disputa.mediador = user
-                disputa.save(update_fields=['estado', 'mediador'])
-
-            MensajeDisputa.objects.create(disputa=disputa, emisor=user, contenido=contenido)
-            auditar_mensaje_disputa(disputa, user, 'HTTP')
-            Notificacion.objects.bulk_create([
-                Notificacion(
-                    usuario_id=uid, proyecto=disputa.proyecto, tipo='mensaje',
-                    mensaje=(
-                        f"Nuevo mensaje de {user.nombre or user.username} en la disputa "
-                        f"#{disputa.pk} del proyecto '{disputa.proyecto.titulo}'."
-                    ),
-                )
-                for uid in _destinatarios_mensaje(disputa, user)
-            ])
+    except ValidationError as exc:
+        error = ' '.join(exc.messages)
 
     es_json = _quiere_json(request)
     es_htmx = _es_htmx(request)

@@ -10,7 +10,6 @@ from django.views.decorators.http import require_POST
 
 from avances.models import Avance
 from contrataciones.models import Contratacion
-from notificaciones.models import Notificacion
 
 from ..models import Entregable, Equipo, Proyecto
 from ._helpers import _es_htmx
@@ -114,16 +113,13 @@ def gestionar_equipos(request, proyecto_id):
                 messages.error(request, msg)
                 return redirect('gestionar_equipos', proyecto_id=proyecto.id)
 
-            equipo = Equipo.objects.create(nombre=nombre, proyecto=proyecto)
-            equipo.miembros.set(miembros_ids)
+            from ..services import crear_equipo_proyecto
 
-            # Notificación: Avisar a cada miembro usando equipo.nombre consistente
-            for miembro_id in miembros_ids:
-                Notificacion.objects.create(
-                    usuario_id=miembro_id,
-                    tipo='mensaje',
-                    mensaje=f"Has sido asignado al equipo '{equipo.nombre}' en el proyecto: {proyecto.titulo}",
-                )
+            equipo = crear_equipo_proyecto(
+                proyecto=proyecto,
+                nombre=nombre,
+                miembros_ids=miembros_ids,
+            )
 
             msg = f"Equipo '{equipo.nombre}' creado y miembros notificados."
             if es_htmx:
@@ -223,40 +219,15 @@ def gestionar_hitos(request, proyecto_id):
                     return redirect('gestionar_hitos', proyecto_id=proyecto.id)
                 desarrollador = contratacion.desarrollador
 
-            Entregable.objects.create(
+            from ..services import crear_hito_proyecto
+
+            crear_hito_proyecto(
                 proyecto=proyecto,
                 titulo=titulo,
                 descripcion=descripcion,
                 equipo=equipo,
                 desarrollador=desarrollador,
             )
-
-            # Notificacion
-            if desarrollador:
-                # SCRUM-309: avisar únicamente al desarrollador asignado
-                Notificacion.objects.create(
-                    usuario=desarrollador,
-                    tipo='avance',
-                    mensaje=f"Nueva tarea asignada de forma individual en '{proyecto.titulo}': {titulo}",
-                )
-            elif equipo:
-                # Avisar solo a los miembros del equipo
-                for miembro in equipo.miembros.all():
-                    Notificacion.objects.create(
-                        usuario=miembro,
-                        tipo='avance',
-                        mensaje=f"Nueva tarea asignada a tu equipo '{equipo.nombre}': {titulo}",
-                    )
-            else:
-                # Avisar a todos los contratados en el proyecto (Hito General)
-                # Hallazgo 19: Usar helper del manager Contratacion
-                desarrolladores = Contratacion.objects.desarrolladores_activos(proyecto)
-                for dev in desarrolladores:
-                    Notificacion.objects.create(
-                        usuario=dev,
-                        tipo='avance',
-                        mensaje=f"Nueva tarea general en '{proyecto.titulo}': {titulo}",
-                    )
 
             msg = f"Hito '{titulo}' creado y desarrolladores notificados."
             if es_htmx:

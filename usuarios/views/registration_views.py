@@ -2,7 +2,7 @@ from django.conf import settings
 from django.contrib.auth import login
 from django.shortcuts import redirect, render
 
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 
 from ..decorators import api_ratelimit
 from ..forms import RegistroUsuarioForm
@@ -23,7 +23,7 @@ def registro_view(request):
         if form.is_valid():
             user = form.save()
 
-            LogAuditoria.objects.create(
+            registrar_auditoria(
                 usuario=user,
                 accion=(
                     'Aceptó las Condiciones del servicio, la Política de '
