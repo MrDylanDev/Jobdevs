@@ -10,8 +10,8 @@ from django.db.models import ProtectedError, Q
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
+from logs.services import registrar_auditoria
+from notificaciones.services import notificar_usuario, notificar_usuarios
 
 from .models import (
     ExcepcionFichaSena,
@@ -188,14 +188,14 @@ def verificar_desarrollador_automatico(perfil, numero_ficha, programa_formacion=
         perfil_locked.notas_auditoria = 'Verificación automática contra lista blanca SENA.'
         perfil_locked.save()
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=usuario_solicitante or perfil_locked.usuario,
             accion=f'Verificación automática SENA exitosa (Ficha {ficha_obj.numero_ficha})'[:300],
             tabla_afectada='perfil_desarrollador',
             registro_id=perfil_locked.id,
         )
 
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=perfil_locked.usuario,
             tipo='aprobacion',
             mensaje=f'¡Tu identidad SENA fue verificada exitosamente con la ficha {ficha_obj.numero_ficha}!',
@@ -218,14 +218,14 @@ def _verificar_por_excepcion(perfil, excepcion, programa_formacion, usuario_soli
         perfil_locked.notas_auditoria = f'Verificación mediante excepción autorizada (Ficha {limpio}).'
         perfil_locked.save()
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=usuario_solicitante or perfil_locked.usuario,
             accion=f'Verificación por excepción autorizada SENA (Ficha {limpio}, excepción #{excepcion.id})'[:300],
             tabla_afectada='excepciones_ficha_sena',
             registro_id=excepcion.id,
         )
 
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=perfil_locked.usuario,
             tipo='aprobacion',
             mensaje=(
@@ -284,7 +284,7 @@ def solicitar_verificacion_manual_desarrollador(perfil, numero_ficha, programa_f
         perfil_locked.save()
 
         etiqueta_condicion = 'egresado SENA' if condicion == 'egresado' else f'aprendiz SENA (Ficha {limpio})'
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=usuario_solicitante,
             accion=f'Solicitud manual de verificación como {etiqueta_condicion}'[:300],
             tabla_afectada='perfil_desarrollador',
@@ -297,14 +297,11 @@ def solicitar_verificacion_manual_desarrollador(perfil, numero_ficha, programa_f
             if condicion == 'egresado' else
             f'El aprendiz {nombre_dev} solicitó verificación manual SENA (Ficha {limpio}).'
         )
-        Notificacion.objects.bulk_create([
-            Notificacion(
-                usuario=admin,
-                tipo='alerta',
-                mensaje=mensaje_admin,
-            )
-            for admin in Usuario.objects.filter(rol='administrador')
-        ])
+        notificar_usuarios(
+            usuarios=Usuario.objects.filter(rol='administrador'),
+            tipo='alerta',
+            mensaje=mensaje_admin,
+        )
         from usuarios.tasks import analizar_documento_soporte_task
         transaction.on_commit(lambda: analizar_documento_soporte_task.delay(perfil_locked.id, 'desarrollador'))
 
@@ -374,7 +371,7 @@ def admin_resolver_verificacion_desarrollador(
 
         perfil.save()
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=admin_user,
             accion=accion_log[:300],
             tabla_afectada='perfil_desarrollador',
@@ -402,7 +399,7 @@ def admin_resolver_verificacion_desarrollador(
             )
 
         if resultado_depuracion != 'eliminada':
-            Notificacion.objects.create(
+            notificar_usuario(
                 usuario=perfil.usuario,
                 tipo=tipo_notif,
                 mensaje=mensaje,
@@ -475,7 +472,7 @@ def depurar_usuario_por_verificacion(usuario, admin_user=None, motivo_log='por v
         try:
             with transaction.atomic():
                 usuario.delete()
-                LogAuditoria.objects.create(
+                registrar_auditoria(
                     usuario=admin_user,
                     accion=(
                         f'Depuración verificación: cuenta eliminada ({username}, rol={rol}) '
@@ -492,7 +489,7 @@ def depurar_usuario_por_verificacion(usuario, admin_user=None, motivo_log='por v
         usuario.is_active = False
         usuario.estado = 'inactivo'
         usuario.save(update_fields=['is_active', 'estado'])
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=admin_user,
             accion=(
                 f'Depuración verificación: cuenta desactivada ({username}, rol={rol}) '
@@ -551,7 +548,7 @@ def depurar_cuentas_sin_verificar(dias_limite=None):
             try:
                 with transaction.atomic():
                     usuario.delete()
-                    LogAuditoria.objects.create(
+                    registrar_auditoria(
                         usuario=None,
                         accion=(
                             f'Depuración Modo Piloto: cuenta eliminada ({username}, rol={rol}) '
@@ -569,7 +566,7 @@ def depurar_cuentas_sin_verificar(dias_limite=None):
             usuario.is_active = False
             usuario.estado = 'inactivo'
             usuario.save(update_fields=['is_active', 'estado'])
-            LogAuditoria.objects.create(
+            registrar_auditoria(
                 usuario=None,
                 accion=(
                     f'Depuración Modo Piloto: cuenta desactivada ({username}, rol={rol}) '

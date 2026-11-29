@@ -1,10 +1,10 @@
 import json
+import logging
 from datetime import datetime, timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,12 +13,12 @@ from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
 from contrataciones.models import Contratacion
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
 from postulaciones.models import Postulacion
 
 from ..models import CategoriaSolucion, Proyecto
 from ._helpers import _es_htmx, _espera_json
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -146,8 +146,9 @@ def crear_proyecto(request):
             return redirect(reverse('dashboard_empresa') + '#ofertas')
         except ValidationError as ve:
             return responder_error(f"Error de validación: {', '.join(ve.messages)}")
-        except Exception as e:
-            return responder_error(f"Error: {e}")
+        except Exception:
+            logger.exception("Error inesperado creando proyecto para usuario %s", request.user.id)
+            return responder_error("Ocurrió un error interno al crear el proyecto.")
 
     return redirect(reverse('dashboard_empresa') + '#ofertas')
 
@@ -234,48 +235,17 @@ def reabrir_postulaciones(request, proyecto_id):
     if request.user.rol != 'empresa':
         raise PermissionDenied
 
+    from ..services import reabrir_postulaciones_proyecto
+
     error_msg = None
-    with transaction.atomic():
-        proyecto = get_object_or_404(
-            Proyecto.objects.select_for_update(),
-            id=proyecto_id,
+    try:
+        reabrir_postulaciones_proyecto(
+            proyecto_id=proyecto_id,
             empresa=request.user,
+            fecha_limite_raw=request.POST.get('fecha_limite', ''),
         )
-        hoy = timezone.localdate()
-        if not (
-            proyecto.estado == 'publicado'
-            and proyecto.fecha_limite is not None
-            and proyecto.fecha_limite < hoy
-            and Contratacion.objects.filter(
-                proyecto=proyecto, estado='cancelada'
-            ).exists()
-            and proyecto.vacantes_disponibles > 0
-        ):
-            error_msg = "Este proyecto no admite reabrir postulaciones."
-        else:
-            try:
-                nueva_fecha = datetime.strptime(
-                    request.POST.get('fecha_limite', ''), '%Y-%m-%d'
-                ).date()
-            except (TypeError, ValueError):
-                error_msg = "Indica una fecha válida de cierre de postulaciones."
-                nueva_fecha = None
-
-            if error_msg is None and nueva_fecha <= hoy:
-                error_msg = "El nuevo cierre debe ser posterior a hoy."
-
-            if error_msg is None:
-                anterior = proyecto.fecha_limite
-                proyecto.fecha_limite = nueva_fecha
-                proyecto.save(update_fields=['fecha_limite'])
-                LogAuditoria.objects.create(
-                    usuario=request.user,
-                    tabla_afectada='proyectos',
-                    registro_id=proyecto.pk,
-                    accion=f"Amplió cierre de postulaciones de {proyecto.titulo}"[:300],
-                    valor_anterior=anterior.isoformat(),
-                    valor_nuevo=nueva_fecha.isoformat(),
-                )
+    except ValidationError as exc:
+        error_msg = ' '.join(exc.messages)
 
     if error_msg:
         if _es_htmx(request):
@@ -473,54 +443,13 @@ def desactivar_proyecto(request, proyecto_id):
     if request.user.rol != 'empresa':
         return redirect('inicio')
 
-    with transaction.atomic():
-        proyecto = get_object_or_404(
-            Proyecto.objects.select_for_update(),
-            id=proyecto_id,
-            empresa=request.user,
-        )
+    from ..services import desactivar_proyecto_oferta
 
-        # El retiro de una oferta no termina contratos: eso requiere el flujo contractual.
-        if (
-            proyecto.estado == 'publicado'
-            and not Contratacion.objects.filter(proyecto=proyecto).exists()
-        ):
-            estado_anterior = proyecto.estado
-            proyecto.estado = 'inactivo'
-            proyecto.save()
-
-            # 1. Registrar Historial
-            proyecto.registrar_cambio_estado(
-                'inactivo', request.user, estado_anterior=estado_anterior
-            )
-
-            # 2. Gestionar Postulaciones y Notificaciones en bloque
-            # Hallazgo 6: Filtrar solo postulaciones pendientes o en negociación
-            postulaciones = Postulacion.objects.filter(
-                proyecto=proyecto, estado__in=['pendiente', 'en_negociacion']
-            ).select_related('desarrollador')
-
-            if postulaciones.exists():
-                # Notificaciones masivas para postulantes
-                notificaciones_lista = [
-                    Notificacion(
-                        usuario=pos.desarrollador,
-                        tipo='alerta',
-                        mensaje=f"El proyecto '{proyecto.titulo}' ha sido retirado por la empresa. Tu postulación ya no está vigente.",
-                    )
-                    for pos in postulaciones
-                ]
-
-                # Actualización masiva de estados
-                postulaciones.update(estado='rechazada')
-                # Creación masiva de notificaciones
-                Notificacion.objects.bulk_create(notificaciones_lista)
-
-            msg = f"El proyecto '{proyecto.titulo}' ha sido retirado y los desarrolladores han sido notificados."
-            toast_tipo = 'info'
-        else:
-            msg = "Solo puedes retirar una oferta publicada sin contratos. Los proyectos en ejecución requieren el flujo de terminación o resolución contractual."
-            toast_tipo = 'error'
+    retirado, msg = desactivar_proyecto_oferta(
+        proyecto_id=proyecto_id,
+        empresa=request.user,
+    )
+    toast_tipo = 'info' if retirado else 'error'
 
     if _es_htmx(request):
         return _render_ofertas_htmx(request, toast=(toast_tipo, msg))

@@ -506,7 +506,7 @@ def detalle_empresa(request, empresa_id):
         if perfil.logo:
             try:
                 logo_url = perfil.logo.url
-            except Exception:
+            except (ValueError, OSError):
                 logo_url = None
 
         nombre_empresa = perfil.nombre_empresa or empresa.nombre or empresa.username

@@ -8,8 +8,8 @@ from django.db.models import Q
 from django.utils import timezone
 
 from contrataciones.models import Contratacion, SolicitudCancelacion
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
+from logs.services import registrar_auditoria
+from notificaciones.services import notificar_usuario, notificar_usuarios
 from proyectos.models import Proyecto
 from usuarios.models import Usuario
 
@@ -151,20 +151,20 @@ def abrir_disputa(
                 solicitud.dictamen = f'Sustituida por la disputa #{disputa.pk}.'
                 solicitud.fecha_resolucion = timezone.now()
                 solicitud.save(update_fields=['estado', 'dictamen', 'fecha_resolucion'])
-                LogAuditoria.objects.create(
+                registrar_auditoria(
                     usuario=usuario,
                     accion=f'Sustituyó solicitud de cancelación #{solicitud.pk} por disputa #{disputa.pk}',
                     tabla_afectada='solicitudes_cancelacion', registro_id=solicitud.pk,
                     valor_anterior=estado_anterior, valor_nuevo='rechazada',
                 )
                 for destinatario_id in {contratacion.empresa_id, contratacion.desarrollador_id}:
-                    Notificacion.objects.create(
+                    notificar_usuario(
                         usuario_id=destinatario_id, proyecto=proyecto, tipo='alerta',
                         mensaje=(f'Solicitud de cancelación #{solicitud.pk} sustituida '
                                  f'por la disputa #{disputa.pk}; su historial se conserva.'),
                     )
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=usuario,
             accion=f"Apertura de disputa para proyecto '{proyecto.titulo}'",
             tabla_afectada='disputas',
@@ -186,16 +186,15 @@ def abrir_disputa(
             .values_list('pk', flat=True)
         )
         destinatarios = (contraparte_ids | admin_ids) - {usuario.pk}
-        Notificacion.objects.bulk_create([
-            Notificacion(
-                usuario_id=uid, proyecto=proyecto, tipo='alerta',
-                mensaje=(
-                    f"Se abrió una disputa en el proyecto '{proyecto.titulo}' "
-                    f"por {usuario.nombre or usuario.username}. El proyecto quedó congelado."
-                ),
-            )
-            for uid in destinatarios
-        ])
+        notificar_usuarios(
+            usuario_ids=destinatarios,
+            proyecto=proyecto,
+            tipo='alerta',
+            mensaje=(
+                f"Se abrió una disputa en el proyecto '{proyecto.titulo}' "
+                f"por {usuario.nombre or usuario.username}. El proyecto quedó congelado."
+            ),
+        )
 
     return disputa
 
@@ -328,7 +327,7 @@ def resolver_disputa(
         disputa.mediador = admin_user
         disputa.save()
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=admin_user,
             accion=(
                 f"Resolución de disputa #{disputa.pk} ({disputa.get_resolucion_display()}) "
@@ -341,16 +340,15 @@ def resolver_disputa(
         destinatarios = {empresa.pk}
         if desarrollador is not None:
             destinatarios.add(desarrollador.pk)
-        Notificacion.objects.bulk_create([
-            Notificacion(
-                usuario_id=uid, proyecto=proyecto, tipo='alerta',
-                mensaje=(
-                    f"La disputa #{disputa.pk} del proyecto '{proyecto.titulo}' fue resuelta: "
-                    f"{disputa.get_resolucion_display()}. {efecto}"
-                ),
-            )
-            for uid in destinatarios
-        ])
+        notificar_usuarios(
+            usuario_ids=destinatarios,
+            proyecto=proyecto,
+            tipo='alerta',
+            mensaje=(
+                f"La disputa #{disputa.pk} del proyecto '{proyecto.titulo}' fue resuelta: "
+                f"{disputa.get_resolucion_display()}. {efecto}"
+            ),
+        )
 
     return disputa
 
@@ -362,7 +360,7 @@ def auditar_mensaje_disputa(disputa: Disputa, emisor: Usuario, canal: str = 'HTT
     (HTTP o WebSocket). Por confidencialidad de las partes NO se guarda el
     contenido del mensaje en ningún campo del log.
     """
-    LogAuditoria.objects.create(
+    registrar_auditoria(
         usuario=emisor,
         accion=(
             f"Envió mensaje en sala de mediación de disputa #{disputa.pk} vía {canal}"
@@ -430,3 +428,51 @@ def datos_dashboard_disputas(usuario: Usuario, estado: str | None = None) -> dic
         'filtro_estado_actual': filtro_estado_actual,
         'total_disputas': sum(disputas_por_estado.values()),
     }
+
+
+def enviar_mensaje_disputa_service(
+    *,
+    disputa: Disputa,
+    emisor: Usuario,
+    contenido: str,
+    destinatarios_fn: Any,
+    estados_mensajeria: tuple[str, ...] = ('abierta', 'en_mediacion'),
+    canal: str = 'HTTP',
+) -> Any:
+    """Persist a mediation message atomically, transition disputa to en_mediacion if admin, audit, and notify."""
+    from .models import MensajeDisputa
+
+    texto = (contenido or '').strip()
+    with transaction.atomic():
+        estado_actual = (
+            Disputa.objects.select_for_update()
+            .values_list('estado', flat=True)
+            .get(pk=disputa.pk)
+        )
+        disputa.estado = estado_actual
+
+        if estado_actual not in estados_mensajeria:
+            raise ValidationError('La disputa está cerrada: no se pueden enviar nuevos mensajes.')
+        if not texto:
+            raise ValidationError('El mensaje no puede estar vacío.')
+
+        if emisor.rol == 'administrador' and disputa.estado == 'abierta':
+            disputa.estado = 'en_mediacion'
+            if not disputa.mediador_id:
+                disputa.mediador = emisor
+            disputa.save(update_fields=['estado', 'mediador'])
+
+        mensaje = MensajeDisputa.objects.create(disputa=disputa, emisor=emisor, contenido=texto)
+        auditar_mensaje_disputa(disputa, emisor, canal)
+        destinatarios_ids = destinatarios_fn(disputa, emisor)
+        if destinatarios_ids:
+            notificar_usuarios(
+                usuario_ids=destinatarios_ids,
+                proyecto=disputa.proyecto,
+                tipo='mensaje',
+                mensaje=(
+                    f"Nuevo mensaje de {emisor.nombre or emisor.username} en la disputa "
+                    f"#{disputa.pk} del proyecto '{disputa.proyecto.titulo}'."
+                ),
+            )
+    return mensaje

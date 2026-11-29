@@ -15,8 +15,8 @@ from django.utils.dateparse import parse_date, parse_datetime
 from django.views.decorators.http import require_POST
 
 from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
-from notificaciones.services import depurar_notificaciones
+from logs.services import registrar_auditoria
+from notificaciones.services import depurar_notificaciones, notificar_usuario
 from postulaciones import services as postulaciones_services
 from postulaciones.models import Postulacion
 from proyectos.models import Proyecto, Valoracion
@@ -352,7 +352,7 @@ def admin_toggle_usuario(request, usuario_id):
         user.bloqueado_por_intentos = False
         
     user.save()
-    LogAuditoria.objects.create(
+    registrar_auditoria(
         usuario=request.user,
         accion=f"Cambió estado del usuario {user.username} a {user.estado}",
         tabla_afectada='usuarios',
@@ -393,7 +393,7 @@ def admin_reactivar_proyecto(request, proyecto_id):
             estado='publicado',
             proyecto_origen=proyecto,
         )
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f"Creó el proyecto sucesor '{sucesor.titulo}' sin reactivar '{proyecto.titulo}'",
             tabla_afectada='proyectos',
@@ -401,7 +401,7 @@ def admin_reactivar_proyecto(request, proyecto_id):
             valor_anterior=f'proyecto_origen={proyecto.pk}; estado=finalizado',
             valor_nuevo='estado=publicado; contratos=0',
         )
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=proyecto.empresa,
             proyecto=sucesor,
             tipo='avance',
@@ -438,7 +438,7 @@ def admin_depurar_notificaciones(request):
         dias=dias, incluir_no_leidas=incluir_no_leidas
     )
 
-    LogAuditoria.objects.create(
+    registrar_auditoria(
         usuario=request.user,
         accion=f"Depuración de notificaciones: {borradas} eliminadas (> {dias} días)"[:300],
         tabla_afectada='notificaciones',

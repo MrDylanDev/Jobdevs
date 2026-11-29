@@ -11,9 +11,10 @@ from usuarios.models import Usuario
 class ContratacionManager(models.Manager):
     def desarrolladores_activos(self, proyecto):
         """Retorna queryset de Usuarios con contratación activa en el proyecto."""
-        from usuarios.models import Usuario
         return Usuario.objects.filter(
-            id__in=self.filter(proyecto=proyecto, estado='activa').values_list('desarrollador_id', flat=True)
+            id__in=self.filter(proyecto=proyecto, estado=Contratacion.Estado.ACTIVA).values_list(
+                'desarrollador_id', flat=True
+            )
         )
 
 

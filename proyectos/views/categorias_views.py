@@ -7,7 +7,6 @@ from django.http import JsonResponse
 from django.shortcuts import get_object_or_404
 from django.utils.text import slugify
 
-from logs.models import LogAuditoria
 from usuarios.decorators import api_ratelimit
 
 from ..models import CategoriaSolucion
@@ -42,7 +41,9 @@ def _parse_json_body(request):
 
 
 def _log_categoria(request, categoria, accion):
-    LogAuditoria.objects.create(
+    from logs.services import registrar_auditoria
+
+    registrar_auditoria(
         usuario=request.user,
         accion=accion,
         tabla_afectada='categorias_solucion',

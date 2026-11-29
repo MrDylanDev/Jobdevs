@@ -15,7 +15,7 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from contrataciones.models import Contratacion
-from notificaciones.models import Notificacion
+from notificaciones.services import notificar_usuario, notificar_usuarios
 from proyectos.models import Proyecto
 
 from .models import Mensaje
@@ -70,7 +70,7 @@ def enviar_mensaje(
             contenido=contenido,
             proyecto=proyecto,
         )
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=receptor,
             proyecto=proyecto,
             tipo='mensaje',
@@ -121,36 +121,18 @@ def enviar_mensaje_grupal(
         destinatarios_ids.add(proyecto.empresa_id)
         destinatarios_ids.discard(remitente.id)
 
-        notificaciones = [
-            Notificacion(
-                usuario_id=dest_id,
+        if destinatarios_ids:
+            notificar_usuarios(
+                usuario_ids=destinatarios_ids,
                 proyecto=proyecto,
                 tipo='mensaje',
                 mensaje=f"{remitente.nombre or remitente.username} envió un mensaje en '{proyecto.titulo}'",
             )
-            for dest_id in destinatarios_ids
-        ]
-        if notificaciones:
-            Notificacion.objects.bulk_create(notificaciones)
 
     return mensaje
 
 
-# ── Reexport de políticas (compatibilidad con imports históricos) ──────────
-from .policies import (  # noqa: E402,F401
-    obtener_destinatarios_disponibles,
-    puede_comunicarse,
-    puede_enviar_mensaje,
-    puede_participar_en_chat_grupal,
-    puede_ver_mensaje,
-)
-
 __all__ = [
     'enviar_mensaje',
     'enviar_mensaje_grupal',
-    'obtener_destinatarios_disponibles',
-    'puede_comunicarse',
-    'puede_enviar_mensaje',
-    'puede_participar_en_chat_grupal',
-    'puede_ver_mensaje',
 ]
