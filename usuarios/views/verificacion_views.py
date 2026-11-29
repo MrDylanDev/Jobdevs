@@ -86,7 +86,7 @@ def api_generar_url_subida_prefirmada(request):
 
     try:
         data = json.loads(request.body) if request.body else request.POST
-    except Exception:
+    except (json.JSONDecodeError, UnicodeDecodeError):
         data = request.POST
 
     nombre_archivo = str(data.get('nombre_archivo', '') or '').strip()

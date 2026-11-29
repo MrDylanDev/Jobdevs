@@ -524,7 +524,7 @@ def detalle_desarrollador(request, desarrollador_id):
         if perfil.foto_perfil:
             try:
                 foto_url = perfil.foto_perfil.url
-            except Exception:
+            except (ValueError, OSError):
                 foto_url = None
 
         resenas_data = [
