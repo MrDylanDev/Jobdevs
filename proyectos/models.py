@@ -213,6 +213,12 @@ class Proyecto(models.Model):
             models.Index(fields=['empresa', 'estado'], name='idx_proy_empresa_estado'),
             models.Index(fields=['estado', 'fecha_publicacion'], name='idx_proy_estado_fecha'),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(vacantes__gte=1),
+                name='ck_proyecto_vacantes_positivas',
+            ),
+        ]
 
 class Valoracion(models.Model):
     ROL_EVALUADOR = [
@@ -231,6 +237,12 @@ class Valoracion(models.Model):
         db_table = 'valoraciones'
         unique_together = ('proyecto', 'desarrollador', 'rol_evaluador')
         verbose_name_plural = "Valoraciones"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(puntuacion__gte=1, puntuacion__lte=5),
+                name='ck_valoracion_puntuacion_1_5',
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         """RF 5.3.3: una valoración publicada es inmutable."""
