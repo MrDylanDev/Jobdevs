@@ -4,9 +4,11 @@ from django.shortcuts import redirect, render
 
 from logs.models import LogAuditoria
 
+from ..decorators import api_ratelimit
 from ..forms import RegistroUsuarioForm
 
 
+@api_ratelimit(max_requests=10, window_seconds=60, methods=('POST',))
 def registro_view(request):
     if not getattr(settings, 'ALLOW_PUBLIC_REGISTRATION', True):
         return render(
