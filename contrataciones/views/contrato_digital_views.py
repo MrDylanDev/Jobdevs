@@ -14,13 +14,13 @@ from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from logs.services import registrar_auditoria
-from notificaciones.models import Notificacion
-from notificaciones.services import notificar_usuario
-from postulaciones.models import Postulacion
-from proyectos.models import Equipo, Proyecto
 
-from ..models import Contratacion, ContratoDigital
-from ..services import ErrorFirmaContrato, firmar_contrato_digital_service
+from ..models import ContratoDigital
+from ..services import (
+    ErrorFirmaContrato,
+    activar_contratacion_formal,
+    firmar_contrato_digital_service,
+)
 from ._helpers import (
     _es_htmx,
     _es_modal_jdm,
@@ -232,88 +232,6 @@ def _contrato_editable(contrato):
         and not contrato.firmado_desarrollador
         and contrato.postulacion.estado == 'en_negociacion'
     )
-
-
-def activar_contratacion_formal(contrato, empresa):
-    """Formaliza la contratación cuando ambas partes firmaron. Debe llamarse dentro de una transacción."""
-    if not contrato.esta_firmado:
-        raise ValidationError('La contratación requiere ambas firmas.')
-    postulacion = contrato.postulacion
-    proyecto = Proyecto.objects.select_for_update().get(id=postulacion.proyecto_id)
-    desarrollador = postulacion.desarrollador
-
-    contrataciones_activas = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
-    if contrataciones_activas >= proyecto.vacantes:
-        raise ValidationError(
-            f"El proyecto '{proyecto.titulo}' ya ha alcanzado el límite de vacantes disponibles ({proyecto.vacantes})."
-        )
-
-    contrato.estado = 'firmado'
-
-    postulacion.estado = 'aceptada'
-    postulacion.save()
-
-    contratacion = Contratacion.objects.create(
-        proyecto=proyecto, empresa=empresa, desarrollador=desarrollador, estado='activa')
-    contrato.contratacion = contratacion
-
-    nombre_equipo = f'Equipo {proyecto.titulo}'[:100]
-    equipo, _ = Equipo.objects.get_or_create(
-        proyecto=proyecto,
-        nombre=nombre_equipo,
-        defaults={'nombre': nombre_equipo},
-    )
-    equipo.miembros.add(desarrollador)
-
-    if proyecto.estado == 'publicado':
-        estado_anterior = proyecto.estado
-        proyecto.estado = 'en_desarrollo'
-        proyecto.save()
-        proyecto.registrar_cambio_estado('en_desarrollo', empresa, estado_anterior=estado_anterior)
-
-    contrataciones_activas = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
-    if contrataciones_activas >= proyecto.vacantes:
-        pendientes_rechazadas = list(
-            Postulacion.objects.filter(proyecto=proyecto, estado='pendiente')
-            .select_related('desarrollador')
-        )
-        Postulacion.objects.filter(
-            id__in=[postulacion.id for postulacion in pendientes_rechazadas]
-        ).update(estado='rechazada')
-        Notificacion.objects.bulk_create([
-            Notificacion(
-                usuario=postulacion.desarrollador,
-                proyecto=proyecto,
-                tipo='postulacion',
-                mensaje=(
-                    f"Tu postulación al proyecto '{proyecto.titulo}' fue rechazada "
-                    "porque se completaron las vacantes disponibles."
-                ),
-            )
-            for postulacion in pendientes_rechazadas
-        ])
-
-    for destinatario in (empresa, desarrollador):
-        notificar_usuario(
-            usuario=destinatario,
-            proyecto=proyecto,
-            tipo='aprobacion',
-            mensaje=(
-                f"El contrato digital del proyecto '{proyecto.titulo}' fue firmado por ambas partes "
-                f"y la contratación quedó formalizada."
-            ),
-        )
-
-    registrar_auditoria(
-        usuario=empresa,
-        accion=(
-            f"Contrato digital #{contrato.id} firmado por ambas partes; contratación formalizada de "
-            f"{desarrollador.nombre} en {proyecto.titulo}"
-        )[:300],
-        tabla_afectada='contratos_digitales',
-        registro_id=contrato.id,
-    )
-    return contratacion
 
 
 @login_required

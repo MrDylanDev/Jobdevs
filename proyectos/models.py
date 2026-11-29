@@ -190,9 +190,9 @@ class Proyecto(models.Model):
             estado_nuevo=nuevo_estado,
             cambiado_por=usuario
         )
-        from logs.models import LogAuditoria
+        from logs.services import registrar_auditoria
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=usuario,
             accion=f"Cambió estado del proyecto '{self.titulo}' de {anterior} a {nuevo_estado}",
             tabla_afectada='proyectos',

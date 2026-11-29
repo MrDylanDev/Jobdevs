@@ -295,15 +295,10 @@ def dashboard_desarrollador(request):
     total_contratos_digitales = mis_contratos_digitales_qs.count()
 
     # Paginación de contratos (8 por página -> 4 filas en grid de 2 columnas)
-    from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+    from django.core.paginator import Paginator
     paginator_contratos = Paginator(mis_contratos_digitales_qs, 8)
     page_contratos_num = request.GET.get('page_contratos', 1)
-    try:
-        contratos_digitales_page = paginator_contratos.page(page_contratos_num)
-    except PageNotAnInteger:
-        contratos_digitales_page = paginator_contratos.page(1)
-    except EmptyPage:
-        contratos_digitales_page = paginator_contratos.page(paginator_contratos.num_pages)
+    contratos_digitales_page = paginator_contratos.get_page(page_contratos_num)
 
     mis_contratos_digitales = contratos_digitales_page.object_list
 
@@ -529,7 +524,7 @@ def detalle_desarrollador(request, desarrollador_id):
         if perfil.foto_perfil:
             try:
                 foto_url = perfil.foto_perfil.url
-            except Exception:
+            except (ValueError, OSError):
                 foto_url = None
 
         resenas_data = [

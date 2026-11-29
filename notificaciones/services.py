@@ -44,21 +44,36 @@ def notificar_usuario(
 
 def notificar_usuarios(
     *,
-    usuarios: Iterable[Any],
     mensaje: str,
+    usuarios: Iterable[Any] | None = None,
+    usuario_ids: Iterable[int] | None = None,
     tipo: str = Notificacion.Tipo.ALERTA,
     proyecto: Any = None,
+    proyecto_id: int | None = None,
 ) -> list[Notificacion]:
     """Bulk-create notifications for multiple recipients through the service boundary."""
-    objetos = [
-        Notificacion(
-            usuario=destinatario,
-            proyecto=proyecto,
-            tipo=tipo,
-            mensaje=mensaje,
-        )
-        for destinatario in usuarios
-    ]
+    base_kwargs: dict[str, Any] = {
+        "tipo": tipo,
+        "mensaje": mensaje,
+    }
+    if proyecto is not None:
+        base_kwargs["proyecto"] = proyecto
+    elif proyecto_id is not None:
+        base_kwargs["proyecto_id"] = proyecto_id
+
+    if usuarios is not None:
+        objetos = [
+            Notificacion(usuario=destinatario, **base_kwargs)
+            for destinatario in usuarios
+        ]
+    elif usuario_ids is not None:
+        objetos = [
+            Notificacion(usuario_id=uid, **base_kwargs)
+            for uid in usuario_ids
+        ]
+    else:
+        raise ValueError("Debe indicar 'usuarios' o 'usuario_ids'.")
+
     if not objetos:
         return []
     return Notificacion.objects.bulk_create(objetos)

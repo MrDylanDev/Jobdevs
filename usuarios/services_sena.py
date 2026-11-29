@@ -11,8 +11,7 @@ from django.shortcuts import get_object_or_404
 from django.utils import timezone
 
 from logs.services import registrar_auditoria
-from notificaciones.models import Notificacion
-from notificaciones.services import notificar_usuario
+from notificaciones.services import notificar_usuario, notificar_usuarios
 
 from .models import (
     ExcepcionFichaSena,
@@ -298,14 +297,11 @@ def solicitar_verificacion_manual_desarrollador(perfil, numero_ficha, programa_f
             if condicion == 'egresado' else
             f'El aprendiz {nombre_dev} solicitó verificación manual SENA (Ficha {limpio}).'
         )
-        Notificacion.objects.bulk_create([
-            Notificacion(
-                usuario=admin,
-                tipo='alerta',
-                mensaje=mensaje_admin,
-            )
-            for admin in Usuario.objects.filter(rol='administrador')
-        ])
+        notificar_usuarios(
+            usuarios=Usuario.objects.filter(rol='administrador'),
+            tipo='alerta',
+            mensaje=mensaje_admin,
+        )
         from usuarios.tasks import analizar_documento_soporte_task
         transaction.on_commit(lambda: analizar_documento_soporte_task.delay(perfil_locked.id, 'desarrollador'))
 

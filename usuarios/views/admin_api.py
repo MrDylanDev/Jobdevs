@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
@@ -12,11 +13,13 @@ from django.utils.dateparse import parse_date
 
 from config.http import es_htmx
 from logs.models import LogAuditoria
-from logs.services import registrar_auditoria
+from logs.services import registrar_auditoria, registrar_auditorias
 
 from ..decorators import api_ratelimit, requiere_rol
 from ..models import Usuario
 from ..utils import invalidar_sesiones_activas_usuario
+
+logger = logging.getLogger(__name__)
 
 
 def invalidar_cache_administradores():
@@ -188,10 +191,11 @@ def api_crear_usuario(request):
         return JsonResponse({'id': user.id, 'status': 'created'}, status=201)
     except IntegrityError:
         return JsonResponse({'error': 'El nombre de usuario o email ya existe.'}, status=409)
-    except (json.JSONDecodeError, KeyError) as e:
-        return JsonResponse({'error': f'Datos JSON inválidos: {str(e)}'}, status=400)
-    except Exception as e:
-        return JsonResponse({'error': f'Error interno: {str(e)}'}, status=500)
+    except (json.JSONDecodeError, KeyError):
+        return JsonResponse({'error': 'Datos JSON inválidos.'}, status=400)
+    except Exception:
+        logger.exception('Error inesperado creando usuario desde admin_api')
+        return JsonResponse({'error': 'Error interno del servidor.'}, status=500)
 
 
 @login_required
@@ -339,15 +343,15 @@ def api_bulk_toggle(request):
         invalidar_sesiones_activas_usuario(afectados)
         nuevo_estado = 'suspendido'
 
-    LogAuditoria.objects.bulk_create([
-        LogAuditoria(
-            usuario=request.user,
-            accion=f'Cambio masivo de estado para {usuario.username}',
-            tabla_afectada='usuarios',
-            registro_id=usuario.id,
-            valor_anterior=f'estado={usuario.estado}',
-            valor_nuevo=f'estado={nuevo_estado}',
-        )
+    registrar_auditorias([
+        {
+            'usuario': request.user,
+            'accion': f'Cambio masivo de estado para {usuario.username}',
+            'tabla_afectada': 'usuarios',
+            'registro_id': usuario.id,
+            'valor_anterior': f'estado={usuario.estado}',
+            'valor_nuevo': f'estado={nuevo_estado}',
+        }
         for usuario in usuarios_objetivo
     ])
 

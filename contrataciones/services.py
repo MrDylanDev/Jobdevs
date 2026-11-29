@@ -17,9 +17,9 @@ from django.db import transaction
 from django.utils import timezone
 
 from logs.services import registrar_auditoria
-from notificaciones.models import Notificacion
-from notificaciones.services import notificar_usuario
-from proyectos.models import Proyecto
+from notificaciones.services import notificar_usuario, notificar_usuarios
+from postulaciones.models import Postulacion
+from proyectos.models import Equipo, Proyecto
 
 from .models import Contratacion, ContratoDigital, SolicitudCancelacion
 from .policies import es_parte_del_contrato, puede_confirmar_acuerdo
@@ -70,13 +70,12 @@ def solicitar_cancelacion(
             contrato.desarrollador_id if empresa.pk == contrato.empresa_id else contrato.empresa_id,
         ]
 
-        Notificacion.objects.bulk_create([
-            Notificacion(
-                usuario_id=uid, proyecto_id=contrato.proyecto_id, tipo='alerta',
-                mensaje=f'Solicitud de cancelación #{solicitud.pk} pendiente de tu confirmación. El contrato sigue activo.',
-            )
-            for uid in set(destinatarios)
-        ])
+        notificar_usuarios(
+            usuario_ids=set(destinatarios),
+            proyecto_id=contrato.proyecto_id,
+            tipo='alerta',
+            mensaje=f'Solicitud de cancelación #{solicitud.pk} pendiente de tu confirmación. El contrato sigue activo.',
+        )
         registrar_auditoria(
             usuario=empresa, accion=f'Solicitó cancelación de contratación #{contrato.pk} ({causal})',
             tabla_afectada='solicitudes_cancelacion', registro_id=solicitud.pk,
@@ -268,6 +267,86 @@ def datos_dashboard_cancelaciones(empresa: Any) -> dict[str, Any]:
     }
 
 
+def activar_contratacion_formal(contrato: ContratoDigital, empresa: Any) -> Contratacion:
+    """Formaliza la contratación cuando ambas partes firmaron. Debe llamarse dentro de una transacción."""
+    if not contrato.esta_firmado:
+        raise ValidationError('La contratación requiere ambas firmas.')
+    postulacion = contrato.postulacion
+    proyecto = Proyecto.objects.select_for_update().get(id=postulacion.proyecto_id)
+    desarrollador = postulacion.desarrollador
+
+    contrataciones_activas = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
+    if contrataciones_activas >= proyecto.vacantes:
+        raise ValidationError(
+            f"El proyecto '{proyecto.titulo}' ya ha alcanzado el límite de vacantes disponibles ({proyecto.vacantes})."
+        )
+
+    contrato.estado = 'firmado'
+
+    postulacion.estado = 'aceptada'
+    postulacion.save()
+
+    contratacion = Contratacion.objects.create(
+        proyecto=proyecto, empresa=empresa, desarrollador=desarrollador, estado='activa',
+    )
+    contrato.contratacion = contratacion
+
+    nombre_equipo = f'Equipo {proyecto.titulo}'[:100]
+    equipo, _ = Equipo.objects.get_or_create(
+        proyecto=proyecto,
+        nombre=nombre_equipo,
+        defaults={'nombre': nombre_equipo},
+    )
+    equipo.miembros.add(desarrollador)
+
+    if proyecto.estado == 'publicado':
+        estado_anterior = proyecto.estado
+        proyecto.estado = 'en_desarrollo'
+        proyecto.save()
+        proyecto.registrar_cambio_estado('en_desarrollo', empresa, estado_anterior=estado_anterior)
+
+    contrataciones_activas = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
+    if contrataciones_activas >= proyecto.vacantes:
+        pendientes_rechazadas = list(
+            Postulacion.objects.filter(proyecto=proyecto, estado='pendiente')
+            .select_related('desarrollador')
+        )
+        if pendientes_rechazadas:
+            Postulacion.objects.filter(
+                id__in=[p.id for p in pendientes_rechazadas]
+            ).update(estado='rechazada')
+            notificar_usuarios(
+                usuarios=[p.desarrollador for p in pendientes_rechazadas],
+                proyecto=proyecto,
+                tipo='postulacion',
+                mensaje=(
+                    f"Tu postulación al proyecto '{proyecto.titulo}' fue rechazada "
+                    "porque se completaron las vacantes disponibles."
+                ),
+            )
+
+    notificar_usuarios(
+        usuarios=(empresa, desarrollador),
+        proyecto=proyecto,
+        tipo='aprobacion',
+        mensaje=(
+            f"El contrato digital del proyecto '{proyecto.titulo}' fue firmado por ambas partes "
+            f"y la contratación quedó formalizada."
+        ),
+    )
+
+    registrar_auditoria(
+        usuario=empresa,
+        accion=(
+            f"Contrato digital #{contrato.id} firmado por ambas partes; contratación formalizada de "
+            f"{desarrollador.nombre} en {proyecto.titulo}"
+        )[:300],
+        tabla_afectada='contratos_digitales',
+        registro_id=contrato.id,
+    )
+    return contratacion
+
+
 class ErrorFirmaContrato(Exception):
     """Domain error raised when a digital contract cannot be signed."""
 
@@ -339,7 +418,7 @@ def firmar_contrato_digital_service(
             notificar_usuario(
                 usuario=otra_parte,
                 proyecto=postulacion.proyecto,
-                tipo=Notificacion.Tipo.ALERTA,
+                tipo='alerta',
                 mensaje=(
                     f"{usuario.nombre} firmó el contrato digital del proyecto "
                     f"'{postulacion.proyecto.titulo}'. El contrato espera tu firma."

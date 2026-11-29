@@ -4,7 +4,6 @@ import logging
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -14,9 +13,6 @@ from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from contrataciones.models import Contratacion, ContratoDigital
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
 from proyectos.models import Proyecto
 from usuarios.models import PerfilDesarrollador
 
@@ -385,74 +381,17 @@ def iniciar_negociacion(request, postulacion_id):
     estado_actual = request.POST.get('estado_filtro', '').strip()
 
     try:
-        with transaction.atomic():
-            # Serializar decisiones de cupo bloqueando el proyecto
-            proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id, empresa=request.user)
-            postulacion = Postulacion.objects.select_for_update().get(
-                id=postulacion_id, proyecto=proyecto)
-
-            if postulacion.estado != 'pendiente':
-                err_msg = "Solo se puede iniciar negociación con postulaciones pendientes."
-                if _es_htmx(request):
-                    return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=err_msg, toast_tipo='error')
-                messages.error(request, err_msg)
-                return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
-
-            if proyecto.estado not in ('publicado', 'en_desarrollo'):
-                err_msg = f"No se puede negociar en un proyecto con estado '{proyecto.get_estado_display()}'."
-                if _es_htmx(request):
-                    return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=err_msg, toast_tipo='error')
-                messages.error(request, err_msg)
-                return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
-
-            contrataciones_activas = Contratacion.objects.filter(
-                proyecto=proyecto, estado='activa').count()
-            postulaciones_en_negociacion = Postulacion.objects.filter(
-                proyecto=proyecto, estado='en_negociacion').count()
-            if contrataciones_activas + postulaciones_en_negociacion >= proyecto.vacantes:
-                err_msg = "El proyecto ya ha alcanzado el límite de vacantes disponibles."
-                if _es_htmx(request):
-                    return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=err_msg, toast_tipo='error')
-                messages.error(request, err_msg)
-                return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
-
-            postulacion.estado = 'en_negociacion'
-            plazo_dias = services.obtener_plazo_negociacion_dias()
-            postulacion.fecha_limite_negociacion = timezone.now() + timezone.timedelta(
-                days=plazo_dias
-            )
-            postulacion.save()
-
-            ContratoDigital.objects.get_or_create(postulacion=postulacion)
-
-            Notificacion.objects.create(
-                usuario=postulacion.desarrollador,
-                proyecto=proyecto,
-                tipo='postulacion',
-                mensaje=(
-                    f"{request.user.nombre} inició una negociación contigo para el proyecto "
-                    f"'{proyecto.titulo}'. Tienes {plazo_dias} días para revisar y firmar el contrato digital."
-                ),
-            )
-
-            # El aviso de firma pendiente vive en la campana, no en el cuerpo del panel.
-            Notificacion.objects.create(
-                usuario=request.user,
-                proyecto=proyecto,
-                tipo='alerta',
-                mensaje=(
-                    f"Tu contrato digital del proyecto '{proyecto.titulo}' espera tu firma. "
-                    f"Completá los términos y firmá para que "
-                    f"{postulacion.desarrollador.nombre} pueda iniciar labores."
-                ),
-            )
-
-            LogAuditoria.objects.create(
-                usuario=request.user,
-                accion=f"Inició negociación con {postulacion.desarrollador.nombre} en {proyecto.titulo}",
-                tabla_afectada='postulaciones',
-                registro_id=postulacion.id,
-            )
+        proyecto, postulacion = services.iniciar_negociacion_service(
+            postulacion_id=postulacion_id,
+            proyecto_id=proyecto_id,
+            empresa=request.user,
+        )
+    except services.ErrorPostulacion as err:
+        proyecto = postulacion.proyecto
+        if _es_htmx(request):
+            return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=err.mensaje, toast_tipo='error')
+        messages.error(request, err.mensaje)
+        return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
     except (Postulacion.DoesNotExist, Proyecto.DoesNotExist):
         messages.error(request, "La postulación o el proyecto no existe.")
         if _espera_json(request):
