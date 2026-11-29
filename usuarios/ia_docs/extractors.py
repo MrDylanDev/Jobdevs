@@ -95,8 +95,8 @@ def _parsear_fecha(match: re.Match) -> str | None:
 
         if 1 <= mes <= 12 and 1 <= dia <= 31 and 1900 <= anio <= 2100:
             return date(anio, mes, dia).isoformat()
-    except Exception:
-        pass
+    except (TypeError, ValueError):
+        return None
     return None
 
 

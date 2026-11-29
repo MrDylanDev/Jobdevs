@@ -30,8 +30,8 @@ def _validar_dv_nit(nit: str, dv: str | None) -> bool:
         dv_calculado = calcular_dv_dian(nit)
         if dv is not None:
             return str(dv_calculado) == str(dv)
-    except Exception:
-        pass
+    except ValueError:
+        return True
     return True
 
 

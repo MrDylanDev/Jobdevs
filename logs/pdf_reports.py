@@ -1,4 +1,5 @@
 import io
+import logging
 from html import escape
 from pathlib import Path
 
@@ -6,6 +7,8 @@ import pymupdf
 from django.conf import settings
 from django.http import HttpResponse
 from django.utils import timezone
+
+logger = logging.getLogger(__name__)
 
 _DARK_BG = (0.06, 0.10, 0.16)
 _SENA_GREEN = (0.22, 0.66, 0.00)  # Verde institucional SENA (#39A900)
@@ -187,7 +190,7 @@ def _draw_header_footer(doc, codigo, titulo, subtitulo, usuario_gen, fecha_gen, 
                 page.insert_image(pymupdf.Rect(margin_x, 14, margin_x + 44, 58), filename=logo, keep_proportion=True)
                 text_x = margin_x + 54
             except Exception:
-                pass
+                logger.warning('No se pudo incrustar el logo institucional %s en el PDF.', logo)
 
         page.insert_text((text_x, 26), "SERVICIO NACIONAL DE APRENDIZAJE — SENA · PLATAFORMA JOBDEVS", fontsize=8, fontname="helv", color=_ACCENT_TEAL)
         page.insert_text((text_x, 45), titulo, fontsize=14, fontname="helv", color=_WHITE)

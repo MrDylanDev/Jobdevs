@@ -57,6 +57,7 @@ def sala_chat_grupal(request, proyecto_id):
         except ValidationError as exc:
             messages.error(request, ' '.join(exc.messages))
         except Exception as e:
+            logger.exception("Error inesperado enviando mensaje grupal en proyecto %s", proyecto_id)
             messages.error(request, f"Error al enviar: {e}")
 
     # Lista de compañeros (Optimizado con JOIN inverso)
@@ -124,6 +125,7 @@ def sala_chat(request, receptor_id, proyecto_id=None):
         except ValidationError as exc:
             messages.error(request, ' '.join(exc.messages))
         except Exception as e:
+            logger.exception("Error inesperado enviando mensaje grupal en proyecto %s", proyecto_id)
             messages.error(request, f"Error al enviar: {e}")
 
         return redirect('sala_chat', receptor_id=receptor_id, proyecto_id=proyecto_id if proyecto_id else 0)
@@ -223,6 +225,7 @@ def mensajeria_redactar(request):
             except ValidationError as exc:
                 messages.error(request, ' '.join(exc.messages))
             except Exception as e:
+                logger.exception("Error inesperado enviando mensaje formal a receptor %s", receptor_id)
                 messages.error(request, f'Error al enviar el mensaje: {e}')
 
     def _safe_int(val, default=0):
