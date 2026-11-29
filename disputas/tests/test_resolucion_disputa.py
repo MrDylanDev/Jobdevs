@@ -228,7 +228,7 @@ class TestAtomicidad:
 
     def test_rollback_si_falla_a_mitad(self, caso):
         with mock.patch(
-            'disputas.services.Notificacion.objects.bulk_create',
+            'disputas.services.notificar_usuarios',
             side_effect=RuntimeError('boom'),
         ):
             with pytest.raises(RuntimeError):

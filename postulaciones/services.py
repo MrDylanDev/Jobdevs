@@ -285,3 +285,83 @@ def crear_postulacion(proyecto: Any, desarrollador: Any, mensaje: str) -> Postul
         )
 
     return postulacion
+
+
+def iniciar_negociacion_service(
+    *,
+    postulacion_id: int,
+    proyecto_id: int,
+    empresa: Any,
+) -> tuple[Any, Postulacion]:
+    """Atomically lock project & application, enforce vacancy/quota rules, open ContratoDigital, notify & audit."""
+    from contrataciones.models import Contratacion, ContratoDigital
+    from proyectos.models import Proyecto
+
+    with transaction.atomic():
+        proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id, empresa=empresa)
+        postulacion = Postulacion.objects.select_for_update().get(
+            id=postulacion_id, proyecto=proyecto
+        )
+
+        if postulacion.estado != 'pendiente':
+            raise ErrorPostulacion(
+                "Solo se puede iniciar negociación con postulaciones pendientes.",
+                status=400,
+            )
+
+        if proyecto.estado not in ('publicado', 'en_desarrollo'):
+            raise ErrorPostulacion(
+                f"No se puede negociar en un proyecto con estado '{proyecto.get_estado_display()}'.",
+                status=400,
+            )
+
+        contrataciones_activas = Contratacion.objects.filter(
+            proyecto=proyecto, estado='activa'
+        ).count()
+        postulaciones_en_negociacion = Postulacion.objects.filter(
+            proyecto=proyecto, estado='en_negociacion'
+        ).count()
+        if contrataciones_activas + postulaciones_en_negociacion >= proyecto.vacantes:
+            raise ErrorPostulacion(
+                "El proyecto ya ha alcanzado el límite de vacantes disponibles.",
+                status=400,
+            )
+
+        postulacion.estado = 'en_negociacion'
+        plazo_dias = obtener_plazo_negociacion_dias()
+        postulacion.fecha_limite_negociacion = timezone.now() + timezone.timedelta(
+            days=plazo_dias
+        )
+        postulacion.save()
+
+        ContratoDigital.objects.get_or_create(postulacion=postulacion)
+
+        notificar_usuario(
+            usuario=postulacion.desarrollador,
+            proyecto=proyecto,
+            tipo='postulacion',
+            mensaje=(
+                f"{empresa.nombre} inició una negociación contigo para el proyecto "
+                f"'{proyecto.titulo}'. Tienes {plazo_dias} días para revisar y firmar el contrato digital."
+            ),
+        )
+
+        notificar_usuario(
+            usuario=empresa,
+            proyecto=proyecto,
+            tipo='alerta',
+            mensaje=(
+                f"Tu contrato digital del proyecto '{proyecto.titulo}' espera tu firma. "
+                f"Completá los términos y firmá para que "
+                f"{postulacion.desarrollador.nombre} pueda iniciar labores."
+            ),
+        )
+
+        registrar_auditoria(
+            usuario=empresa,
+            accion=f"Inició negociación con {postulacion.desarrollador.nombre} en {proyecto.titulo}",
+            tabla_afectada='postulaciones',
+            registro_id=postulacion.id,
+        )
+
+    return proyecto, postulacion

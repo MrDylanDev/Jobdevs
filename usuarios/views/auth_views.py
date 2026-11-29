@@ -4,7 +4,6 @@ import secrets
 from datetime import timedelta
 from urllib.parse import quote
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
@@ -162,28 +161,15 @@ def recuperar_view(request):
                 },
                 'reset_url': enlace,
             }
-            try:
-                from notificaciones.tasks import enviar_email_transaccional_task
-                enviar_email_transaccional_task.delay(
-                    asunto='Restablecer tu contraseña en JobDevs',
-                    template_name='emails/recuperar_password.html',
-                    contexto=contexto,
-                    destinatarios=[email],
-                )
-            except Exception as exc:
-                logger.warning("Fallo al despachar correo por Celery (%s). Enviando síncronamente.", exc)
-                from django.core.mail import EmailMultiAlternatives
-                from django.template.loader import render_to_string
-                from django.utils.html import strip_tags
-                html_content = render_to_string('emails/recuperar_password.html', contexto)
-                msg = EmailMultiAlternatives(
-                    subject='Restablecer tu contraseña en JobDevs',
-                    body=strip_tags(html_content),
-                    from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'JobDevs <noreply@jobdevs.edu.co>'),
-                    to=[email],
-                )
-                msg.attach_alternative(html_content, "text/html")
-                msg.send(fail_silently=True)
+            from notificaciones.tasks import despachar_email_transaccional
+
+            despachar_email_transaccional(
+                asunto='Restablecer tu contraseña en JobDevs',
+                template_name='emails/recuperar_password.html',
+                contexto=contexto,
+                destinatarios=[email],
+                fallback_sincrono=True,
+            )
         except Usuario.DoesNotExist:
             pass # No revelamos si el email existe o no por seguridad
 
