@@ -558,3 +558,70 @@ def desactivar_proyecto_oferta(
             "Solo puedes retirar una oferta publicada sin contratos. "
             "Los proyectos en ejecución requieren el flujo de terminación o resolución contractual.",
         )
+
+
+def crear_equipo_proyecto(
+    *,
+    proyecto: Proyecto,
+    nombre: str,
+    miembros_ids: list[str],
+) -> Any:
+    """Atomically create a project team, attach active members, and notify them."""
+    from notificaciones.services import notificar_usuarios
+
+    from .models import Equipo
+
+    with transaction.atomic():
+        equipo = Equipo.objects.create(nombre=nombre, proyecto=proyecto)
+        equipo.miembros.set(miembros_ids)
+        notificar_usuarios(
+            usuario_ids=miembros_ids,
+            tipo='mensaje',
+            mensaje=f"Has sido asignado al equipo '{equipo.nombre}' en el proyecto: {proyecto.titulo}",
+        )
+    return equipo
+
+
+def crear_hito_proyecto(
+    *,
+    proyecto: Proyecto,
+    titulo: str,
+    descripcion: str,
+    equipo: Any = None,
+    desarrollador: Any = None,
+) -> Any:
+    """Atomically create a deliverable milestone and notify assigned developer, team, or all active devs."""
+    from notificaciones.services import notificar_usuario, notificar_usuarios
+
+    from .models import Entregable
+
+    with transaction.atomic():
+        hito = Entregable.objects.create(
+            proyecto=proyecto,
+            titulo=titulo,
+            descripcion=descripcion,
+            equipo=equipo,
+            desarrollador=desarrollador,
+        )
+
+        if desarrollador:
+            notificar_usuario(
+                usuario=desarrollador,
+                tipo='avance',
+                mensaje=f"Nueva tarea asignada de forma individual en '{proyecto.titulo}': {titulo}",
+            )
+        elif equipo:
+            notificar_usuarios(
+                usuarios=equipo.miembros.all(),
+                tipo='avance',
+                mensaje=f"Nueva tarea asignada a tu equipo '{equipo.nombre}': {titulo}",
+            )
+        else:
+            desarrolladores = Contratacion.objects.desarrolladores_activos(proyecto)
+            notificar_usuarios(
+                usuarios=desarrolladores,
+                tipo='avance',
+                mensaje=f"Nueva tarea general en '{proyecto.titulo}': {titulo}",
+            )
+
+    return hito
