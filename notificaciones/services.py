@@ -3,7 +3,11 @@
 SCRUM-316 (HU-A16): depuración unificada de notificaciones antiguas, reutilizable
 por el comando de gestión y por el endpoint administrativo del panel.
 """
+from __future__ import annotations
+
+from collections.abc import Iterable
 from datetime import timedelta
+from typing import Any
 
 from django.db import transaction
 from django.utils import timezone
@@ -11,7 +15,50 @@ from django.utils import timezone
 from .models import Notificacion
 
 
-def depurar_notificaciones(*, dias=90, incluir_no_leidas=False, dry_run=False) -> int:
+def notificar_usuario(
+    *,
+    usuario: Any,
+    mensaje: str,
+    tipo: str = Notificacion.Tipo.OTRO,
+    proyecto: Any = None,
+) -> Notificacion:
+    """Create a single in-app notification through the notificaciones service boundary."""
+    return Notificacion.objects.create(
+        usuario=usuario,
+        proyecto=proyecto,
+        tipo=tipo,
+        mensaje=mensaje,
+    )
+
+
+def notificar_usuarios(
+    *,
+    usuarios: Iterable[Any],
+    mensaje: str,
+    tipo: str = Notificacion.Tipo.ALERTA,
+    proyecto: Any = None,
+) -> list[Notificacion]:
+    """Bulk-create notifications for multiple recipients through the service boundary."""
+    objetos = [
+        Notificacion(
+            usuario=destinatario,
+            proyecto=proyecto,
+            tipo=tipo,
+            mensaje=mensaje,
+        )
+        for destinatario in usuarios
+    ]
+    if not objetos:
+        return []
+    return Notificacion.objects.bulk_create(objetos)
+
+
+def depurar_notificaciones(
+    *,
+    dias: int = 90,
+    incluir_no_leidas: bool = False,
+    dry_run: bool = False,
+) -> int:
     """Elimina notificaciones más antiguas que ``dias`` y retorna cuántas borró.
 
     - Con ``incluir_no_leidas=False`` (default) solo depura notificaciones leídas.

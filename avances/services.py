@@ -1,14 +1,18 @@
 """Domain services for project milestone advances and company review workflows."""
 
+from __future__ import annotations
+
 import os
 import zipfile
+from typing import Any
 
 from django.core.exceptions import ValidationError
 from django.db import transaction
-from django.db.models import Q
+from django.db.models import Q, QuerySet
 from PIL import Image
 
 from notificaciones.models import Notificacion
+from notificaciones.services import notificar_usuario
 from proyectos.models import Entregable, Proyecto
 
 from .models import Avance
@@ -23,7 +27,7 @@ ESTADOS_PROYECTO_REVISABLES = (
 )
 
 
-def validar_archivo_adjunto(archivo):
+def validar_archivo_adjunto(archivo: Any) -> str | None:
     """Validate size, extension, magic bytes, and structural integrity of an attachment."""
     if not archivo:
         return None
@@ -65,7 +69,10 @@ def validar_archivo_adjunto(archivo):
     return None
 
 
-def hitos_pendientes_para_desarrollador(proyecto, desarrollador):
+def hitos_pendientes_para_desarrollador(
+    proyecto: Proyecto,
+    desarrollador: Any,
+) -> QuerySet[Entregable]:
     """Return pending deliverables available to a developer (assigned directly, team, or general)."""
     return Entregable.objects.filter(
         Q(proyecto=proyecto)
@@ -82,13 +89,13 @@ def hitos_pendientes_para_desarrollador(proyecto, desarrollador):
 
 @transaction.atomic
 def registrar_avance_proyecto(
-    proyecto_id,
-    desarrollador,
-    entregable,
-    descripcion,
-    archivo_url=None,
-    archivo_adjunto=None,
-):
+    proyecto_id: int,
+    desarrollador: Any,
+    entregable: Entregable,
+    descripcion: str,
+    archivo_url: str | None = None,
+    archivo_adjunto: Any = None,
+) -> tuple[Avance, bool]:
     """Atomically register an advance, update deliverable state, notify company, and transition project.
 
     Returns ``(avance, paso_a_revision_final)``.
@@ -123,7 +130,7 @@ def registrar_avance_proyecto(
     entregable.estado = Entregable.Estado.EN_REVISION
     entregable.save()
 
-    Notificacion.objects.create(
+    notificar_usuario(
         usuario=proyecto.empresa,
         proyecto=proyecto,
         tipo=Notificacion.Tipo.AVANCE,
@@ -150,7 +157,12 @@ def registrar_avance_proyecto(
 
 
 @transaction.atomic
-def revisar_avance_empresa(avance_id, empresa, accion, comentario=''):
+def revisar_avance_empresa(
+    avance_id: int,
+    empresa: Any,
+    accion: str,
+    comentario: str = '',
+) -> tuple[Avance, bool]:
     """Atomically accept or reject a pending advance on behalf of the owning company.
 
     Returns ``(avance, proyecto_recien_finalizado)``.
@@ -193,7 +205,7 @@ def revisar_avance_empresa(avance_id, empresa, accion, comentario=''):
             finalizar_proyecto(avance.proyecto_id, empresa)
             proyecto_recien_finalizado = desarrolladores_pendientes(avance.proyecto).exists()
 
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=avance.desarrollador,
             proyecto=avance.proyecto,
             tipo=Notificacion.Tipo.APROBACION,
@@ -207,7 +219,7 @@ def revisar_avance_empresa(avance_id, empresa, accion, comentario=''):
         avance.entregable.estado = Entregable.Estado.PENDIENTE
         avance.entregable.save(cambiado_por=empresa)
 
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=avance.desarrollador,
             proyecto=avance.proyecto,
             tipo=Notificacion.Tipo.ALERTA,

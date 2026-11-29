@@ -1,3 +1,7 @@
+from __future__ import annotations
+
+from typing import Any
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.db.models import Q
@@ -207,7 +211,12 @@ def _cambiar_estado_proyecto(proyecto, nuevo_estado, usuario):
     proyecto.registrar_cambio_estado(nuevo_estado, usuario, estado_ant)
 
 
-def resolver_disputa(disputa, admin_user, resolucion, dictamen):
+def resolver_disputa(
+    disputa: Disputa,
+    admin_user: Usuario,
+    resolucion: str,
+    dictamen: str,
+) -> Disputa:
     """Emite la resolución vinculante de una disputa y ejecuta sus acciones.
 
     Todo ocurre en una única transacción con bloqueo de filas. Lanza
@@ -346,7 +355,7 @@ def resolver_disputa(disputa, admin_user, resolucion, dictamen):
     return disputa
 
 
-def auditar_mensaje_disputa(disputa, emisor, canal='HTTP'):
+def auditar_mensaje_disputa(disputa: Disputa, emisor: Usuario, canal: str = 'HTTP') -> Any:
     """Registra en LogAuditoria el envío de un mensaje en la sala de mediación.
 
     SCRUM-234 (RF 10.2.1): deja traza del emisor, la disputa y el canal usado
@@ -363,7 +372,7 @@ def auditar_mensaje_disputa(disputa, emisor, canal='HTTP'):
     )
 
 
-def datos_dashboard_disputas(usuario, estado=None):
+def datos_dashboard_disputas(usuario: Usuario, estado: str | None = None) -> dict[str, Any]:
     """Datos de la pestaña/lista de disputas para un usuario según su rol.
 
     Devuelve disputas activas, historial y los proyectos sobre los que el

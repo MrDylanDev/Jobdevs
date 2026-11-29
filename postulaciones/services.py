@@ -12,6 +12,11 @@ Las vistas quedan reducidas a: validar sesión/rol, parsear el input, llamar
 al servicio y traducir la excepción en un mensaje para el usuario.
 """
 
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -23,12 +28,15 @@ from .models import ConfiguracionNegociacion, Postulacion
 from .policies import puede_rechazar_postulacion
 
 
-def obtener_plazo_negociacion_dias():
+def obtener_plazo_negociacion_dias() -> int:
     configuracion, _ = ConfiguracionNegociacion.objects.get_or_create(pk=1)
     return configuracion.plazo_dias
 
 
-def actualizar_plazo_negociacion_dias(nuevo_plazo, ejecutado_por):
+def actualizar_plazo_negociacion_dias(
+    nuevo_plazo: int,
+    ejecutado_por: Any,
+) -> ConfiguracionNegociacion:
     if ejecutado_por.rol != 'administrador':
         raise PermissionDenied('Solo un administrador puede cambiar este plazo.')
 
@@ -50,7 +58,7 @@ def actualizar_plazo_negociacion_dias(nuevo_plazo, ejecutado_por):
         return configuracion
 
 
-def aceptar_postulacion(postulacion_id, ejecutado_por):
+def aceptar_postulacion(postulacion_id: int, ejecutado_por: Any) -> Any:
     """Bloquea el antiguo acceso directo, incluso para llamadas fuera de la vista."""
     if not Postulacion.objects.filter(
         id=postulacion_id, proyecto__empresa=ejecutado_por,
@@ -59,7 +67,7 @@ def aceptar_postulacion(postulacion_id, ejecutado_por):
     raise ValidationError('La contratación requiere ambas firmas; inicia la negociación.')
 
 
-def expirar_negociacion(postulacion_id):
+def expirar_negociacion(postulacion_id: int) -> bool:
     """Expira una postulación en negociación vencida y libera el cupo (RF 8.1.2 / SCRUM-217).
 
     - Bloquea la fila de la postulación dentro de una transacción.
@@ -132,7 +140,7 @@ def expirar_negociacion(postulacion_id):
         return True
 
 
-def expirar_negociaciones_vencidas(referencia_tiempo=None):
+def expirar_negociaciones_vencidas(referencia_tiempo: datetime | None = None) -> int:
     """Busca todas las postulaciones en negociación cuya fecha límite haya vencido y las expira.
 
     Retorna la cantidad de negociaciones expiradas.
@@ -154,7 +162,11 @@ def expirar_negociaciones_vencidas(referencia_tiempo=None):
     return expiradas
 
 
-def rechazar_postulacion(postulacion_id, ejecutado_por, motivo=''):
+def rechazar_postulacion(
+    postulacion_id: int,
+    ejecutado_por: Any,
+    motivo: str = '',
+) -> Postulacion:
     """Rechaza formalmente una postulación individual por la empresa (SCRUM-310).
 
     - Bloquea la postulación dentro de una transacción con select_for_update.

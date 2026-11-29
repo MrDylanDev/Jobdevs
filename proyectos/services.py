@@ -10,12 +10,15 @@ Las vistas conservan solo: permisos de rol/propiedad (404), parseo del input,
 llamada al servicio y traducción de la excepción en un mensaje + redirect.
 """
 
-from datetime import timedelta
+from __future__ import annotations
+
+from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Avg, Count
+from django.db.models import Avg, Count, QuerySet
 from django.utils import timezone
 
 from contrataciones.models import Contratacion
@@ -60,12 +63,15 @@ def calcular_reputacion_bayesiana(
     return reputacion.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
-def obtener_minimo_confianza_reputacion():
+def obtener_minimo_confianza_reputacion() -> int:
     configuracion, _ = ConfiguracionReputacion.objects.get_or_create(pk=1)
     return configuracion.minimo_confianza
 
 
-def actualizar_minimo_confianza_reputacion(nuevo_minimo, ejecutado_por):
+def actualizar_minimo_confianza_reputacion(
+    nuevo_minimo: int,
+    ejecutado_por: Usuario,
+) -> ConfiguracionReputacion:
     if ejecutado_por.rol != 'administrador':
         raise PermissionDenied('Solo un administrador puede cambiar este valor.')
     with transaction.atomic():
@@ -88,7 +94,7 @@ def actualizar_minimo_confianza_reputacion(nuevo_minimo, ejecutado_por):
         return configuracion
 
 
-def obtener_metricas_reputacion_desarrollador(usuario_id):
+def obtener_metricas_reputacion_desarrollador(usuario_id: int) -> dict[str, Any]:
     recibidas = Valoracion.objects.filter(
         desarrollador_id=usuario_id,
         rol_evaluador='empresa',
@@ -118,7 +124,7 @@ def obtener_metricas_reputacion_desarrollador(usuario_id):
     }
 
 
-def recalcular_reputacion_desarrollador(usuario_id):
+def recalcular_reputacion_desarrollador(usuario_id: int) -> Decimal:
     """RF 5.3.1: persiste el promedio de valoraciones recibidas por el dev.
 
     Los campos denormalizados son la fuente que leen el listado de postulantes
@@ -135,7 +141,7 @@ def recalcular_reputacion_desarrollador(usuario_id):
     )
 
 
-def recalcular_reputacion_empresa(usuario_id):
+def recalcular_reputacion_empresa(usuario_id: int) -> Decimal:
     """RF 5.3.1: persiste el promedio de valoraciones recibidas por la empresa."""
     promedio = (
         Valoracion.objects.filter(
@@ -148,7 +154,7 @@ def recalcular_reputacion_empresa(usuario_id):
     )
 
 
-def recalcular_proyectos_completados(usuario_id):
+def recalcular_proyectos_completados(usuario_id: int) -> int:
     """RF 7.2.1: proyectos distintos con contratación finalizada para el dev.
 
     Se recalcula desde las contrataciones en lugar de incrementar un contador:
@@ -164,7 +170,7 @@ def recalcular_proyectos_completados(usuario_id):
     )
 
 
-def desarrolladores_pendientes(proyecto):
+def desarrolladores_pendientes(proyecto: Proyecto) -> QuerySet[Contratacion]:
     """Participantes activos o finalizados aún no valorados por la empresa."""
     participantes = Contratacion.objects.filter(
         proyecto=proyecto,
@@ -177,7 +183,7 @@ def desarrolladores_pendientes(proyecto):
     )
 
 
-def obtener_fecha_cierre_fiable(proyecto):
+def obtener_fecha_cierre_fiable(proyecto: Proyecto) -> datetime | None:
     """Devuelve el cierre fiable más reciente, automático o regularizado."""
     fecha_historial = (
         proyecto.historial_estados.filter(estado_nuevo='finalizado')
@@ -194,7 +200,7 @@ def obtener_fecha_cierre_fiable(proyecto):
     return max(fechas, default=None)
 
 
-def validar_plazo_valoracion(proyecto):
+def validar_plazo_valoracion(proyecto: Proyecto) -> None:
     """RF 5.3.3: permite valorar hasta 30 días después del cierre fiable."""
     if proyecto.estado != 'finalizado':
         raise ValidationError('Las valoraciones solo se habilitan al finalizar el proyecto.')
@@ -267,7 +273,7 @@ def regularizar_cierre_historico(
     return regularizacion
 
 
-def validar_finalizacion(proyecto):
+def validar_finalizacion(proyecto: Proyecto) -> None:
     """Reglas previas a finalizar: estado y hitos completados.
 
     Lanza `ValidationError` con el mensaje apto para el usuario final.
@@ -324,7 +330,7 @@ def _finalizar_bloque(proyecto, ejecutado_por):
     )
 
 
-def finalizar_proyecto(proyecto_id, ejecutado_por):
+def finalizar_proyecto(proyecto_id: int, ejecutado_por: Usuario) -> Proyecto:
     """Finaliza un proyecto: valida estado/hitos, cierra contratos y notifica.
 
     Devuelve el `Proyecto` finalizado. Lanza `PermissionDenied` si el proyecto

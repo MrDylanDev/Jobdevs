@@ -8,6 +8,10 @@ Patrón de la capa de servicios:
 - la autorización se consulta en `contrataciones/policies.py`.
 """
 
+from __future__ import annotations
+
+from typing import Any
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
@@ -20,7 +24,13 @@ from .models import Contratacion, SolicitudCancelacion
 from .policies import es_parte_del_contrato, puede_confirmar_acuerdo
 
 
-def solicitar_cancelacion(contratacion_id, empresa, causal, motivo, evidencia=''):
+def solicitar_cancelacion(
+    contratacion_id: int,
+    empresa: Any,
+    causal: str,
+    motivo: str,
+    evidencia: str = '',
+) -> SolicitudCancelacion:
     """Cualquiera de las partes propone; solo la contraparte puede aceptar.
 
     `empresa` conserva el nombre del argumento histórico, pero admite también
@@ -74,7 +84,12 @@ def solicitar_cancelacion(contratacion_id, empresa, causal, motivo, evidencia=''
     return solicitud
 
 
-def resolver_solicitud_cancelacion(solicitud_id, ejecutado_por, aprobar, dictamen=''):
+def resolver_solicitud_cancelacion(
+    solicitud_id: int,
+    ejecutado_por: Any,
+    aprobar: bool,
+    dictamen: str = '',
+) -> SolicitudCancelacion:
     """Decide la contraparte en acuerdos o el admin en expedientes heredados."""
     with transaction.atomic():
         referencia = SolicitudCancelacion.objects.filter(pk=solicitud_id).values(
@@ -133,7 +148,12 @@ def resolver_solicitud_cancelacion(solicitud_id, ejecutado_por, aprobar, dictame
     return solicitud
 
 
-def cancelar_contratacion(contratacion_id, ejecutado_por, motivo='', solicitud_id=None):
+def cancelar_contratacion(
+    contratacion_id: int,
+    ejecutado_por: Any,
+    motivo: str = '',
+    solicitud_id: int | None = None,
+) -> Contratacion:
     """Formaliza solo solicitudes aprobadas; nunca una cancelación directa.
 
     Devuelve la `Contratacion` cancelada. Lanza `PermissionDenied` si el
@@ -214,7 +234,7 @@ def cancelar_contratacion(contratacion_id, ejecutado_por, motivo='', solicitud_i
     return contrato
 
 
-def datos_dashboard_cancelaciones(empresa):
+def datos_dashboard_cancelaciones(empresa: Any) -> dict[str, Any]:
     """Datos de la pestaña de cancelaciones del panel de Empresa.
 
     Replica las reglas de la página histórica para que la empresa no vea dos
