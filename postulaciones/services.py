@@ -12,23 +12,31 @@ Las vistas quedan reducidas a: validar sesión/rol, parsear el input, llamar
 al servicio y traducir la excepción en un mensaje para el usuario.
 """
 
+from __future__ import annotations
+
+from datetime import datetime
+from typing import Any
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 from django.utils import timezone
 
-from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
+from logs.services import registrar_auditoria
+from notificaciones.services import notificar_usuario
 
 from .models import ConfiguracionNegociacion, Postulacion
 from .policies import puede_rechazar_postulacion
 
 
-def obtener_plazo_negociacion_dias():
+def obtener_plazo_negociacion_dias() -> int:
     configuracion, _ = ConfiguracionNegociacion.objects.get_or_create(pk=1)
     return configuracion.plazo_dias
 
 
-def actualizar_plazo_negociacion_dias(nuevo_plazo, ejecutado_por):
+def actualizar_plazo_negociacion_dias(
+    nuevo_plazo: int,
+    ejecutado_por: Any,
+) -> ConfiguracionNegociacion:
     if ejecutado_por.rol != 'administrador':
         raise PermissionDenied('Solo un administrador puede cambiar este plazo.')
 
@@ -39,7 +47,7 @@ def actualizar_plazo_negociacion_dias(nuevo_plazo, ejecutado_por):
         configuracion.full_clean()
         configuracion.save(update_fields=['plazo_dias', 'actualizado_en'])
         if anterior != nuevo_plazo:
-            LogAuditoria.objects.create(
+            registrar_auditoria(
                 usuario=ejecutado_por,
                 accion='Actualizó el plazo global de negociación',
                 tabla_afectada='configuracion_negociacion',
@@ -50,7 +58,7 @@ def actualizar_plazo_negociacion_dias(nuevo_plazo, ejecutado_por):
         return configuracion
 
 
-def aceptar_postulacion(postulacion_id, ejecutado_por):
+def aceptar_postulacion(postulacion_id: int, ejecutado_por: Any) -> Any:
     """Bloquea el antiguo acceso directo, incluso para llamadas fuera de la vista."""
     if not Postulacion.objects.filter(
         id=postulacion_id, proyecto__empresa=ejecutado_por,
@@ -59,7 +67,7 @@ def aceptar_postulacion(postulacion_id, ejecutado_por):
     raise ValidationError('La contratación requiere ambas firmas; inicia la negociación.')
 
 
-def expirar_negociacion(postulacion_id):
+def expirar_negociacion(postulacion_id: int) -> bool:
     """Expira una postulación en negociación vencida y libera el cupo (RF 8.1.2 / SCRUM-217).
 
     - Bloquea la fila de la postulación dentro de una transacción.
@@ -97,7 +105,7 @@ def expirar_negociacion(postulacion_id):
         postulacion.save(update_fields=['estado'])
 
         # Notificar al desarrollador
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=postulacion.desarrollador,
             proyecto=postulacion.proyecto,
             tipo='alerta',
@@ -109,7 +117,7 @@ def expirar_negociacion(postulacion_id):
 
         # Notificar a la empresa
         if postulacion.proyecto.empresa:
-            Notificacion.objects.create(
+            notificar_usuario(
                 usuario=postulacion.proyecto.empresa,
                 proyecto=postulacion.proyecto,
                 tipo='alerta',
@@ -119,7 +127,7 @@ def expirar_negociacion(postulacion_id):
                 ),
             )
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=postulacion.proyecto.empresa,
             accion=(
                 f"Expiró negociación de {postulacion.desarrollador.username} "
@@ -132,7 +140,7 @@ def expirar_negociacion(postulacion_id):
         return True
 
 
-def expirar_negociaciones_vencidas(referencia_tiempo=None):
+def expirar_negociaciones_vencidas(referencia_tiempo: datetime | None = None) -> int:
     """Busca todas las postulaciones en negociación cuya fecha límite haya vencido y las expira.
 
     Retorna la cantidad de negociaciones expiradas.
@@ -154,7 +162,11 @@ def expirar_negociaciones_vencidas(referencia_tiempo=None):
     return expiradas
 
 
-def rechazar_postulacion(postulacion_id, ejecutado_por, motivo=''):
+def rechazar_postulacion(
+    postulacion_id: int,
+    ejecutado_por: Any,
+    motivo: str = '',
+) -> Postulacion:
     """Rechaza formalmente una postulación individual por la empresa (SCRUM-310).
 
     - Bloquea la postulación dentro de una transacción con select_for_update.
@@ -195,14 +207,14 @@ def rechazar_postulacion(postulacion_id, ejecutado_por, motivo=''):
         if motivo.strip():
             mensaje_notif += f" Motivo: {motivo.strip()}"
 
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=postulacion.desarrollador,
             proyecto=postulacion.proyecto,
             tipo='alerta',
             mensaje=mensaje_notif[:500],
         )
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=ejecutado_por,
             accion=(
                 f"Rechazó postulación de {postulacion.desarrollador.username} "
@@ -213,3 +225,143 @@ def rechazar_postulacion(postulacion_id, ejecutado_por, motivo=''):
         )
 
         return True
+
+
+class ErrorPostulacion(Exception):
+    """Domain error raised when a developer cannot apply to a project."""
+
+    def __init__(self, mensaje: str, *, status: int = 409, nivel: str = 'error') -> None:
+        super().__init__(mensaje)
+        self.mensaje = mensaje
+        self.status = status
+        self.nivel = nivel
+
+
+def crear_postulacion(proyecto: Any, desarrollador: Any, mensaje: str) -> Postulacion:
+    """Atomically lock the developer, enforce uniqueness and the 3-active limit, and create application."""
+    from contrataciones.models import Contratacion
+    from usuarios.models import Usuario
+
+    with transaction.atomic():
+        Usuario.objects.select_for_update().get(id=desarrollador.id)
+
+        if Postulacion.objects.filter(proyecto=proyecto, desarrollador=desarrollador).exists():
+            raise ErrorPostulacion(
+                "Ya te habías postulado a este proyecto anteriormente.",
+                nivel='warning',
+                status=409,
+            )
+
+        active_count = (
+            Postulacion.objects.filter(
+                desarrollador=desarrollador,
+                estado__in=[Postulacion.Estado.PENDIENTE, Postulacion.Estado.EN_NEGOCIACION],
+            ).count()
+            + Contratacion.objects.filter(
+                desarrollador=desarrollador, estado=Contratacion.Estado.ACTIVA
+            ).count()
+        )
+        if active_count >= 3:
+            raise ErrorPostulacion(
+                "Límite alcanzado: No puedes tener más de 3 postulaciones o proyectos activos.",
+                status=409,
+            )
+
+        postulacion = Postulacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador,
+            mensaje=mensaje,
+            estado=Postulacion.Estado.PENDIENTE,
+        )
+
+        notificar_usuario(
+            usuario=proyecto.empresa,
+            proyecto=proyecto,
+            tipo='postulacion',
+            mensaje=(
+                f"{desarrollador.nombre} se postuló a tu proyecto "
+                f"'{proyecto.titulo}'."
+            ),
+        )
+
+    return postulacion
+
+
+def iniciar_negociacion_service(
+    *,
+    postulacion_id: int,
+    proyecto_id: int,
+    empresa: Any,
+) -> tuple[Any, Postulacion]:
+    """Atomically lock project & application, enforce vacancy/quota rules, open ContratoDigital, notify & audit."""
+    from contrataciones.models import Contratacion, ContratoDigital
+    from proyectos.models import Proyecto
+
+    with transaction.atomic():
+        proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id, empresa=empresa)
+        postulacion = Postulacion.objects.select_for_update().get(
+            id=postulacion_id, proyecto=proyecto
+        )
+
+        if postulacion.estado != 'pendiente':
+            raise ErrorPostulacion(
+                "Solo se puede iniciar negociación con postulaciones pendientes.",
+                status=400,
+            )
+
+        if proyecto.estado not in ('publicado', 'en_desarrollo'):
+            raise ErrorPostulacion(
+                f"No se puede negociar en un proyecto con estado '{proyecto.get_estado_display()}'.",
+                status=400,
+            )
+
+        contrataciones_activas = Contratacion.objects.filter(
+            proyecto=proyecto, estado='activa'
+        ).count()
+        postulaciones_en_negociacion = Postulacion.objects.filter(
+            proyecto=proyecto, estado='en_negociacion'
+        ).count()
+        if contrataciones_activas + postulaciones_en_negociacion >= proyecto.vacantes:
+            raise ErrorPostulacion(
+                "El proyecto ya ha alcanzado el límite de vacantes disponibles.",
+                status=400,
+            )
+
+        postulacion.estado = 'en_negociacion'
+        plazo_dias = obtener_plazo_negociacion_dias()
+        postulacion.fecha_limite_negociacion = timezone.now() + timezone.timedelta(
+            days=plazo_dias
+        )
+        postulacion.save()
+
+        ContratoDigital.objects.get_or_create(postulacion=postulacion)
+
+        notificar_usuario(
+            usuario=postulacion.desarrollador,
+            proyecto=proyecto,
+            tipo='postulacion',
+            mensaje=(
+                f"{empresa.nombre} inició una negociación contigo para el proyecto "
+                f"'{proyecto.titulo}'. Tienes {plazo_dias} días para revisar y firmar el contrato digital."
+            ),
+        )
+
+        notificar_usuario(
+            usuario=empresa,
+            proyecto=proyecto,
+            tipo='alerta',
+            mensaje=(
+                f"Tu contrato digital del proyecto '{proyecto.titulo}' espera tu firma. "
+                f"Completá los términos y firmá para que "
+                f"{postulacion.desarrollador.nombre} pueda iniciar labores."
+            ),
+        )
+
+        registrar_auditoria(
+            usuario=empresa,
+            accion=f"Inició negociación con {postulacion.desarrollador.nombre} en {proyecto.titulo}",
+            tabla_afectada='postulaciones',
+            registro_id=postulacion.id,
+        )
+
+    return proyecto, postulacion

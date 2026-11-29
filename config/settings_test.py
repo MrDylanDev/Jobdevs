@@ -55,6 +55,10 @@ PASSWORD_HASHERS = [
 
 # Disable CSRF for API-like test client calls
 TESTING = True
+SECURE_SSL_REDIRECT = False
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SECURE_HSTS_SECONDS = 0
 
 # Disable email sending during tests
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'

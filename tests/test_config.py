@@ -44,3 +44,32 @@ def test_settings_test_fails_loudly_outside_pytest():
     assert res.returncode != 0
     assert "RuntimeError" in res.stderr
     assert "config.settings_test solo debe ser importado en entornos de prueba con pytest" in res.stderr
+
+
+def test_production_defaults_enable_https_cookies_hsts_and_redis(monkeypatch):
+    """When DEBUG=False, HTTPS/cookie/HSTS/Redis defaults must be secure-by-default."""
+    monkeypatch.setenv('DJANGO_DEBUG', 'False')
+    monkeypatch.setenv(
+        'DJANGO_SECRET_KEY',
+        'prod-test-secret-key-0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ',
+    )
+    for var in (
+        'DJANGO_SECURE_SSL_REDIRECT',
+        'DJANGO_SECURE_HSTS_SECONDS',
+        'DJANGO_SESSION_COOKIE_SECURE',
+        'DJANGO_CSRF_COOKIE_SECURE',
+        'DJANGO_CACHE_BACKEND',
+    ):
+        monkeypatch.delenv(var, raising=False)
+
+    import config.settings
+    try:
+        importlib.reload(config.settings)
+        assert config.settings.SECURE_SSL_REDIRECT is True
+        assert config.settings.SESSION_COOKIE_SECURE is True
+        assert config.settings.CSRF_COOKIE_SECURE is True
+        assert config.settings.SECURE_HSTS_SECONDS == 31536000
+        assert config.settings.CACHES['default']['BACKEND'] == 'django_redis.cache.RedisCache'
+    finally:
+        monkeypatch.setenv('DJANGO_DEBUG', 'True')
+        importlib.reload(config.settings)

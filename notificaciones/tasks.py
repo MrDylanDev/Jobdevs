@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
     name='notificaciones.enviar_email_transaccional',
     max_retries=3,
     default_retry_delay=5,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    soft_time_limit=30,
+    time_limit=45,
 )
 def enviar_email_transaccional_task(
     self,
@@ -65,14 +69,14 @@ def enviar_email_transaccional_task(
             raise
 
 
-def despachar_email_transaccional(**kwargs: Any) -> bool:
+def despachar_email_transaccional(*, fallback_sincrono: bool = False, **kwargs: Any) -> bool:
     """
     Encola un correo transaccional sin acoplar la petición HTTP al broker.
 
-    Devuelve True si la tarea se encoló. Si el broker (Redis) no está
-    disponible, registra el fallo y devuelve False para que el flujo de
-    negocio (registro, recuperación de contraseña, postulación, etc.) no
-    termine en un error 500.
+    Devuelve True si la tarea se encoló (o si se envió por fallback síncrono
+    cuando ``fallback_sincrono=True``). Si el broker (Redis) no está disponible,
+    registra el fallo y devuelve False para que el flujo de negocio no termine
+    en un error 500.
 
     Se captura Exception de forma deliberada: cualquier fallo de
     infraestructura del broker no debe invalidar una operación ya persistida.
@@ -87,20 +91,39 @@ def despachar_email_transaccional(**kwargs: Any) -> bool:
             kwargs.get('destinatarios'),
             exc,
         )
+        if fallback_sincrono:
+            try:
+                html_content = render_to_string(kwargs['template_name'], kwargs['contexto'])
+                msg = EmailMultiAlternatives(
+                    subject=kwargs['asunto'],
+                    body=strip_tags(html_content),
+                    from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'JobDevs <noreply@jobdevs.edu.co>'),
+                    to=kwargs['destinatarios'],
+                )
+                msg.attach_alternative(html_content, "text/html")
+                msg.send(fail_silently=True)
+                return True
+            except Exception:
+                logger.exception(
+                    "Fallo también el fallback síncrono para correo '%s' a %s",
+                    kwargs.get('asunto'),
+                    kwargs.get('destinatarios'),
+                )
         return False
 
 
-@shared_task(name='notificaciones.purgar_notificaciones_antiguas')
+@shared_task(
+    name='notificaciones.purgar_notificaciones_antiguas',
+    acks_late=True,
+    soft_time_limit=60,
+    time_limit=90,
+)
 def purgar_notificaciones_antiguas_task(dias: int = 30, incluir_no_leidas: bool = False) -> int:
     """
     Tarea periódica de Celery Beat (SCRUM-200).
     Elimina notificaciones con más de N días de antigüedad para optimizar almacenamiento.
     Por defecto elimina solo aquellas marcadas como leídas.
     """
-    from datetime import timedelta
-
-    from django.utils import timezone
-
     from notificaciones.models import Notificacion
 
     cutoff = timezone.now() - timedelta(days=dias)
@@ -113,7 +136,12 @@ def purgar_notificaciones_antiguas_task(dias: int = 30, incluir_no_leidas: bool 
     return borradas
 
 
-@shared_task(name='notificaciones.enviar_avisos_cumplimiento')
+@shared_task(
+    name='notificaciones.enviar_avisos_cumplimiento',
+    acks_late=True,
+    soft_time_limit=60,
+    time_limit=90,
+)
 def enviar_avisos_cumplimiento_task() -> int:
     """Avisos internos 48 h antes del fin del día local y al vencimiento.
 

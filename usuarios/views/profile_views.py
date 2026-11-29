@@ -3,7 +3,7 @@ from django.contrib.auth.decorators import login_required
 from django.shortcuts import redirect, render
 from django.urls import reverse
 
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 
 from ..forms import PerfilDesarrolladorForm, PerfilEmpresaForm
 from ..models import PerfilDesarrollador, PerfilEmpresa
@@ -23,7 +23,7 @@ def editar_perfil(request):
 
     if request.method == 'POST' and form.is_valid():
         form.save()
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f"Actualizó su perfil de {request.user.rol}",
             tabla_afectada=f"perfil_{request.user.rol}",

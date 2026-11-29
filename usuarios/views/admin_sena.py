@@ -11,7 +11,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 
 from ..decorators import requiere_rol
 from ..models import ExcepcionFichaSena, FichaSena, PerfilDesarrollador
@@ -71,9 +71,9 @@ def admin_crear_ficha_sena(request):
             activa=True,
             creada_por=request.user,
         )
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
-            accion=f'Creó ficha SENA {numero_ficha} ({programa})'[:300],
+            accion=f'Creó ficha SENA {numero_ficha} ({programa})',
             tabla_afectada='fichas_sena',
             registro_id=ficha.id,
         )
@@ -103,9 +103,9 @@ def admin_toggle_ficha_sena(request, ficha_id):
         ficha.save()
 
         accion_str = 'Activó' if ficha.activa else 'Desactivó'
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
-            accion=f'{accion_str} ficha SENA {ficha.numero_ficha}'[:300],
+            accion=f'{accion_str} ficha SENA {ficha.numero_ficha}',
             tabla_afectada='fichas_sena',
             registro_id=ficha.id,
         )
@@ -177,12 +177,12 @@ def admin_crear_excepcion_ficha_sena(request):
             fecha_expiracion=fecha_expiracion,
             activa=True,
         )
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=(
                 f'Creó excepción SENA para {perfil.usuario.username} '
                 f'(Ficha {numero_ficha})'
-            )[:300],
+            ),
             tabla_afectada='excepciones_ficha_sena',
             registro_id=excepcion.id,
         )
@@ -214,12 +214,12 @@ def admin_revocar_excepcion_ficha_sena(request, excepcion_id):
         excepcion.activa = False
         excepcion.save(update_fields=['activa'])
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=(
                 f'Revocó excepción SENA de {excepcion.desarrollador.usuario.username} '
                 f'(Ficha {excepcion.numero_ficha})'
-            )[:300],
+            ),
             tabla_afectada='excepciones_ficha_sena',
             registro_id=excepcion.id,
         )

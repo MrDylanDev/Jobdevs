@@ -1,4 +1,3 @@
-from datetime import datetime
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -14,7 +13,7 @@ from django.db.models import (
     Subquery,
     Value,
 )
-from django.db.models.functions import Coalesce, TruncMonth
+from django.db.models.functions import Coalesce
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
@@ -25,7 +24,7 @@ from config.http import espera_json
 from contrataciones.models import Contratacion, ContratoDigital
 from disputas.services import datos_dashboard_disputas
 from favoritos.models import Favorito
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 from mensajes.models import Mensaje
 from postulaciones.models import Postulacion
 from proyectos.models import CategoriaSolucion, Entregable, Proyecto, Valoracion
@@ -41,6 +40,44 @@ SECCIONES_DASHBOARD = {
     'inicio', 'centro-chat', 'explorar', 'postulaciones', 'activos',
     'completados', 'contratos', 'favoritos', 'disputas', 'perfil',
 }
+
+
+def _manejar_post_perfil_dev(request, perfil):
+    """Validate and persist developer profile updates for AJAX and HTML POST requests."""
+    es_ajax = espera_json(request)
+    perfil_form = PerfilDesarrolladorForm(
+        request.POST, request.FILES, instance=perfil
+    )
+    if perfil_form.is_valid():
+        perfil_form.save()
+        registrar_auditoria(
+            usuario=request.user,
+            accion=f"Actualizó su perfil de {request.user.rol}",
+            tabla_afectada=f"perfil_{request.user.rol}",
+            registro_id=request.user.id,
+        )
+        if es_ajax:
+            foto_url = perfil.foto_perfil.url if perfil.foto_perfil else ''
+            return perfil_form, JsonResponse({
+                'ok': True,
+                'mensaje': 'Perfil actualizado correctamente',
+                'nombre': request.user.nombre or request.user.username,
+                'foto_url': foto_url,
+            })
+        messages.success(request, 'Perfil actualizado')
+        return perfil_form, redirect(reverse('dashboard_desarrollador'))
+
+    if es_ajax:
+        return perfil_form, JsonResponse({
+            'ok': False,
+            'errores': {
+                field: [str(e) for e in errs]
+                for field, errs in perfil_form.errors.items()
+            },
+            'mensaje': 'Por favor corrige los errores del formulario.',
+        }, status=400)
+
+    return perfil_form, None
 
 
 @login_required
@@ -258,15 +295,10 @@ def dashboard_desarrollador(request):
     total_contratos_digitales = mis_contratos_digitales_qs.count()
 
     # Paginación de contratos (8 por página -> 4 filas en grid de 2 columnas)
-    from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+    from django.core.paginator import Paginator
     paginator_contratos = Paginator(mis_contratos_digitales_qs, 8)
     page_contratos_num = request.GET.get('page_contratos', 1)
-    try:
-        contratos_digitales_page = paginator_contratos.page(page_contratos_num)
-    except PageNotAnInteger:
-        contratos_digitales_page = paginator_contratos.page(1)
-    except EmptyPage:
-        contratos_digitales_page = paginator_contratos.page(paginator_contratos.num_pages)
+    contratos_digitales_page = paginator_contratos.get_page(page_contratos_num)
 
     mis_contratos_digitales = contratos_digitales_page.object_list
 
@@ -323,17 +355,11 @@ def dashboard_desarrollador(request):
         .order_by('-fecha_publicacion')
     )
 
-    from django.core.paginator import EmptyPage, PageNotAnInteger, Paginator
+    from django.core.paginator import Paginator
 
     paginator_explorar = Paginator(proyectos_explorar_qs, 15)
     page_explorar_num = request.GET.get('page') or request.GET.get('page_explorar', 1)
-
-    try:
-        proyectos_explorar_page = paginator_explorar.page(page_explorar_num)
-    except PageNotAnInteger:
-        proyectos_explorar_page = paginator_explorar.page(1)
-    except EmptyPage:
-        proyectos_explorar_page = paginator_explorar.page(paginator_explorar.num_pages)
+    proyectos_explorar_page = paginator_explorar.get_page(page_explorar_num)
 
     proyectos_explorar = list(proyectos_explorar_page.object_list)
 
@@ -348,37 +374,9 @@ def dashboard_desarrollador(request):
     if seccion_activa not in SECCIONES_DASHBOARD:
         seccion_activa = 'inicio'
     if request.method == 'POST' and request.POST.get('accion') == 'perfil':
-        es_ajax = espera_json(request)
-        perfil_form = PerfilDesarrolladorForm(
-            request.POST, request.FILES, instance=perfil
-        )
-        if perfil_form.is_valid():
-            perfil_form.save()
-            LogAuditoria.objects.create(
-                usuario=request.user,
-                accion=f"Actualizó su perfil de {request.user.rol}",
-                tabla_afectada=f"perfil_{request.user.rol}",
-                registro_id=request.user.id,
-            )
-            if es_ajax:
-                from django.http import JsonResponse
-                foto_url = perfil.foto_perfil.url if perfil.foto_perfil else ''
-                return JsonResponse({
-                    'ok': True,
-                    'mensaje': 'Perfil actualizado correctamente',
-                    'nombre': request.user.nombre or request.user.username,
-                    'foto_url': foto_url,
-                })
-            messages.success(request, 'Perfil actualizado')
-            return redirect(reverse('dashboard_desarrollador'))
-
-        if es_ajax:
-            from django.http import JsonResponse
-            return JsonResponse({
-                'ok': False,
-                'errores': {field: [str(e) for e in errs] for field, errs in perfil_form.errors.items()},
-                'mensaje': 'Por favor corrige los errores del formulario.',
-            }, status=400)
+        perfil_form, post_response = _manejar_post_perfil_dev(request, perfil)
+        if post_response is not None:
+            return post_response
         seccion_activa = 'perfil'
 
     valores_verificacion = {
@@ -391,70 +389,11 @@ def dashboard_desarrollador(request):
     # Serie de actividad para la gráfica de evolución del dev (últimos 6 meses)
     import json
 
-    from avances.models import Avance
-    hoy_grafica = timezone.now().date()
-    meses_nombres = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic']
-    ventana_meses = [
-        (
-            hoy_grafica.year - (1 if (hoy_grafica.month - i - 1) < 0 else 0),
-            (hoy_grafica.month - i - 1) % 12 + 1,
-        )
-        for i in range(5, -1, -1)
-    ]
-    inicio_ventana = timezone.make_aware(
-        datetime(ventana_meses[0][0], ventana_meses[0][1], 1)
+    from .dev_analytics import build_dev_activity_series
+
+    serie_puntos, total_hitos_6m, total_posts_6m = build_dev_activity_series(
+        request.user, mis_postulaciones
     )
-    avances_por_mes = {
-        (row['mes'].year, row['mes'].month): row['total']
-        for row in Avance.objects.filter(
-            desarrollador=request.user,
-            fecha_hora__gte=inicio_ventana,
-        )
-        .annotate(mes=TruncMonth('fecha_hora'))
-        .values('mes')
-        .annotate(total=Count('id'))
-        if row['mes'] is not None
-    }
-    posts_por_mes = {
-        (row['mes'].year, row['mes'].month): row['total']
-        for row in mis_postulaciones.filter(fecha__gte=inicio_ventana)
-        .annotate(mes=TruncMonth('fecha'))
-        .values('mes')
-        .annotate(total=Count('id'))
-        if row['mes'] is not None
-    }
-    valoraciones_por_mes = {
-        (row['mes'].year, row['mes'].month): row['promedio']
-        for row in Valoracion.objects.filter(
-            desarrollador=request.user,
-            rol_evaluador='empresa',
-            fecha__gte=inicio_ventana,
-        )
-        .annotate(mes=TruncMonth('fecha'))
-        .values('mes')
-        .annotate(promedio=Avg('puntuacion'))
-        if row['mes'] is not None
-    }
-
-    serie_puntos = []
-    total_hitos_6m = 0
-    total_posts_6m = 0
-
-    for y, m in ventana_meses:
-        c_avances = avances_por_mes.get((y, m), 0)
-        c_posts = posts_por_mes.get((y, m), 0)
-        v_mes = valoraciones_por_mes.get((y, m))
-        calif_num = round(float(v_mes), 1) if v_mes else 0.0
-
-        serie_puntos.append({
-            'etiqueta': meses_nombres[m - 1],
-            'hitos': c_avances,
-            'postulaciones': c_posts,
-            'calificacion': calif_num,
-            'fecha': f"{meses_nombres[m - 1]} {y}",
-        })
-        total_hitos_6m += c_avances
-        total_posts_6m += c_posts
 
     # Presupuesto total acordado en contratos vigentes del desarrollador
     from django.db.models import Sum
@@ -585,7 +524,7 @@ def detalle_desarrollador(request, desarrollador_id):
         if perfil.foto_perfil:
             try:
                 foto_url = perfil.foto_perfil.url
-            except Exception:
+            except (ValueError, OSError):
                 foto_url = None
 
         resenas_data = [
