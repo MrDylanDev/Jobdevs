@@ -28,6 +28,12 @@ COPY pyproject.toml uv.lock ./
 ENV UV_PROJECT_ENVIRONMENT=/opt/venv
 RUN uv sync --frozen --no-dev --no-install-project
 
+# Opcional: instalar ddtrace para APM de Datadog sin alterar uv.lock en dev/CI
+ARG INSTALL_DATADOG=false
+RUN if [ "$INSTALL_DATADOG" = "true" ]; then \
+        uv pip install --python /opt/venv/bin/python "ddtrace>=4.0.0"; \
+    fi
+
 
 # -------------------- STAGE 2: Production --------------------
 FROM python:3.14-slim AS production
@@ -103,7 +109,7 @@ EXPOSE 8000
 
 # Healthcheck
 HEALTHCHECK --interval=30s --timeout=10s --start-period=40s --retries=3 \
-    CMD curl -f http://localhost:8000/ || exit 1
+    CMD curl -f http://localhost:8000/healthz/ || exit 1
 
 # Entrypoint
 ENTRYPOINT ["/entrypoint.sh"]
