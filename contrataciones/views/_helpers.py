@@ -1,5 +1,7 @@
 import re
 
+from config.http import es_htmx, espera_json
+
 
 def _rol_en_contrato(user, contrato):
     """Devuelve 'empresa', 'desarrollador', 'administrador' o None según la relación con el contrato."""
@@ -15,22 +17,17 @@ def _rol_en_contrato(user, contrato):
 
 def _es_xhr(request):
     """True cuando la petición proviene del modal in-situ (Fetch con Accept application/json o XHR)."""
-    accept = request.headers.get('Accept', '')
-    return (
-        'application/json' in accept
-        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or request.POST.get('origen') == 'dashboard'
-    )
+    return espera_json(request, allow_origen_dashboard=True)
 
 
 def _peticion_ajax(request):
     """True cuando el cliente espera JSON (Fetch con Accept application/json o ?format=json)."""
-    return _es_xhr(request) or request.GET.get('format') == 'json'
+    return espera_json(request, allow_format_param=True, allow_origen_dashboard=True)
 
 
 def _es_htmx(request):
     """True cuando la petición proviene de HTMX y no solicita JSON explícitamente."""
-    return request.headers.get('HX-Request') == 'true' and not _peticion_ajax(request)
+    return es_htmx(request, allow_format_param=True, allow_origen_dashboard=True)
 
 
 def _es_modal_jdm(request):

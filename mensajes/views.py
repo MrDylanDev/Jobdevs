@@ -15,7 +15,7 @@ from django.utils.dateparse import parse_date
 from django.utils.html import format_html, format_html_join
 from django.views.decorators.http import require_POST
 
-from logs.models import LogAuditoria
+from config.http import es_htmx
 from proyectos.models import Proyecto
 from usuarios.models import Usuario
 from usuarios.utils import get_admin_ids
@@ -55,8 +55,9 @@ def sala_chat_grupal(request, proyecto_id):
             messages.error(request, str(exc))
         except ValidationError as exc:
             messages.error(request, ' '.join(exc.messages))
-        except Exception as e:
-            messages.error(request, f"Error al enviar: {e}")
+        except Exception:
+            logger.exception("Error inesperado enviando mensaje grupal en proyecto %s", proyecto_id)
+            messages.error(request, "Ocurrió un error interno al enviar el mensaje.")
 
     # Lista de compañeros (Optimizado con JOIN inverso)
     companeros = Usuario.objects.filter(
@@ -122,8 +123,9 @@ def sala_chat(request, receptor_id, proyecto_id=None):
             messages.error(request, str(exc))
         except ValidationError as exc:
             messages.error(request, ' '.join(exc.messages))
-        except Exception as e:
-            messages.error(request, f"Error al enviar: {e}")
+        except Exception:
+            logger.exception("Error inesperado enviando mensaje directo a receptor %s", receptor_id)
+            messages.error(request, "Ocurrió un error interno al enviar el mensaje.")
 
         return redirect('sala_chat', receptor_id=receptor_id, proyecto_id=proyecto_id if proyecto_id else 0)
     return render(request, 'mensajes/sala_chat.html', {
@@ -221,8 +223,9 @@ def mensajeria_redactar(request):
                 messages.error(request, str(exc))
             except ValidationError as exc:
                 messages.error(request, ' '.join(exc.messages))
-            except Exception as e:
-                messages.error(request, f'Error al enviar el mensaje: {e}')
+            except Exception:
+                logger.exception("Error inesperado enviando mensaje formal a receptor %s", receptor_id)
+                messages.error(request, "Ocurrió un error interno al enviar el mensaje.")
 
     def _safe_int(val, default=0):
         try:
@@ -313,7 +316,9 @@ def admin_auditar_mensajes(request):
 
     detalle_filtros = ', '.join(f'{k}={v}' for k, v in filtros.items() if v) or 'sin filtros'
     accion = f"Auditoría de mensajes: consultó conversaciones con filtros [{detalle_filtros}]"
-    LogAuditoria.objects.create(
+    from logs.services import registrar_auditoria
+
+    registrar_auditoria(
         usuario=request.user,
         accion=accion[:300],
         tabla_afectada='mensajes',
@@ -338,7 +343,7 @@ def admin_auditar_mensajes(request):
             'total': paginator.count,
         })
 
-    if request.headers.get('HX-Request') == 'true':
+    if es_htmx(request):
         return render(request, 'administrador/partials/_tabla_auditoria_chats.html', {
             'mensajes': page_obj,
             'pagina': page_obj.number,

@@ -1,5 +1,6 @@
 import csv
 import json
+import logging
 
 from django.contrib.auth.decorators import login_required
 from django.core.cache import cache
@@ -10,11 +11,15 @@ from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, render
 from django.utils.dateparse import parse_date
 
+from config.http import es_htmx
 from logs.models import LogAuditoria
+from logs.services import registrar_auditoria, registrar_auditorias
 
-from ..decorators import api_ratelimit
+from ..decorators import api_ratelimit, requiere_rol
 from ..models import Usuario
 from ..utils import invalidar_sesiones_activas_usuario
+
+logger = logging.getLogger(__name__)
 
 
 def invalidar_cache_administradores():
@@ -28,10 +33,13 @@ def invalidar_cache_administradores():
 
 
 @login_required
+@requiere_rol(
+    'administrador',
+    json_response=True,
+    error_message='Acceso denegado. Solo administradores pueden listar usuarios.',
+)
 @api_ratelimit(max_requests=60, window_seconds=60)
 def api_usuarios(request):
-    if request.user.rol != 'administrador':
-        return JsonResponse({'error': 'Acceso denegado. Solo administradores pueden listar usuarios.'}, status=403)
 
     q = (request.GET.get('q') or request.GET.get('search') or '').strip()
     rol = request.GET.get('rol', '').strip()
@@ -64,12 +72,7 @@ def api_usuarios(request):
     if fecha_hasta_parsed:
         qs = qs.filter(date_joined__date__lte=fecha_hasta_parsed)
 
-    es_htmx = (
-        request.headers.get('HX-Request') == 'true'
-        and request.GET.get('format') != 'json'
-        and 'application/json' not in request.headers.get('Accept', '')
-    )
-    if es_htmx:
+    if es_htmx(request, allow_format_param=True):
         usuarios_qs = list(qs.order_by('-date_joined', '-id'))
         return render(request, 'administrador/partials/_tabla_usuarios.html', {
             'usuarios': usuarios_qs,
@@ -102,11 +105,9 @@ def api_usuarios(request):
 
 
 @login_required
+@requiere_rol('administrador', json_response=True)
 @api_ratelimit(max_requests=60, window_seconds=60)
 def api_usuario_detalle(request, usuario_id):
-    if request.user.rol != 'administrador':
-        return JsonResponse({'error': 'Acceso denegado.'}, status=403)
-    
     if request.method != 'GET':
         return JsonResponse({'error': 'Método no permitido.'}, status=405)
 
@@ -123,11 +124,9 @@ def api_usuario_detalle(request, usuario_id):
 
 
 @login_required
+@requiere_rol('administrador', json_response=True)
 @api_ratelimit(max_requests=30, window_seconds=60)
 def api_crear_usuario(request):
-    if request.user.rol != 'administrador':
-        return JsonResponse({'error': 'Acceso denegado.'}, status=403)
-    
     if request.method != 'POST':
         return JsonResponse({'error': 'Método no permitido. Use POST.'}, status=405)
 
@@ -181,7 +180,7 @@ def api_crear_usuario(request):
         
         if user.rol == 'administrador':
             invalidar_cache_administradores()
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f'Creó el usuario {user.username}',
             tabla_afectada='usuarios',
@@ -192,10 +191,11 @@ def api_crear_usuario(request):
         return JsonResponse({'id': user.id, 'status': 'created'}, status=201)
     except IntegrityError:
         return JsonResponse({'error': 'El nombre de usuario o email ya existe.'}, status=409)
-    except (json.JSONDecodeError, KeyError) as e:
-        return JsonResponse({'error': f'Datos JSON inválidos: {str(e)}'}, status=400)
-    except Exception as e:
-        return JsonResponse({'error': f'Error interno: {str(e)}'}, status=500)
+    except (json.JSONDecodeError, KeyError):
+        return JsonResponse({'error': 'Datos JSON inválidos.'}, status=400)
+    except Exception:
+        logger.exception('Error inesperado creando usuario desde admin_api')
+        return JsonResponse({'error': 'Error interno del servidor.'}, status=500)
 
 
 @login_required
@@ -257,7 +257,7 @@ def api_actualizar_usuario(request, usuario_id):
         campos_modificados = [k for k in data if k in ('email', 'nombre', 'rol', 'estado')]
         if identificacion:
             campos_modificados.append('identificacion')
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f"Actualizó usuario {user.username}: {', '.join(campos_modificados)}",
             tabla_afectada='usuarios',
@@ -297,7 +297,7 @@ def api_eliminar_usuario(request, usuario_id):
 
     era_administrador = user.rol == 'administrador'
     with transaction.atomic():
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f'Eliminó el usuario {user.username}',
             tabla_afectada='usuarios',
@@ -343,15 +343,15 @@ def api_bulk_toggle(request):
         invalidar_sesiones_activas_usuario(afectados)
         nuevo_estado = 'suspendido'
 
-    LogAuditoria.objects.bulk_create([
-        LogAuditoria(
-            usuario=request.user,
-            accion=f'Cambio masivo de estado para {usuario.username}',
-            tabla_afectada='usuarios',
-            registro_id=usuario.id,
-            valor_anterior=f'estado={usuario.estado}',
-            valor_nuevo=f'estado={nuevo_estado}',
-        )
+    registrar_auditorias([
+        {
+            'usuario': request.user,
+            'accion': f'Cambio masivo de estado para {usuario.username}',
+            'tabla_afectada': 'usuarios',
+            'registro_id': usuario.id,
+            'valor_anterior': f'estado={usuario.estado}',
+            'valor_nuevo': f'estado={nuevo_estado}',
+        }
         for usuario in usuarios_objetivo
     ])
 
@@ -440,12 +440,7 @@ def api_auditoria(request):
         .order_by('tabla_afectada')
     )
 
-    es_htmx = (
-        request.headers.get('HX-Request') == 'true'
-        and request.GET.get('format') != 'json'
-        and 'application/json' not in request.headers.get('Accept', '')
-    )
-    if es_htmx:
+    if es_htmx(request, allow_format_param=True):
         return render(request, 'administrador/partials/_tabla_auditoria_logs.html', {
             'logs': page_obj,
             'page': page_obj.number,

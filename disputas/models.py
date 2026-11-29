@@ -8,12 +8,13 @@ from .validators import validar_evidencia_archivo
 
 
 class Disputa(models.Model):
-    ESTADO = [
-        ('abierta', 'Abierta'),
-        ('en_mediacion', 'En Mediación'),
-        ('resuelta', 'Resuelta'),
-        ('cancelada', 'Cancelada'),
-    ]
+    class Estado(models.TextChoices):
+        ABIERTA = 'abierta', 'Abierta'
+        EN_MEDIACION = 'en_mediacion', 'En Mediación'
+        RESUELTA = 'resuelta', 'Resuelta'
+        CANCELADA = 'cancelada', 'Cancelada'
+
+    ESTADO = Estado.choices
     RESOLUCION = [
         ('reanudar_proyecto', 'Reanudar Proyecto'),
         ('cancelar_contrato', 'Cancelar Contrato'),
@@ -88,6 +89,18 @@ class Disputa(models.Model):
     class Meta:
         db_table = 'disputas'
         ordering = ['-fecha_creacion']
+        indexes = [
+            models.Index(fields=['estado', '-fecha_creacion'], name='disputas_est_fecha_idx'),
+            models.Index(fields=['proyecto', 'estado'], name='disputas_proy_est_idx'),
+            models.Index(fields=['iniciado_por', '-fecha_creacion'], name='disputas_ini_fecha_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['contratacion'],
+                condition=models.Q(estado__in=['abierta', 'en_mediacion']),
+                name='uq_disputa_activa_por_contratacion',
+            ),
+        ]
 
     def __str__(self):
         return f"Disputa #{self.pk} - {self.proyecto_id} ({self.get_estado_display()})"

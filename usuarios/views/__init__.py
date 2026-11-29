@@ -12,15 +12,17 @@ from .admin_api import (
 )
 from .admin_dashboard import (
     admin_actualizar_configuracion_negociacion,
-    admin_crear_excepcion_ficha_sena,
-    admin_crear_ficha_sena,
     admin_depurar_notificaciones,
     admin_reactivar_proyecto,
     admin_regularizar_cierre_proyecto,
-    admin_revocar_excepcion_ficha_sena,
-    admin_toggle_ficha_sena,
     admin_toggle_usuario,
     dashboard_admin,
+)
+from .admin_sena import (
+    admin_crear_excepcion_ficha_sena,
+    admin_crear_ficha_sena,
+    admin_revocar_excepcion_ficha_sena,
+    admin_toggle_ficha_sena,
 )
 from .auth_views import (
     api_sesion,

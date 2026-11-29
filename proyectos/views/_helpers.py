@@ -1,10 +1,4 @@
-def _espera_json(request):
-    """Detecta peticiones asíncronas modernas vía Fetch (Accept: application/json) o XHR."""
-    return (
-        'application/json' in request.headers.get('Accept', '')
-        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
-    )
+from config.http import es_htmx as _es_htmx
+from config.http import espera_json as _espera_json
 
-
-def _es_htmx(request):
-    return request.headers.get('HX-Request') == 'true' and not _espera_json(request)
+__all__ = ['_es_htmx', '_espera_json']

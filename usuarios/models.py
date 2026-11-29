@@ -31,23 +31,25 @@ class Usuario(AbstractUser):
     fecha_nacimiento = models.DateField(null=True, blank=True)
     email = models.EmailField(max_length=150, unique=True)
     
+    class Rol(models.TextChoices):
+        EMPRESA = 'empresa', 'Empresa'
+        DESARROLLADOR = 'desarrollador', 'Desarrollador'
+        ADMINISTRADOR = 'administrador', 'Administrador'
+
+    class Estado(models.TextChoices):
+        ACTIVO = 'activo', 'Activo'
+        INACTIVO = 'inactivo', 'Inactivo'
+        SUSPENDIDO = 'suspendido', 'Suspendido'
+
     rol = models.CharField(
         max_length=20,
-        choices=[
-            ('empresa', 'Empresa'),
-            ('desarrollador', 'Desarrollador'),
-            ('administrador', 'Administrador'),
-        ],
-        default='desarrollador'
+        choices=Rol.choices,
+        default=Rol.DESARROLLADOR,
     )
     estado = models.CharField(
         max_length=20,
-        choices=[
-            ('activo', 'Activo'),
-            ('inactivo', 'Inactivo'),
-            ('suspendido', 'Suspendido'),
-        ],
-        default='activo'
+        choices=Estado.choices,
+        default=Estado.ACTIVO,
     )
     
     # Campos técnicos para recuperación y seguridad
@@ -81,6 +83,12 @@ class Usuario(AbstractUser):
 
     class Meta:
         db_table = 'usuarios'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(intentos_fallidos__gte=0),
+                name='ck_usuario_intentos_fallidos_no_neg',
+            ),
+        ]
 
 class PerfilEmpresa(models.Model):
     TIPO_PERSONA_CHOICES = [
@@ -108,7 +116,6 @@ class PerfilEmpresa(models.Model):
     logo = models.ImageField(upload_to='perfiles/empresas/', blank=True, null=True)
     stack_interes = models.CharField(max_length=500, blank=True, null=True, help_text="Tecnologías o especialidades de interés separadas por comas")
     calificacion_promedio = models.DecimalField(max_digits=3, decimal_places=2, default=0.00)
-    stack_interes = models.CharField(max_length=500, blank=True, null=True, help_text="Tecnologías o especialidades de interés separadas por comas")
 
     # Verificación de identidad
     tipo_persona = models.CharField(max_length=20, choices=TIPO_PERSONA_CHOICES, default='juridica')
@@ -269,6 +276,12 @@ class PerfilDesarrollador(models.Model):
 
     class Meta:
         db_table = 'perfil_desarrollador'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(calificacion_promedio__gte=0, calificacion_promedio__lte=5),
+                name='ck_perfil_dev_calificacion_0_5',
+            ),
+        ]
 
 
 class ExcepcionFichaSena(models.Model):

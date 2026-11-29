@@ -6,12 +6,13 @@ from usuarios.models import Usuario
 
 
 class Postulacion(models.Model):
-    ESTADO = [
-        ('pendiente', 'Pendiente'),
-        ('en_negociacion', 'En Negociación'),
-        ('aceptada', 'Aceptada'),
-        ('rechazada', 'Rechazada'),
-    ]
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente'
+        EN_NEGOCIACION = 'en_negociacion', 'En Negociación'
+        ACEPTADA = 'aceptada', 'Aceptada'
+        RECHAZADA = 'rechazada', 'Rechazada'
+
+    ESTADO = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.PROTECT, related_name='postulaciones')
     desarrollador = models.ForeignKey(Usuario, on_delete=models.PROTECT, limit_choices_to={'rol': 'desarrollador'}, related_name='mis_postulaciones')
     mensaje = models.TextField(blank=True, null=True)

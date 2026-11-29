@@ -4,8 +4,49 @@ from functools import wraps
 from django.contrib import messages
 from django.contrib.auth import logout
 from django.core.cache import cache
+from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.shortcuts import redirect
+
+from config.http import espera_json
+
+
+def requiere_rol(
+    *roles,
+    allow_superuser=False,
+    json_response=False,
+    raise_exception=False,
+    error_message='Acceso denegado.',
+    redirect_to='inicio',
+):
+    """
+    Restringe una vista a usuarios autenticados cuyo rol pertenezca a `roles`.
+    Responde 403 JSON cuando `json_response=True`, lanza `PermissionDenied`
+    cuando `raise_exception=True`, responde 403 JSON si el cliente espera JSON
+    o redirige a `redirect_to` en caso contrario.
+    """
+    allowed = set(roles)
+
+    def decorator(view_func):
+        @wraps(view_func)
+        def _wrapped_view(request, *args, **kwargs):
+            user = getattr(request, 'user', None)
+            is_auth = bool(user and user.is_authenticated)
+            has_role = is_auth and (
+                getattr(user, 'rol', None) in allowed
+                or (allow_superuser and getattr(user, 'is_superuser', False))
+            )
+            if not has_role:
+                if json_response:
+                    return JsonResponse({'error': error_message}, status=403)
+                if raise_exception:
+                    raise PermissionDenied(error_message)
+                if espera_json(request):
+                    return JsonResponse({'error': error_message}, status=403)
+                return redirect(redirect_to)
+            return view_func(request, *args, **kwargs)
+        return _wrapped_view
+    return decorator
 
 
 def requiere_usuario_activo(view_func):
@@ -25,17 +66,23 @@ def requiere_usuario_activo(view_func):
     return _wrapped_view
 
 
-def api_ratelimit(max_requests=60, window_seconds=60):
+def api_ratelimit(max_requests=60, window_seconds=60, methods=None):
     """
     Limita la tasa de peticiones a un endpoint de API usando la cache de Django de forma atómica.
     Retorna 429 Too Many Requests si se excede el límite dentro de la ventana de tiempo.
     Usa X-Real-IP (sobreescrito por proxy inverso) para evitar spoofing vía X-Forwarded-For.
     Utiliza buckets temporales fijos en la clave para garantizar una ventana exacta independientemente
     del backend de caché (como DatabaseCache) y calcular Retry-After con precisión.
+    Si se especifica `methods` (ej. ('POST',)), solo limita esos métodos HTTP.
     """
+    allowed_methods = {m.upper() for m in methods} if methods else None
+
     def decorator(view_func):
         @wraps(view_func)
         def _wrapped_view(request, *args, **kwargs):
+            if allowed_methods is not None and request.method.upper() not in allowed_methods:
+                return view_func(request, *args, **kwargs)
+
             # Priorizar HTTP_X_REAL_IP (sobreescrito por Nginx) sobre REMOTE_ADDR.
             # Evitar HTTP_X_FORWARDED_FOR ya que puede ser manipulado por el cliente.
             ip = request.META.get('HTTP_X_REAL_IP') or request.META.get('REMOTE_ADDR') or '127.0.0.1'

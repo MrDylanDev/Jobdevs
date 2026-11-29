@@ -1,3 +1,5 @@
+import logging
+
 from django.core.cache import cache
 from django.core.exceptions import ValidationError
 from django.core.validators import MaxValueValidator, MinValueValidator
@@ -5,6 +7,22 @@ from django.db import models, transaction
 from django.utils import timezone
 
 from usuarios.models import Usuario
+
+logger = logging.getLogger(__name__)
+
+
+def _cache_delete_safe(key):
+    try:
+        cache.delete(key)
+    except Exception:
+        logger.warning('No se pudo invalidar la clave de caché %s.', key, exc_info=True)
+
+
+def _cache_set_safe(key, value, ttl):
+    try:
+        cache.set(key, value, ttl)
+    except Exception:
+        logger.warning('No se pudo guardar la clave de caché %s.', key, exc_info=True)
 
 
 class CategoriaSolucion(models.Model):
@@ -25,18 +43,12 @@ class CategoriaSolucion(models.Model):
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        try:
-            cache.delete(f'categoria_nombre:{self.slug}')
-        except Exception:
-            pass
+        _cache_delete_safe(f'categoria_nombre:{self.slug}')
 
     def delete(self, *args, **kwargs):
         slug = self.slug
         result = super().delete(*args, **kwargs)
-        try:
-            cache.delete(f'categoria_nombre:{slug}')
-        except Exception:
-            pass
+        _cache_delete_safe(f'categoria_nombre:{slug}')
         return result
 
 
@@ -58,15 +70,16 @@ class Proyecto(models.Model):
         ('presencial', 'Presencial'),
         ('hibrido', 'Híbrido'),
     ]
-    ESTADO = [
-        ('publicado', 'Publicado'),
-        ('en_desarrollo', 'En Desarrollo'),
-        ('en_revision', 'En Revisión'),
-        ('finalizado', 'Finalizado'),
-        ('rechazado', 'Rechazado'),
-        ('inactivo', 'Inactivo'),
-        ('en_disputa', 'En Disputa'),
-    ]
+    class Estado(models.TextChoices):
+        PUBLICADO = 'publicado', 'Publicado'
+        EN_DESARROLLO = 'en_desarrollo', 'En Desarrollo'
+        EN_REVISION = 'en_revision', 'En Revisión'
+        FINALIZADO = 'finalizado', 'Finalizado'
+        RECHAZADO = 'rechazado', 'Rechazado'
+        INACTIVO = 'inactivo', 'Inactivo'
+        EN_DISPUTA = 'en_disputa', 'En Disputa'
+
+    ESTADO = Estado.choices
 
     empresa = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='proyectos_empresa')
     titulo = models.CharField(max_length=200)
@@ -142,8 +155,8 @@ class Proyecto(models.Model):
         if self.categoria_id:
             try:
                 return self.categoria.nombre
-            except Exception:
-                pass
+            except CategoriaSolucion.DoesNotExist:
+                logger.warning('Proyecto %s apunta a categoria_id=%s inexistente.', self.pk, self.categoria_id)
         slug = self.tipo_solucion
         key = f'categoria_nombre:{slug}'
         cached = cache.get(key)
@@ -152,16 +165,10 @@ class Proyecto(models.Model):
         categoria = CategoriaSolucion.objects.filter(slug=slug).first()
         if categoria:
             nombre = categoria.nombre
-            try:
-                cache.set(key, nombre, 300)
-            except Exception:
-                pass
+            _cache_set_safe(key, nombre, 300)
             return nombre
         nombre = dict(self.TIPO_SOLUCION).get(slug, slug)
-        try:
-            cache.set(key, nombre, 300)
-        except Exception:
-            pass
+        _cache_set_safe(key, nombre, 300)
         return nombre
 
     @property
@@ -183,9 +190,9 @@ class Proyecto(models.Model):
             estado_nuevo=nuevo_estado,
             cambiado_por=usuario
         )
-        from logs.models import LogAuditoria
+        from logs.services import registrar_auditoria
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=usuario,
             accion=f"Cambió estado del proyecto '{self.titulo}' de {anterior} a {nuevo_estado}",
             tabla_afectada='proyectos',
@@ -206,6 +213,12 @@ class Proyecto(models.Model):
             models.Index(fields=['empresa', 'estado'], name='idx_proy_empresa_estado'),
             models.Index(fields=['estado', 'fecha_publicacion'], name='idx_proy_estado_fecha'),
         ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(vacantes__gte=1),
+                name='ck_proyecto_vacantes_positivas',
+            ),
+        ]
 
 class Valoracion(models.Model):
     ROL_EVALUADOR = [
@@ -224,6 +237,12 @@ class Valoracion(models.Model):
         db_table = 'valoraciones'
         unique_together = ('proyecto', 'desarrollador', 'rol_evaluador')
         verbose_name_plural = "Valoraciones"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(puntuacion__gte=1, puntuacion__lte=5),
+                name='ck_valoracion_puntuacion_1_5',
+            ),
+        ]
 
     def save(self, *args, **kwargs):
         """RF 5.3.3: una valoración publicada es inmutable."""
@@ -311,11 +330,12 @@ class ConfiguracionReputacion(models.Model):
 
 
 class Entregable(models.Model):
-    ESTADO_CHOICES = [
-        ('pendiente', 'Pendiente'),
-        ('en_revision', 'En Revisión'),
-        ('completado', 'Completado'),
-    ]
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente'
+        EN_REVISION = 'en_revision', 'En Revisión'
+        COMPLETADO = 'completado', 'Completado'
+
+    ESTADO_CHOICES = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='entregables', db_column='proyecto_id')
     equipo = models.ForeignKey('Equipo', on_delete=models.SET_NULL, null=True, blank=True, related_name='hitos', db_column='equipo_id')
     # SCRUM-309 (HU-E13): asignación individual del hito a un desarrollador concreto
@@ -329,7 +349,7 @@ class Entregable(models.Model):
     )
     titulo = models.CharField(max_length=200)
     descripcion = models.TextField(blank=True, null=True)
-    estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='pendiente')
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 
     class Meta:

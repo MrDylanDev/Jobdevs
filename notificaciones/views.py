@@ -14,6 +14,8 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
+from config.http import espera_json
+
 from .models import Notificacion
 
 
@@ -186,18 +188,8 @@ def notificaciones_stream(request):
     response['X-Accel-Buffering'] = 'no'
     return response
 
-def _espera_json(request):
-    return (
-        'application/json' in request.headers.get('Accept', '')
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    )
-
-
-def _es_htmx(request):
-    return (
-        request.headers.get('HX-Request') == 'true'
-        and not _espera_json(request)
-    )
+from config.http import es_htmx as _es_htmx
+from config.http import espera_json as _espera_json
 
 
 def _render_lista_notificaciones_htmx(request, toast_msg, toast_tipo='success'):
@@ -318,10 +310,7 @@ def limpiar_notificaciones(request):
     eliminadas, _ = Notificacion.objects.filter(usuario=request.user).delete()
     mensaje = "Todas las notificaciones han sido eliminadas."
 
-    is_ajax = (
-        request.headers.get('Accept') == 'application/json'
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    )
+    is_ajax = espera_json(request)
     if is_ajax:
         return JsonResponse({
             'status': 'ok',

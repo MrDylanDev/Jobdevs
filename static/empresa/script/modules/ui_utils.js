@@ -138,7 +138,22 @@ export function cerrarSesionConSpinner(event, el) {
     overlay.style.display = 'flex';
     overlay.setAttribute('aria-hidden', 'false');
   }
+  const csrfMatch = document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/);
+  const csrfToken = csrfMatch
+    ? decodeURIComponent(csrfMatch[1])
+    : (document.querySelector('input[name="csrfmiddlewaretoken"]')?.value || '');
   setTimeout(function () {
-    window.location.href = el.href;
+    const form = document.createElement('form');
+    form.method = 'POST';
+    form.action = el.href;
+    if (csrfToken) {
+      const input = document.createElement('input');
+      input.type = 'hidden';
+      input.name = 'csrfmiddlewaretoken';
+      input.value = csrfToken;
+      form.appendChild(input);
+    }
+    document.body.appendChild(form);
+    form.submit();
   }, 350);
 }

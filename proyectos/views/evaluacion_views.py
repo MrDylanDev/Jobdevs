@@ -1,17 +1,22 @@
 import json
+import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import IntegrityError, transaction
+from django.db import IntegrityError
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
+from config.http import es_htmx as es_htmx_request
+from config.http import espera_json
 from contrataciones.models import Contratacion
 
 from .. import services
 from ..models import Proyecto, Valoracion
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -21,12 +26,7 @@ def finalizar_proyecto(request, proyecto_id):
     La vista se queda con permisos, parseo del input y mensajes; las reglas de
     negocio (estado, hitos, cupos, transiciones) viven en proyectos/services.py.
     """
-    wants_json = (
-        'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
-    )
-    es_htmx = request.headers.get('HX-Request') == 'true' and not wants_json
+    es_htmx = es_htmx_request(request, allow_format_param=True)
 
     if request.user.rol != 'empresa':
         if es_htmx:
@@ -177,8 +177,11 @@ def finalizar_proyecto(request, proyecto_id):
             err_msg = str(exc)
         except ValidationError as exc:
             err_msg = ' '.join(exc.messages)
-        except Exception as e:
-            err_msg = f"Error: {str(e)}"
+        except Exception:
+            logger.exception(
+                "Error inesperado valorando/finalizando proyecto %s", proyecto.id
+            )
+            err_msg = "Ocurrió un error interno al procesar la valoración."
 
         if err_msg is not None:
             if es_htmx:
@@ -273,13 +276,12 @@ def finalizar_proyecto(request, proyecto_id):
 @login_required
 def calificar_empresa(request, proyecto_id):
     """Permite al desarrollador calificar a la empresa tras finalizar un proyecto"""
-    wants_json = (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or 'application/json' in (request.headers.get('Accept') or '')
-        or request.GET.get('format') == 'json'
-        or request.POST.get('origen') == 'dashboard'
+    wants_json = espera_json(
+        request, allow_format_param=True, allow_origen_dashboard=True
     )
-    es_htmx = request.headers.get('HX-Request') == 'true' and not wants_json
+    es_htmx = es_htmx_request(
+        request, allow_format_param=True, allow_origen_dashboard=True
+    )
     es_ajax = wants_json
     es_obligatorio = request.GET.get('obligatorio') in (
         '1',
@@ -455,39 +457,14 @@ def calificar_empresa(request, proyecto_id):
             return redirect('calificar_empresa', proyecto_id=proyecto.id)
 
         try:
-            with transaction.atomic():
-                if Valoracion.objects.filter(
-                    proyecto=proyecto,
-                    empresa=proyecto.empresa,
-                    desarrollador=request.user,
-                    rol_evaluador='desarrollador',
-                ).exists():
-                    msg = "Ya has calificado a esta empresa para este proyecto."
-                    if es_ajax:
-                        return JsonResponse({'ok': False, 'mensaje': msg}, status=409)
-                    if es_htmx:
-                        return render(
-                            request,
-                            partial_tpl,
-                            _htmx_ctx(ya_califico=True),
-                            status=200,
-                        )
-                    messages.error(request, msg)
-                    return redirect('dashboard_desarrollador')
-
-                Valoracion.objects.create(
-                    proyecto=proyecto,
-                    empresa=proyecto.empresa,
-                    desarrollador=request.user,
-                    puntuacion=puntuacion,
-                    comentario=comentario,
-                    rol_evaluador='desarrollador',
-                )
-
-                # RF 5.3.1: reflejar la nueva valoración en la reputación pública.
-                services.recalcular_reputacion_empresa(proyecto.empresa_id)
+            services.registrar_valoracion_empresa(
+                proyecto=proyecto,
+                desarrollador=request.user,
+                puntuacion=puntuacion,
+                comentario=comentario,
+            )
         except IntegrityError:
-            # Dos POST simultáneos: la unicidad del modelo gana la carrera.
+            # Dos POST simultáneos o valoración duplicada: la unicidad del modelo/servicio gana.
             msg = "Ya has calificado a esta empresa para este proyecto."
             if es_ajax:
                 return JsonResponse({'ok': False, 'mensaje': msg}, status=409)

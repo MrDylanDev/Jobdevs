@@ -11,24 +11,26 @@ from usuarios.models import Usuario
 class ContratacionManager(models.Manager):
     def desarrolladores_activos(self, proyecto):
         """Retorna queryset de Usuarios con contratación activa en el proyecto."""
-        from usuarios.models import Usuario
         return Usuario.objects.filter(
-            id__in=self.filter(proyecto=proyecto, estado='activa').values_list('desarrollador_id', flat=True)
+            id__in=self.filter(proyecto=proyecto, estado=Contratacion.Estado.ACTIVA).values_list(
+                'desarrollador_id', flat=True
+            )
         )
 
 
 class Contratacion(models.Model):
-    ESTADO = [
-        ('activa', 'Activa'),
-        ('finalizada', 'Finalizada'),
-        ('cancelada', 'Cancelada'),
-        ('en_disputa', 'En Disputa'),
-    ]
+    class Estado(models.TextChoices):
+        ACTIVA = 'activa', 'Activa'
+        FINALIZADA = 'finalizada', 'Finalizada'
+        CANCELADA = 'cancelada', 'Cancelada'
+        EN_DISPUTA = 'en_disputa', 'En Disputa'
+
+    ESTADO = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.PROTECT, related_name='contrataciones')
     desarrollador = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='contrataciones_dev')
     empresa = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='contrataciones_emp')
     fecha_inicio = models.DateField(auto_now_add=True)
-    estado = models.CharField(max_length=25, choices=ESTADO, default='activa')
+    estado = models.CharField(max_length=25, choices=Estado.choices, default=Estado.ACTIVA)
     motivo_cancelacion = models.TextField(blank=True, null=True)
 
     objects = ContratacionManager()
@@ -49,27 +51,29 @@ class Contratacion(models.Model):
 
 
 class SolicitudCancelacion(models.Model):
-    CAUSALES = [
-        ('acuerdo_mutuo', 'Acuerdo mutuo'),
-        ('incumplimiento', 'Incumplimiento de obligaciones'),
-        ('inactividad', 'Inactividad demostrable'),
-        ('fuerza_mayor', 'Fuerza mayor'),
-    ]
-    ESTADOS = [
-        ('pendiente_acuerdo', 'Pendiente de confirmación de la contraparte'),
-        ('pendiente_revision', 'Pendiente de revisión administrativa'),
-        ('aprobada', 'Aprobada'),
-        ('rechazada', 'Rechazada'),
-    ]
+    class Causal(models.TextChoices):
+        ACUERDO_MUTUO = 'acuerdo_mutuo', 'Acuerdo mutuo'
+        INCUMPLIMIENTO = 'incumplimiento', 'Incumplimiento de obligaciones'
+        INACTIVIDAD = 'inactividad', 'Inactividad demostrable'
+        FUERZA_MAYOR = 'fuerza_mayor', 'Fuerza mayor'
+
+    class Estado(models.TextChoices):
+        PENDIENTE_ACUERDO = 'pendiente_acuerdo', 'Pendiente de confirmación de la contraparte'
+        PENDIENTE_REVISION = 'pendiente_revision', 'Pendiente de revisión administrativa'
+        APROBADA = 'aprobada', 'Aprobada'
+        RECHAZADA = 'rechazada', 'Rechazada'
+
+    CAUSALES = Causal.choices
+    ESTADOS = Estado.choices
 
     contratacion = models.ForeignKey(
         Contratacion, on_delete=models.PROTECT, related_name='solicitudes_cancelacion',
     )
     solicitante = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='+')
-    causal = models.CharField(max_length=25, choices=CAUSALES)
+    causal = models.CharField(max_length=25, choices=Causal.choices)
     motivo = models.TextField()
     evidencia = models.TextField(blank=True)
-    estado = models.CharField(max_length=25, choices=ESTADOS)
+    estado = models.CharField(max_length=25, choices=Estado.choices)
     resuelto_por = models.ForeignKey(
         Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
     )
@@ -89,13 +93,14 @@ class SolicitudCancelacion(models.Model):
 
 
 class ContratoDigital(models.Model):
-    ESTADO_CONTRATO = [
-        ('borrador', 'Borrador'),
-        ('pendiente_firma', 'Pendiente de Firma'),
-        ('firmado', 'Firmado'),
-        ('rechazado', 'Rechazado'),
-        ('expirado', 'Expirado'),
-    ]
+    class Estado(models.TextChoices):
+        BORRADOR = 'borrador', 'Borrador'
+        PENDIENTE_FIRMA = 'pendiente_firma', 'Pendiente de Firma'
+        FIRMADO = 'firmado', 'Firmado'
+        RECHAZADO = 'rechazado', 'Rechazado'
+        EXPIRADO = 'expirado', 'Expirado'
+
+    ESTADO_CONTRATO = Estado.choices
     MONEDAS = [('COP', 'COP'), ('USD', 'USD')]
     FORMAS_PAGO = [
         ('unico_finalizar', 'Pago único al finalizar'),
@@ -135,7 +140,7 @@ class ContratoDigital(models.Model):
         "La plataforma no procesa pagos ni reemplaza un contrato laboral formal."
     ))
 
-    estado = models.CharField(max_length=30, choices=ESTADO_CONTRATO, default='borrador')
+    estado = models.CharField(max_length=30, choices=Estado.choices, default=Estado.BORRADOR)
 
     # Firmas digitales y hash
     firmado_empresa = models.BooleanField(default=False)
