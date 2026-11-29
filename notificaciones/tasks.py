@@ -23,6 +23,10 @@ logger = logging.getLogger(__name__)
     name='notificaciones.enviar_email_transaccional',
     max_retries=3,
     default_retry_delay=5,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    soft_time_limit=30,
+    time_limit=45,
 )
 def enviar_email_transaccional_task(
     self,
@@ -90,17 +94,18 @@ def despachar_email_transaccional(**kwargs: Any) -> bool:
         return False
 
 
-@shared_task(name='notificaciones.purgar_notificaciones_antiguas')
+@shared_task(
+    name='notificaciones.purgar_notificaciones_antiguas',
+    acks_late=True,
+    soft_time_limit=60,
+    time_limit=90,
+)
 def purgar_notificaciones_antiguas_task(dias: int = 30, incluir_no_leidas: bool = False) -> int:
     """
     Tarea periódica de Celery Beat (SCRUM-200).
     Elimina notificaciones con más de N días de antigüedad para optimizar almacenamiento.
     Por defecto elimina solo aquellas marcadas como leídas.
     """
-    from datetime import timedelta
-
-    from django.utils import timezone
-
     from notificaciones.models import Notificacion
 
     cutoff = timezone.now() - timedelta(days=dias)
@@ -113,7 +118,12 @@ def purgar_notificaciones_antiguas_task(dias: int = 30, incluir_no_leidas: bool 
     return borradas
 
 
-@shared_task(name='notificaciones.enviar_avisos_cumplimiento')
+@shared_task(
+    name='notificaciones.enviar_avisos_cumplimiento',
+    acks_late=True,
+    soft_time_limit=60,
+    time_limit=90,
+)
 def enviar_avisos_cumplimiento_task() -> int:
     """Avisos internos 48 h antes del fin del día local y al vencimiento.
 

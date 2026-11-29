@@ -18,6 +18,10 @@ logger = logging.getLogger(__name__)
     name='usuarios.analizar_documento_soporte',
     max_retries=2,
     default_retry_delay=10,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    soft_time_limit=120,
+    time_limit=150,
 )
 def analizar_documento_soporte_task(self, perfil_id: int, tipo_perfil: str) -> dict:
     """
@@ -152,7 +156,12 @@ def analizar_documento_soporte_task(self, perfil_id: int, tipo_perfil: str) -> d
             raise
 
 
-@shared_task(name='usuarios.depurar_cuentas_sin_verificar')
+@shared_task(
+    name='usuarios.depurar_cuentas_sin_verificar',
+    acks_late=True,
+    soft_time_limit=120,
+    time_limit=150,
+)
 def depurar_cuentas_sin_verificar_task(dias_limite=None) -> dict:
     """Depura cuentas sin verificar tras el plazo configurado (solo en Modo Piloto)."""
     from .services_sena import depurar_cuentas_sin_verificar
