@@ -1,4 +1,5 @@
 import json
+import logging
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -14,6 +15,8 @@ from contrataciones.models import Contratacion
 
 from .. import services
 from ..models import Proyecto, Valoracion
+
+logger = logging.getLogger(__name__)
 
 
 @login_required
@@ -174,8 +177,11 @@ def finalizar_proyecto(request, proyecto_id):
             err_msg = str(exc)
         except ValidationError as exc:
             err_msg = ' '.join(exc.messages)
-        except Exception as e:
-            err_msg = f"Error: {str(e)}"
+        except Exception:
+            logger.exception(
+                "Error inesperado valorando/finalizando proyecto %s", proyecto.id
+            )
+            err_msg = "Ocurrió un error interno al procesar la valoración."
 
         if err_msg is not None:
             if es_htmx:

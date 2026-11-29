@@ -74,6 +74,7 @@ class ChatGrupalConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({"error": msg})
             return
         except Exception:
+            logger.exception("Error inesperado guardando mensaje en chat grupal %s", self.proyecto_id)
             await self.send_json({"error": "Error al procesar el mensaje."})
             return
 
@@ -183,6 +184,7 @@ class ChatDirectoConsumer(AsyncJsonWebsocketConsumer):
             await self.send_json({"error": msg})
             return
         except Exception:
+            logger.exception("Error inesperado guardando mensaje en chat directo %s", self.room_group_name)
             await self.send_json({"error": "Error al procesar el mensaje."})
             return
 

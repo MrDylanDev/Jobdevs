@@ -1,4 +1,5 @@
 import json
+import logging
 import os
 
 from django.contrib import messages
@@ -27,6 +28,8 @@ from .services import (
     revisar_avance_empresa,
 )
 from .services import validar_archivo_adjunto as _validar_archivo_adjunto
+
+logger = logging.getLogger(__name__)
 
 __all__ = [
     'ESTADOS_PROYECTO_REVISABLES',
@@ -254,8 +257,9 @@ def registrar_avance(request, proyecto_id):
         except ValidationError as exc:
             detalle = ' '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
             return _responder_error(f"Error al registrar avance: {detalle}")
-        except Exception as e:
-            return _responder_error(f"Error al registrar avance: {str(e)}")
+        except Exception:
+            logger.exception("Error inesperado al registrar avance en proyecto %s", proyecto_id)
+            return _responder_error("Ocurrió un error interno al registrar el avance.")
 
     return render(request, 'avances/registrar.html', {
         'proyecto': proyecto,
@@ -417,8 +421,9 @@ def revisar_avance(request, avance_id):
             return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
         messages.error(request, msg)
         return redirect('ver_avances', proyecto_id=avance.proyecto.id)
-    except Exception as e:
-        msg = f"Error: {str(e)}"
+    except Exception:
+        logger.exception("Error inesperado al revisar avance %s", avance.id)
+        msg = "Ocurrió un error interno al revisar el avance."
         if es_htmx:
             return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
         messages.error(request, msg)
