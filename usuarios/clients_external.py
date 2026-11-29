@@ -153,6 +153,7 @@ async def consultar_nit_dian_api(
             "detalle": "Validado localmente con algoritmo oficial Módulo 11",
         }
     except Exception as exc:
+        logger.exception("Error inesperado en validación local de NIT %s", limpio)
         return {
             "valido": False,
             "dv": None,
@@ -244,6 +245,7 @@ async def consultar_ficha_sena_api(
             ),
         }
     except Exception as exc:
+        logger.exception("Error inesperado consultando ficha SENA local %s", limpio)
         return {
             "valida": False,
             "activa": False,

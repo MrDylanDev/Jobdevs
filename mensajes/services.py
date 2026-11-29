@@ -7,11 +7,15 @@ que no exista un mensaje sin notificación (ni al revés) si algo falla.
 Las políticas se reexportan al final para no romper imports históricos.
 """
 
+from __future__ import annotations
+
+from typing import Any
+
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
 
 from contrataciones.models import Contratacion
-from notificaciones.models import Notificacion
+from notificaciones.services import notificar_usuario, notificar_usuarios
 from proyectos.models import Proyecto
 
 from .models import Mensaje
@@ -19,7 +23,7 @@ from .models import Mensaje
 LONGITUD_MAXIMA_MENSAJE = 2000
 
 
-def _validar_contenido(contenido):
+def _validar_contenido(contenido: str | None) -> str:
     """Normaliza y valida el cuerpo del mensaje (RF 4.1)."""
     contenido = (contenido or '').strip()
     if not contenido:
@@ -31,13 +35,19 @@ def _validar_contenido(contenido):
     return contenido
 
 
-def _validar_proyecto_activo(proyecto):
+def _validar_proyecto_activo(proyecto: Proyecto | None) -> None:
     """Un proyecto finalizado es de solo lectura."""
     if proyecto is not None and proyecto.estado == 'finalizado':
         raise ValidationError('No se pueden enviar mensajes a proyectos finalizados.')
 
 
-def enviar_mensaje(remitente, receptor, contenido, proyecto=None, titulo=None):
+def enviar_mensaje(
+    remitente: Any,
+    receptor: Any,
+    contenido: str,
+    proyecto: Proyecto | None = None,
+    titulo: str | None = None,
+) -> Mensaje:
     """Envía un mensaje directo y crea su notificación de forma atómica.
 
     Devuelve el `Mensaje` creado. Lanza `PermissionDenied` si las políticas no
@@ -60,7 +70,7 @@ def enviar_mensaje(remitente, receptor, contenido, proyecto=None, titulo=None):
             contenido=contenido,
             proyecto=proyecto,
         )
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=receptor,
             proyecto=proyecto,
             tipo='mensaje',
@@ -73,7 +83,11 @@ def enviar_mensaje(remitente, receptor, contenido, proyecto=None, titulo=None):
     return mensaje
 
 
-def enviar_mensaje_grupal(remitente, proyecto, contenido):
+def enviar_mensaje_grupal(
+    remitente: Any,
+    proyecto: Proyecto,
+    contenido: str,
+) -> list[Mensaje]:
     """Publica un mensaje en el chat grupal del proyecto y notifica al equipo.
 
     Bloquea la fila del proyecto (`select_for_update`) para serializar el orden
@@ -107,36 +121,18 @@ def enviar_mensaje_grupal(remitente, proyecto, contenido):
         destinatarios_ids.add(proyecto.empresa_id)
         destinatarios_ids.discard(remitente.id)
 
-        notificaciones = [
-            Notificacion(
-                usuario_id=dest_id,
+        if destinatarios_ids:
+            notificar_usuarios(
+                usuario_ids=destinatarios_ids,
                 proyecto=proyecto,
                 tipo='mensaje',
                 mensaje=f"{remitente.nombre or remitente.username} envió un mensaje en '{proyecto.titulo}'",
             )
-            for dest_id in destinatarios_ids
-        ]
-        if notificaciones:
-            Notificacion.objects.bulk_create(notificaciones)
 
     return mensaje
 
 
-# ── Reexport de políticas (compatibilidad con imports históricos) ──────────
-from .policies import (  # noqa: E402,F401
-    obtener_destinatarios_disponibles,
-    puede_comunicarse,
-    puede_enviar_mensaje,
-    puede_participar_en_chat_grupal,
-    puede_ver_mensaje,
-)
-
 __all__ = [
     'enviar_mensaje',
     'enviar_mensaje_grupal',
-    'obtener_destinatarios_disponibles',
-    'puede_comunicarse',
-    'puede_enviar_mensaje',
-    'puede_participar_en_chat_grupal',
-    'puede_ver_mensaje',
 ]

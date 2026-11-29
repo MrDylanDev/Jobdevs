@@ -94,6 +94,13 @@ class Disputa(models.Model):
             models.Index(fields=['proyecto', 'estado'], name='disputas_proy_est_idx'),
             models.Index(fields=['iniciado_por', '-fecha_creacion'], name='disputas_ini_fecha_idx'),
         ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['contratacion'],
+                condition=models.Q(estado__in=['abierta', 'en_mediacion']),
+                name='uq_disputa_activa_por_contratacion',
+            ),
+        ]
 
     def __str__(self):
         return f"Disputa #{self.pk} - {self.proyecto_id} ({self.get_estado_display()})"
