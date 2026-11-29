@@ -17,18 +17,29 @@ from .models import Notificacion
 
 def notificar_usuario(
     *,
-    usuario: Any,
     mensaje: str,
+    usuario: Any = None,
+    usuario_id: int | None = None,
     tipo: str = Notificacion.Tipo.OTRO,
     proyecto: Any = None,
+    proyecto_id: int | None = None,
 ) -> Notificacion:
     """Create a single in-app notification through the notificaciones service boundary."""
-    return Notificacion.objects.create(
-        usuario=usuario,
-        proyecto=proyecto,
-        tipo=tipo,
-        mensaje=mensaje,
-    )
+    if usuario is None and usuario_id is None:
+        raise ValueError("Debe indicar 'usuario' o 'usuario_id'.")
+    kwargs: dict[str, Any] = {
+        "tipo": tipo,
+        "mensaje": mensaje,
+    }
+    if usuario is not None:
+        kwargs["usuario"] = usuario
+    else:
+        kwargs["usuario_id"] = usuario_id
+    if proyecto is not None:
+        kwargs["proyecto"] = proyecto
+    elif proyecto_id is not None:
+        kwargs["proyecto_id"] = proyecto_id
+    return Notificacion.objects.create(**kwargs)
 
 
 def notificar_usuarios(

@@ -8,8 +8,9 @@ from django.db.models import Q
 from django.utils import timezone
 
 from contrataciones.models import Contratacion, SolicitudCancelacion
-from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 from notificaciones.models import Notificacion
+from notificaciones.services import notificar_usuario
 from proyectos.models import Proyecto
 from usuarios.models import Usuario
 
@@ -151,20 +152,20 @@ def abrir_disputa(
                 solicitud.dictamen = f'Sustituida por la disputa #{disputa.pk}.'
                 solicitud.fecha_resolucion = timezone.now()
                 solicitud.save(update_fields=['estado', 'dictamen', 'fecha_resolucion'])
-                LogAuditoria.objects.create(
+                registrar_auditoria(
                     usuario=usuario,
                     accion=f'Sustituyó solicitud de cancelación #{solicitud.pk} por disputa #{disputa.pk}',
                     tabla_afectada='solicitudes_cancelacion', registro_id=solicitud.pk,
                     valor_anterior=estado_anterior, valor_nuevo='rechazada',
                 )
                 for destinatario_id in {contratacion.empresa_id, contratacion.desarrollador_id}:
-                    Notificacion.objects.create(
+                    notificar_usuario(
                         usuario_id=destinatario_id, proyecto=proyecto, tipo='alerta',
                         mensaje=(f'Solicitud de cancelación #{solicitud.pk} sustituida '
                                  f'por la disputa #{disputa.pk}; su historial se conserva.'),
                     )
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=usuario,
             accion=f"Apertura de disputa para proyecto '{proyecto.titulo}'",
             tabla_afectada='disputas',
@@ -328,7 +329,7 @@ def resolver_disputa(
         disputa.mediador = admin_user
         disputa.save()
 
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=admin_user,
             accion=(
                 f"Resolución de disputa #{disputa.pk} ({disputa.get_resolucion_display()}) "
@@ -362,7 +363,7 @@ def auditar_mensaje_disputa(disputa: Disputa, emisor: Usuario, canal: str = 'HTT
     (HTTP o WebSocket). Por confidencialidad de las partes NO se guarda el
     contenido del mensaje en ningún campo del log.
     """
-    LogAuditoria.objects.create(
+    registrar_auditoria(
         usuario=emisor,
         accion=(
             f"Envió mensaje en sala de mediación de disputa #{disputa.pk} vía {canal}"

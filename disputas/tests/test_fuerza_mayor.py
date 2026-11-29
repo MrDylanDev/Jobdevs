@@ -139,7 +139,7 @@ def test_fallo_administrativo_fallido_no_cancela_ni_sanciona(client, escenario):
     assert abrir(client, escenario, 'dev').status_code == 200
     disputa = Disputa.objects.get()
     client.force_login(escenario['admin'])
-    with patch('disputas.services.LogAuditoria.objects.create', side_effect=RuntimeError('fallo auditoría')):
+    with patch('disputas.services.registrar_auditoria', side_effect=RuntimeError('fallo auditoría')):
         with pytest.raises(RuntimeError, match='fallo auditoría'):
             client.post(reverse('disputas:resolver_disputa', args=[disputa.pk]), {
                 'resolucion': 'cancelar_contrato', 'dictamen': 'Se acepta fuerza mayor sin sanción.',

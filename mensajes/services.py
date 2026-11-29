@@ -16,6 +16,7 @@ from django.db import transaction
 
 from contrataciones.models import Contratacion
 from notificaciones.models import Notificacion
+from notificaciones.services import notificar_usuario
 from proyectos.models import Proyecto
 
 from .models import Mensaje
@@ -70,7 +71,7 @@ def enviar_mensaje(
             contenido=contenido,
             proyecto=proyecto,
         )
-        Notificacion.objects.create(
+        notificar_usuario(
             usuario=receptor,
             proyecto=proyecto,
             tipo='mensaje',

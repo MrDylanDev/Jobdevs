@@ -12,6 +12,7 @@ from django.utils.dateparse import parse_date
 
 from config.http import es_htmx
 from logs.models import LogAuditoria
+from logs.services import registrar_auditoria
 
 from ..decorators import api_ratelimit, requiere_rol
 from ..models import Usuario
@@ -176,7 +177,7 @@ def api_crear_usuario(request):
         
         if user.rol == 'administrador':
             invalidar_cache_administradores()
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f'Creó el usuario {user.username}',
             tabla_afectada='usuarios',
@@ -252,7 +253,7 @@ def api_actualizar_usuario(request, usuario_id):
         campos_modificados = [k for k in data if k in ('email', 'nombre', 'rol', 'estado')]
         if identificacion:
             campos_modificados.append('identificacion')
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f"Actualizó usuario {user.username}: {', '.join(campos_modificados)}",
             tabla_afectada='usuarios',
@@ -292,7 +293,7 @@ def api_eliminar_usuario(request, usuario_id):
 
     era_administrador = user.rol == 'administrador'
     with transaction.atomic():
-        LogAuditoria.objects.create(
+        registrar_auditoria(
             usuario=request.user,
             accion=f'Eliminó el usuario {user.username}',
             tabla_afectada='usuarios',
