@@ -68,7 +68,17 @@ def page(browser, live_server):
     """Create a new page for each test, pointing at the live server."""
     context = browser.new_context(viewport={'width': 1280, 'height': 800})
     page = context.new_page()
+    # LiveServerTestCase sirve WSGI: un EventSource infinito deja hilos activos
+    # que acceden a la BD de pruebas tras su cierre. Los SSE se prueban aparte.
+    page.route('**/notificaciones/stream/**', lambda route: route.fulfill(status=204))
     yield page
+    # Drenar peticiones HTMX/fetch en vuelo antes de cerrar el contexto y que
+    # django_db(transaction=True) haga FLUSH sobre SQLite :memory: compartido.
+    try:
+        if not page.is_closed():
+            page.wait_for_load_state('networkidle', timeout=3000)
+    except Exception:
+        pass
     context.close()
 
 
