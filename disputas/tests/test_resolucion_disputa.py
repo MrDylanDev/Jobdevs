@@ -6,13 +6,13 @@ from django.core.exceptions import PermissionDenied, ValidationError
 from django.db.models.query import QuerySet
 from django.urls import reverse
 
+from avances.models import Avance
 from contrataciones.models import Contratacion
 from disputas.models import Disputa
 from disputas.services import resolver_disputa
 from logs.models import LogAuditoria
 from notificaciones.models import Notificacion
-from proyectos.models import HistorialEstadoProyecto, Proyecto, Entregable
-from avances.models import Avance
+from proyectos.models import Entregable, HistorialEstadoProyecto, Proyecto
 
 User = get_user_model()
 
@@ -179,9 +179,9 @@ class TestCancelar:
         _post(client, caso, 'cancelar_contrato')
         _refrescar(caso)
         assert caso['contratacion'].estado == 'cancelada'
-        assert caso['proyecto'].estado == 'en_desarrollo'
+        assert caso['proyecto'].estado == 'publicado'
         assert HistorialEstadoProyecto.objects.filter(
-            proyecto=caso['proyecto'], estado_nuevo='en_desarrollo',
+            proyecto=caso['proyecto'], estado_nuevo='publicado',
         ).exists()
         assert caso['empresa'].is_active and caso['dev'].is_active
 
@@ -207,7 +207,7 @@ class TestSancionDesarrollador:
         _post(client, caso, 'sancionar_desarrollador')
         _refrescar(caso)
         assert caso['contratacion'].estado == 'cancelada'
-        assert caso['proyecto'].estado == 'en_desarrollo'
+        assert caso['proyecto'].estado == 'publicado'
         assert caso['dev'].estado == 'suspendido'
         assert caso['dev'].is_active is False
         assert caso['empresa'].estado == 'activo' and caso['empresa'].is_active
@@ -228,7 +228,7 @@ class TestAtomicidad:
 
     def test_rollback_si_falla_a_mitad(self, caso):
         with mock.patch(
-            'disputas.services.Notificacion.objects.bulk_create',
+            'disputas.services.notificar_usuarios',
             side_effect=RuntimeError('boom'),
         ):
             with pytest.raises(RuntimeError):
@@ -248,6 +248,7 @@ class TestTemplate:
         assert 'Emitir Resolución Vinculante' in content
         assert 'name="dictamen"' in content
         assert 'sancionar_desarrollador' in content
+        assert 'si queda cupo, el proyecto vuelve a publicado' in content
         assert _url(caso['disputa']) in content
 
     @pytest.mark.parametrize('quien', ['empresa', 'dev'])

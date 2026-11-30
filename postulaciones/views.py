@@ -1,48 +1,67 @@
+import json
 import logging
-from django.shortcuts import render, redirect, get_object_or_404
-from django.urls import reverse
-from django.http import JsonResponse, HttpResponseRedirect
-from django.utils.http import url_has_allowed_host_and_scheme
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
+
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
-from datetime import timedelta
-from .models import Postulacion
-from . import services
+from django.utils.formats import date_format
+from django.utils.html import escape
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
 from proyectos.models import Proyecto
-from contrataciones.models import Contratacion, ContratoDigital
-from notificaciones.models import Notificacion
-from logs.models import LogAuditoria
-from proyectos.models import Equipo
-from usuarios.models import Usuario, PerfilDesarrollador
+from usuarios.models import PerfilDesarrollador
+
+from . import services
+from .models import Postulacion
 
 logger = logging.getLogger(__name__)
 
 
+from config.http import es_htmx, espera_json
+
+
 def _espera_json(request):
     """Detecta peticiones asíncronas modernas vía Fetch (Accept: application/json) o XHR."""
-    return (
-        'application/json' in request.headers.get('Accept', '')
-        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
-    )
+    return espera_json(request, allow_format_param=True)
 
-@login_required
-def ver_postulaciones_empresa(request, proyecto_id):
-    proyecto = get_object_or_404(Proyecto, id=proyecto_id, empresa=request.user)
-    
+
+def _es_htmx(request):
+    """Detecta peticiones HTMX que esperan HTML parcial (sin pedir JSON explícito)."""
+    return es_htmx(request, allow_format_param=True)
+
+
+def _build_postulaciones_empresa_context(proyecto, estado_filtro='', programa='', ficha='', habilidad=''):
+    proyecto_id = proyecto.id
+    estado_filtro = (estado_filtro or '').strip()
+    if estado_filtro in ['pendiente', 'en_negociacion', 'aceptada', 'rechazada']:
+        estados_consulta = [estado_filtro]
+    else:
+        estados_consulta = ['pendiente', 'en_negociacion']
+        estado_filtro = ''
+
+    conteos_funnel = {
+        'total': Postulacion.objects.filter(proyecto_id=proyecto_id).count(),
+        'pendientes': Postulacion.objects.filter(proyecto_id=proyecto_id, estado='pendiente').count(),
+        'en_negociacion': Postulacion.objects.filter(proyecto_id=proyecto_id, estado='en_negociacion').count(),
+        'aceptadas': Postulacion.objects.filter(proyecto_id=proyecto_id, estado='aceptada').count(),
+        'rechazadas': Postulacion.objects.filter(proyecto_id=proyecto_id, estado='rechazada').count(),
+    }
+
     postulaciones_orm = Postulacion.objects.filter(
         proyecto_id=proyecto_id,
-        estado__in=['pendiente', 'en_negociacion']
+        estado__in=estados_consulta
     ).select_related(
         'desarrollador__perfil_desarrollador', 'contrato_digital'
     ).order_by('-fecha')
 
-    programa = request.GET.get('programa', '').strip()
-    ficha = request.GET.get('ficha', '').strip()
-    habilidad = request.GET.get('habilidad', '').strip()
+    programa = (programa or '').strip()
+    ficha = (ficha or '').strip()
+    habilidad = (habilidad or '').strip()
 
     if programa:
         postulaciones_orm = postulaciones_orm.filter(
@@ -95,39 +114,97 @@ def ver_postulaciones_empresa(request, proyecto_id):
             'mensaje': p.mensaje,
             'fecha': p.fecha,
         })
-            
-    return render(request, 'postulaciones/lista_recibidas.html', {
+
+    return {
         'proyecto': proyecto,
         'postulaciones': postulaciones,
         'programas_disponibles': list(programas_disponibles),
-        'filtros': {'programa': programa, 'ficha': ficha, 'habilidad': habilidad},
-    })
+        'filtros': {'programa': programa, 'ficha': ficha, 'habilidad': habilidad, 'estado': estado_filtro},
+        'conteos_funnel': conteos_funnel,
+    }
+
+
+def _render_drawer_htmx(request, proyecto, estado_filtro='', toast_msg=None, toast_tipo='success', status=200):
+    context = _build_postulaciones_empresa_context(proyecto, estado_filtro=estado_filtro)
+    template = (
+        'postulaciones/partials/_lista_recibidas_split.html'
+        if request.headers.get('HX-Target') == 'postulacionesSplitWrap'
+        else 'postulaciones/partials/_drawer_candidatos.html'
+    )
+    response = render(request, template, context, status=status)
+    if toast_msg:
+        response['HX-Trigger'] = json.dumps({
+            'jobdevs:toast': {'tipo': toast_tipo, 'mensaje': toast_msg}
+        })
+    return response
+
+
+@login_required
+def ver_postulaciones_empresa(request, proyecto_id):
+    proyecto = get_object_or_404(Proyecto, id=proyecto_id, empresa=request.user)
+    context = _build_postulaciones_empresa_context(
+        proyecto,
+        estado_filtro=request.GET.get('estado', ''),
+        programa=request.GET.get('programa', ''),
+        ficha=request.GET.get('ficha', ''),
+        habilidad=request.GET.get('habilidad', ''),
+    )
+    if _es_htmx(request):
+        template = (
+            'postulaciones/partials/_lista_recibidas_split.html'
+            if request.headers.get('HX-Target') == 'postulacionesSplitWrap'
+            else 'postulaciones/partials/_drawer_candidatos.html'
+        )
+        return render(request, template, context)
+    return render(request, 'postulaciones/lista_recibidas.html', context)
 
 def _es_peticion_ajax(request):
     """El modal del dashboard envía X-Requested-With y origen=dashboard."""
-    return (
-        request.headers.get('x-requested-with') == 'XMLHttpRequest'
-        or request.POST.get('origen') == 'dashboard'
+    return espera_json(request, allow_origen_dashboard=True)
+
+
+def _respuesta_error_postulacion_htmx(mensaje, nivel='error', status=400, requiere_verificacion=False):
+    tipo_toast = 'warning' if nivel == 'warning' else 'error'
+    response = HttpResponse(
+        f'<div class="jd-inline-feedback is-error">{escape(mensaje)}</div>',
+        status=status,
     )
+    response['HX-Trigger'] = json.dumps({
+        'jobdevs:toast': {'tipo': tipo_toast, 'mensaje': mensaje},
+        'jobdevs:postulacion-error': {
+            'mensaje': mensaje,
+            'requiere_verificacion': bool(requiere_verificacion),
+        },
+    })
+    response['HX-Reswap'] = 'none'
+    return response
 
 
 @login_required
 def postularse_a_proyecto(request, proyecto_id):
-    ajax = _es_peticion_ajax(request)
+    htmx = _es_htmx(request)
+    ajax = (not htmx) and _es_peticion_ajax(request)
 
     def fallo(mensaje, nivel='error', status=400, **extra):
-        """Responde JSON para el modal o mantiene el flujo HTML clásico."""
+        """Responde HTMX, JSON para el modal o mantiene el flujo HTML clásico."""
+        if htmx:
+            return _respuesta_error_postulacion_htmx(
+                mensaje,
+                nivel=nivel,
+                status=status,
+                requiere_verificacion=extra.get('requiere_verificacion', False),
+            )
         if ajax:
             return JsonResponse({'ok': False, 'mensaje': mensaje, **extra}, status=status)
         getattr(messages, nivel)(request, mensaje)
         return redirect('dashboard_desarrollador')
 
     if request.user.rol != 'desarrollador':
+        mensaje_rol = 'Solo los desarrolladores pueden postularse a proyectos.'
+        if htmx:
+            return _respuesta_error_postulacion_htmx(mensaje_rol, status=403)
         if ajax:
-            return JsonResponse(
-                {'ok': False, 'mensaje': 'Solo los desarrolladores pueden postularse a proyectos.'},
-                status=403,
-            )
+            return JsonResponse({'ok': False, 'mensaje': mensaje_rol}, status=403)
         return redirect('inicio')
 
     perfil_dev, _ = PerfilDesarrollador.objects.get_or_create(usuario=request.user)
@@ -135,6 +212,10 @@ def postularse_a_proyecto(request, proyecto_id):
         mensaje_verificacion = (
             "Debes verificar tu identidad como aprendiz SENA antes de postularte a proyectos."
         )
+        if htmx:
+            return _respuesta_error_postulacion_htmx(
+                mensaje_verificacion, status=403, requiere_verificacion=True
+            )
         if ajax:
             return JsonResponse(
                 {'ok': False, 'mensaje': mensaje_verificacion, 'requiere_verificacion': True},
@@ -146,11 +227,12 @@ def postularse_a_proyecto(request, proyecto_id):
     proyecto = Proyecto.objects.filter(id=proyecto_id).first()
 
     if not proyecto:
+        mensaje_no_existe = 'El proyecto solicitado no existe.'
+        if htmx:
+            return _respuesta_error_postulacion_htmx(mensaje_no_existe, status=404)
         if ajax:
-            return JsonResponse(
-                {'ok': False, 'mensaje': 'El proyecto solicitado no existe.'}, status=404
-            )
-        messages.error(request, "El proyecto solicitado no existe.")
+            return JsonResponse({'ok': False, 'mensaje': mensaje_no_existe}, status=404)
+        messages.error(request, mensaje_no_existe)
         return redirect('dashboard_desarrollador')
 
     # Hallazgo 17: Evitar auto-postulación
@@ -185,9 +267,12 @@ def postularse_a_proyecto(request, proyecto_id):
         )
 
     if request.method == 'POST':
+        perfil = getattr(request.user, 'perfil_desarrollador', None)
         carta = (request.POST.get('carta') or '').strip()
         experiencia = (request.POST.get('experiencia') or '').strip()
         link = (request.POST.get('link') or '').strip()
+        if not link and perfil and perfil.portafolio_url:
+            link = perfil.portafolio_url
 
         if not carta:
             return fallo("La carta de presentación es obligatoria.", status=400)
@@ -195,56 +280,76 @@ def postularse_a_proyecto(request, proyecto_id):
         mensaje = f"CARTA DE PRESENTACIÓN:\n{carta}\n\nEXPERIENCIA:\n{experiencia}\n\nPORTAFOLIO/ENLACE:\n{link}"
 
         try:
-            with transaction.atomic():
-                # Hallazgo 12: Bloquear el registro del usuario para prevenir race condition en el límite de postulaciones
-                Usuario.objects.select_for_update().get(id=request.user.id)
+            postulacion = services.crear_postulacion(proyecto, request.user, mensaje)
+            if htmx or ajax:
+                perfil_emp = getattr(proyecto.empresa, 'perfil_empresa', None)
+                empresa_logo = perfil_emp.logo.url if (perfil_emp and perfil_emp.logo) else None
+                empresa_nombre = (
+                    (perfil_emp.nombre_empresa if perfil_emp and perfil_emp.nombre_empresa else '')
+                    or proyecto.empresa.nombre
+                    or proyecto.empresa.username
+                )
+                fecha_fmt = date_format(timezone.localtime(postulacion.fecha), 'd/m/Y')
+                estado_display = postulacion.get_estado_display()
+                tipo_solucion = proyecto.get_tipo_solucion_display() or proyecto.tipo_solucion
+                modalidad = proyecto.get_modalidad_display() or proyecto.modalidad
+                detalle_empresa_url = reverse('detalle_empresa', args=[proyecto.empresa_id])
+                detalle_proyecto_url = reverse('api_detalle_proyecto', args=[proyecto.id])
+                mensaje_exito = f"¡Te has postulado al proyecto '{proyecto.titulo}'!"
 
-                # Validar duplicado
-                if Postulacion.objects.filter(proyecto=proyecto, desarrollador=request.user).exists():
-                    return fallo(
-                        "Ya te habías postulado a este proyecto anteriormente.",
-                        nivel='warning',
-                        status=409,
+                if htmx:
+                    response = render(
+                        request,
+                        'postulaciones/partials/_postulacion_activa_card.html',
+                        {
+                            'postulacion': postulacion,
+                            'proyecto': proyecto,
+                            'empresa_nombre': empresa_nombre,
+                            'empresa_logo': empresa_logo,
+                            'fecha': fecha_fmt,
+                            'estado_display': estado_display,
+                            'tipo_solucion': tipo_solucion,
+                            'modalidad': modalidad,
+                            'detalle_empresa_url': detalle_empresa_url,
+                            'detalle_proyecto_url': detalle_proyecto_url,
+                        },
                     )
+                    response['HX-Trigger'] = json.dumps({
+                        'jobdevs:toast': {'tipo': 'success', 'mensaje': mensaje_exito},
+                        'jobdevs:postulacion-creada': {
+                            'proyecto_id': proyecto.id,
+                            'requiere_verificacion': False,
+                        },
+                    })
+                    return response
 
-                # Validar límite de 3 postulaciones/proyectos activos
-                active_count = (
-                    Postulacion.objects.filter(desarrollador=request.user, estado__in=['pendiente', 'en_negociacion']).count() +
-                    Contratacion.objects.filter(desarrollador=request.user, estado='activa').count()
-                )
-                if active_count >= 3:
-                    return fallo(
-                        "Límite alcanzado: No puedes tener más de 3 postulaciones o proyectos activos.",
-                        status=409,
-                    )
-
-                Postulacion.objects.create(
-                    proyecto=proyecto,
-                    desarrollador=request.user,
-                    mensaje=mensaje,
-                    estado='pendiente'
-                )
-
-                # RF 6.2.2: la empresa debe enterarse de inmediato de la postulación.
-                Notificacion.objects.create(
-                    usuario=proyecto.empresa,
-                    proyecto=proyecto,
-                    tipo='postulacion',
-                    mensaje=(
-                        f"{request.user.nombre} se postuló a tu proyecto "
-                        f"'{proyecto.titulo}'."
-                    ),
-                )
-
-            if ajax:
                 return JsonResponse({
                     'ok': True,
-                    'mensaje': f"¡Te has postulado al proyecto '{proyecto.titulo}'!",
+                    'mensaje': mensaje_exito,
                     'proyecto_id': proyecto.id,
+                    'postulacion': {
+                        'id': postulacion.id,
+                        'fecha': fecha_fmt,
+                        'estado': postulacion.estado,
+                        'estado_display': estado_display,
+                        'proyecto': {
+                            'id': proyecto.id,
+                            'titulo': proyecto.titulo,
+                            'tipo_solucion': tipo_solucion,
+                            'modalidad': modalidad,
+                            'empresa_id': proyecto.empresa_id,
+                            'empresa_nombre': empresa_nombre,
+                            'empresa_logo': empresa_logo,
+                            'detalle_empresa_url': detalle_empresa_url,
+                            'detalle_proyecto_url': detalle_proyecto_url,
+                        }
+                    }
                 })
 
             messages.success(request, f"¡Te has postulado al proyecto '{proyecto.titulo}'!")
             return redirect('dashboard_desarrollador')
+        except services.ErrorPostulacion as err:
+            return fallo(err.mensaje, nivel=err.nivel, status=err.status)
         except Exception:
             logger.exception(
                 "Error inesperado al procesar postulación al proyecto %s por usuario %s",
@@ -252,6 +357,8 @@ def postularse_a_proyecto(request, proyecto_id):
                 request.user.id,
             )
             mensaje_error = "Ocurrió un error inesperado al procesar tu postulación. Por favor intenta más tarde."
+            if htmx:
+                return _respuesta_error_postulacion_htmx(mensaje_error, status=500)
             if ajax:
                 return JsonResponse(
                     {'ok': False, 'mensaje': mensaje_error}, status=500
@@ -263,44 +370,6 @@ def postularse_a_proyecto(request, proyecto_id):
 
 @login_required
 @require_POST
-def aceptar_postulacion(request, postulacion_id):
-    """Autoriza, delega la contratación en el servicio y traduce el resultado."""
-    if request.user.rol != 'empresa':
-        messages.error(request, "Acceso denegado.")
-        return redirect('inicio')
-
-    postulacion = get_object_or_404(Postulacion, id=postulacion_id, proyecto__empresa=request.user)
-    proyecto_id = postulacion.proyecto.id
-
-    try:
-        services.aceptar_postulacion(postulacion_id, request.user)
-        msg = "¡Contratación exitosa! El desarrollador ha sido vinculado al proyecto."
-        messages.success(request, msg)
-        if _espera_json(request):
-            return JsonResponse({'status': 'ok', 'message': msg})
-    except PermissionDenied as exc:
-        messages.error(request, str(exc))
-        if _espera_json(request):
-            return JsonResponse({'status': 'error', 'message': str(exc)}, status=403)
-    except ValidationError as exc:
-        messages.error(request, ' '.join(exc.messages))
-        if _espera_json(request):
-            return JsonResponse({'status': 'error', 'message': ' '.join(exc.messages)}, status=400)
-    except Exception:
-        logger.exception("Error inesperado al aceptar postulación %s por usuario %s", postulacion_id, request.user.id)
-        mensaje_error = "Error inesperado al procesar la solicitud."
-        messages.error(request, mensaje_error)
-        if _espera_json(request):
-            return JsonResponse({'status': 'error', 'message': mensaje_error}, status=500)
-
-    next_url = request.POST.get('next')
-    if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
-        return HttpResponseRedirect(next_url)
-    return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
-
-
-@login_required
-@require_POST
 def iniciar_negociacion(request, postulacion_id):
     """La empresa pasa una postulación pendiente a negociación y abre el contrato digital."""
     if request.user.rol != 'empresa':
@@ -309,55 +378,20 @@ def iniciar_negociacion(request, postulacion_id):
 
     postulacion = get_object_or_404(Postulacion, id=postulacion_id, proyecto__empresa=request.user)
     proyecto_id = postulacion.proyecto_id
+    estado_actual = request.POST.get('estado_filtro', '').strip()
 
     try:
-        with transaction.atomic():
-            # Serializar decisiones de cupo bloqueando el proyecto
-            proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id, empresa=request.user)
-            postulacion = Postulacion.objects.select_for_update().get(
-                id=postulacion_id, proyecto=proyecto)
-
-            if postulacion.estado != 'pendiente':
-                messages.error(request, "Solo se puede iniciar negociación con postulaciones pendientes.")
-                return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
-
-            if proyecto.estado not in ('publicado', 'en_desarrollo'):
-                messages.error(
-                    request,
-                    f"No se puede negociar en un proyecto con estado '{proyecto.get_estado_display()}'."
-                )
-                return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
-
-            contrataciones_activas = Contratacion.objects.filter(
-                proyecto=proyecto, estado='activa').count()
-            postulaciones_en_negociacion = Postulacion.objects.filter(
-                proyecto=proyecto, estado='en_negociacion').count()
-            if contrataciones_activas + postulaciones_en_negociacion >= proyecto.vacantes:
-                messages.error(request, "El proyecto ya ha alcanzado el límite de vacantes disponibles.")
-                return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
-
-            postulacion.estado = 'en_negociacion'
-            postulacion.fecha_limite_negociacion = timezone.now() + timedelta(days=7)
-            postulacion.save()
-
-            ContratoDigital.objects.get_or_create(postulacion=postulacion)
-
-            Notificacion.objects.create(
-                usuario=postulacion.desarrollador,
-                proyecto=proyecto,
-                tipo='postulacion',
-                mensaje=(
-                    f"{request.user.nombre} inició una negociación contigo para el proyecto "
-                    f"'{proyecto.titulo}'. Tienes 7 días para revisar y firmar el contrato digital."
-                ),
-            )
-
-            LogAuditoria.objects.create(
-                usuario=request.user,
-                accion=f"Inició negociación con {postulacion.desarrollador.nombre} en {proyecto.titulo}",
-                tabla_afectada='postulaciones',
-                registro_id=postulacion.id,
-            )
+        proyecto, postulacion = services.iniciar_negociacion_service(
+            postulacion_id=postulacion_id,
+            proyecto_id=proyecto_id,
+            empresa=request.user,
+        )
+    except services.ErrorPostulacion as err:
+        proyecto = postulacion.proyecto
+        if _es_htmx(request):
+            return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=err.mensaje, toast_tipo='error')
+        messages.error(request, err.mensaje)
+        return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
     except (Postulacion.DoesNotExist, Proyecto.DoesNotExist):
         messages.error(request, "La postulación o el proyecto no existe.")
         if _espera_json(request):
@@ -365,9 +399,12 @@ def iniciar_negociacion(request, postulacion_id):
         return redirect('ver_postulaciones_empresa', proyecto_id=proyecto_id)
 
     msg = "Negociación iniciada. Define los términos del contrato digital."
-    messages.success(request, msg)
     if _espera_json(request):
+        messages.success(request, msg)
         return JsonResponse({'status': 'ok', 'message': msg})
+    if _es_htmx(request):
+        return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=msg, toast_tipo='success')
+    messages.success(request, msg)
     next_url = request.POST.get('next')
     if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
         return HttpResponseRedirect(next_url)
@@ -383,30 +420,44 @@ def rechazar_postulacion(request, postulacion_id):
         return redirect('inicio')
 
     postulacion = get_object_or_404(Postulacion, id=postulacion_id, proyecto__empresa=request.user)
+    proyecto = postulacion.proyecto
     proyecto_id = postulacion.proyecto_id
     motivo = request.POST.get('motivo', '')
+    estado_actual = request.POST.get('estado_filtro', '').strip()
 
     try:
         services.rechazar_postulacion(postulacion_id, request.user, motivo=motivo)
         msg = f"La postulación de {postulacion.desarrollador.nombre or postulacion.desarrollador.username} ha sido rechazada."
-        messages.success(request, msg)
         if _espera_json(request):
+            messages.success(request, msg)
             return JsonResponse({'status': 'ok', 'message': msg})
+        if _es_htmx(request):
+            return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=msg, toast_tipo='success')
+        messages.success(request, msg)
     except PermissionDenied as exc:
-        messages.error(request, str(exc))
         if _espera_json(request):
+            messages.error(request, str(exc))
             return JsonResponse({'status': 'error', 'message': str(exc)}, status=403)
+        if _es_htmx(request):
+            return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=str(exc), toast_tipo='error')
+        messages.error(request, str(exc))
     except ValidationError as exc:
         msg = ' '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
-        messages.error(request, msg)
         if _espera_json(request):
+            messages.error(request, msg)
             return JsonResponse({'status': 'error', 'message': msg}, status=400)
+        if _es_htmx(request):
+            return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=msg, toast_tipo='error')
+        messages.error(request, msg)
     except Exception:
         logger.exception("Error inesperado al rechazar postulación %s por usuario %s", postulacion_id, request.user.id)
         mensaje_error = "Error inesperado al procesar la solicitud."
-        messages.error(request, mensaje_error)
         if _espera_json(request):
+            messages.error(request, mensaje_error)
             return JsonResponse({'status': 'error', 'message': mensaje_error}, status=500)
+        if _es_htmx(request):
+            return _render_drawer_htmx(request, proyecto, estado_filtro=estado_actual, toast_msg=mensaje_error, toast_tipo='error')
+        messages.error(request, mensaje_error)
 
     next_url = request.POST.get('next')
     if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):

@@ -80,7 +80,10 @@ class TestConmutador:
         assert 'aria-label=' in etiqueta
 
     def test_en_movil_el_conmutador_vive_en_el_menu(self):
-        plantilla = TEMPLATE.read_text(encoding='utf-8')
+        assert TEMPLATE.exists(), 'Debe existir la plantilla de la landing'
+        parciales = sorted((TEMPLATE.parent / 'partials').glob('*.html'))
+        assert parciales, 'Deben existir los parciales HTML de la landing'
+        plantilla = '\n'.join(p.read_text(encoding='utf-8') for p in [TEMPLATE, *parciales])
         menu = plantilla[plantilla.index('id="navLinks"'):plantilla.index('class="nav-right"')]
         assert 'English' in menu or 'Español' in menu, (
             'En móvil el conmutador se esconde de la barra: tiene que estar en el menú'
@@ -106,18 +109,23 @@ class TestTextosDelJs:
 
     def test_en_espanol_trae_los_textos_en_espanol(self, client):
         datos = self._json(client.get('/').content.decode())
-        assert datos['authTitle'] == 'AUTENTICACIÓN SEGURA'
-        assert datos['sending'] == '[ ENVIANDO... ]'
+        assert datos['authTitle'] == 'Autenticación segura'
+        assert datos['sending'] == 'Enviando...'
 
     def test_en_ingles_trae_los_textos_en_ingles(self, client):
         datos = self._json(client.get('/en/').content.decode())
-        assert datos['authTitle'] == 'SECURE AUTHENTICATION'
-        assert datos['sending'] == '[ SENDING... ]'
+        assert datos['authTitle'] == 'Secure authentication'
+        assert datos['sending'] == 'Sending...'
 
-    def test_el_js_ya_no_hardcodea_los_titulos(self):
-        from django.conf import settings
-
-        js = (Path(settings.BASE_DIR) / 'static' / 'publico' / 'script' / 'index.js').read_text(encoding='utf-8')
+    def test_el_js_ya_no_hardcodea_los_titulos(self, client):
+        contenido = client.get('/').content.decode()
+        assert 'publico/script/index.js' in contenido
+        js_dir = Path(settings.BASE_DIR) / 'static' / 'publico' / 'script'
+        js_path = js_dir / 'index.js'
+        assert js_path.exists(), 'Debe existir el JS principal de la landing'
+        modulos = sorted((js_dir / 'modules').glob('*.js'))
+        assert modulos, 'Deben existir los módulos JS de la landing'
+        js = '\n'.join(p.read_text(encoding='utf-8') for p in [js_path, *modulos])
         assert "texto('authTitle'" in js and "texto('recoveryTitle'" in js
         assert "= 'AUTENTICACIÓN SEGURA'" not in js, 'Quedó el literal en español en el JS'
 
@@ -131,13 +139,13 @@ class TestUrlDeterminaElIdioma:
         respuesta = client.get('/', headers={'accept-language': 'en-US,en;q=0.9'})
         contenido = respuesta.content.decode()
         assert '<html lang="es-co">' in contenido
-        assert 'Qué es' in contenido and 'What it is' not in contenido
+        assert '¿Qué es' in contenido and 'What is' not in contenido
 
     def test_el_prefijo_ingles_ignora_accept_language_espanol(self, client):
         respuesta = client.get('/en/', headers={'accept-language': 'es-CO,es;q=0.9'})
         contenido = respuesta.content.decode()
         assert '<html lang="en">' in contenido
-        assert 'What it is' in contenido
+        assert 'What is' in contenido
 
     def test_el_middleware_esta_despues_del_de_idioma(self):
         middleware = settings.MIDDLEWARE

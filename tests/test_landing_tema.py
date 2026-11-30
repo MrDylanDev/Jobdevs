@@ -30,8 +30,8 @@ TOKENS_OSCUROS = {
     '--muted': '#555555',
     '--border-dim': '#1a1a1a',
     '--border-mid': '#333333',
-    '--accent': '#00e676',
-    '--accent-dim': '#00c853',
+    '--accent': '#16a34a',
+    '--accent-dim': '#15803d',
     '--scrim-rgb': '0, 0, 0',
     '--scrim-deep-rgb': '5, 5, 5',
     '--scrim-panel-rgb': '9, 9, 11',
@@ -44,18 +44,28 @@ BLANCO, NEGRO = '#ffffff', '#000000'
 
 
 @pytest.fixture(scope='module')
-def css():
-    return CSS_PATH.read_text(encoding='utf-8')
-
-
-@pytest.fixture(scope='module')
-def js():
-    return JS_PATH.read_text(encoding='utf-8')
-
-
-@pytest.fixture(scope='module')
 def html():
     return render_to_string('publico/index.html')
+
+
+@pytest.fixture(scope='module')
+def css(html):
+    assert CSS_PATH.exists(), 'Debe existir el CSS base de la landing'
+    modulos = sorted((CSS_PATH.parent / 'modules').glob('*.css'))
+    assert modulos, 'Deben existir los módulos CSS de la landing'
+    assert 'publico/css/index.css' in html
+    for modulo in modulos:
+        assert f'publico/css/modules/{modulo.name}' in html
+    return '\n'.join(p.read_text(encoding='utf-8') for p in [CSS_PATH, *modulos])
+
+
+@pytest.fixture(scope='module')
+def js(html):
+    assert JS_PATH.exists(), 'Debe existir el JS principal de la landing'
+    modulos = sorted((JS_PATH.parent / 'modules').glob('*.js'))
+    assert modulos, 'Deben existir los módulos JS de la landing'
+    assert 'publico/script/index.js' in html
+    return '\n'.join(p.read_text(encoding='utf-8') for p in [JS_PATH, *modulos])
 
 
 def bloque(css, selector):
@@ -151,22 +161,20 @@ class TestBotonDeTema:
 
     def test_el_switch_no_choca_la_marca_en_pantallas_angostas(self, css):
         movil = css[css.index('@media (max-width: 767.98px)'):]
-        assert '.theme-toggle-icon { padding: 7px 6px; }' in movil, (
-            'A 320px la marca y el switch quedan a 3px si no se achica el relleno'
+        assert '.theme-toggle { width: 36px;' in movil, (
+            'A 320px el botón de tema se compacta para no chocar con la marca'
         )
 
-    def test_es_un_switch_de_dos_posiciones(self, html):
+    def test_usa_icono_morph_de_tema(self, html):
         navbar = html[html.index('id="navbar"'):html.index('id="inicio"')]
-        assert 'lucide-moon' in navbar and 'lucide-sun' in navbar, (
-            'Las dos posiciones tienen que estar a la vista: un solo icono no dice a dónde va'
-        )
+        assert 'theme-toggle-morph' in navbar
+        assert 'lucide-moon' not in navbar and 'lucide-sun' not in navbar
         assert 'themeToggleLabel' not in navbar, (
             'El texto de estado se leía como etiqueta pasiva, no como control'
         )
 
     def test_el_estado_lo_comunica_el_css_no_el_js(self, css, js):
-        assert '.theme-toggle[aria-pressed="false"] .theme-toggle-icon--dark' in css
-        assert '.theme-toggle[aria-pressed="true"] .theme-toggle-icon--light' in css
+        assert '.theme-toggle[aria-pressed="false"] .theme-toggle-morph .main-circle' in css
         assert 'themeToggleLabel' not in js, 'Quedó código muerto del botón viejo'
 
 
@@ -276,7 +284,7 @@ class TestTextoSobreFoto:
     color del tema, porque el fondo que tienen detrás no cambia con el tema."""
 
     def test_la_etiqueta_de_caso_conserva_el_acento_brillante(self, css):
-        assert '[data-theme="light"] .story-img-tag { color: #69f0ae; }' in css, (
+        assert '[data-theme="light"] .story-img-tag { color: #22c55e; }' in css, (
             'Sobre la foto de la tarjeta, el acento oscuro del tema claro queda en 3:1'
         )
 
@@ -330,7 +338,7 @@ class TestHeroDelTemaClaro:
     def test_el_acento_del_hero_usa_el_verde_brillante(self, css):
         assert '.hero-accent { color: var(--accent); }' in css
         assert '[data-theme="light"] .hero-title .hero-accent { color: var(--accent-hero); }' in css
-        assert '--accent-hero: #00e676;' in css
+        assert '--accent-hero: #16a34a;' in css
 
     def test_discplina_conserva_el_trazo_claro_sobre_el_velo(self, css):
         assert '[data-theme="light"] .hero-title .text-stroke { -webkit-text-stroke: 2px rgba(255, 255, 255, 0.55); }' in css
@@ -394,7 +402,12 @@ class TestSuperficiesSinVelo:
         bloque = css[css.index('[data-theme="light"] .wf-main-header,'):]
         bloque = bloque[:bloque.index('}')]
         assert "background: none" in bloque
-        grupo = css[css.index('[data-theme="light"] .wf-bg-overlay,'):]
+        wf_overlay = css[css.index('[data-theme="light"] .wf-bg-overlay {'):]
+        wf_overlay = wf_overlay[:wf_overlay.index('}')]
+        assert 'linear-gradient(180deg' in wf_overlay, (
+            'Metodología lleva velo vertical arriba y abajo para sostener título y tarjetas'
+        )
+        grupo = css[css.index('[data-theme="light"] .roles-bg-overlay {'):]
         grupo = grupo[:grupo.index('}')]
         assert 'linear-gradient(90deg' in grupo, (
             'El velo tiene que concentrarse a la derecha, donde vive el texto'
@@ -482,7 +495,8 @@ class TestTokensInexistentes:
     los tests de contraste, así que se fija acá."""
 
     def test_las_plantillas_solo_referencian_tokens_existentes(self, css, html):
-        declarados = set(re.findall(r'(--[\w-]+):', css))
+        # La landing también define variables locales para su spinner inline.
+        declarados = set(re.findall(r'(--[\w-]+)\s*:', css + html))
         referenciados = set(re.findall(r'var\((--[\w-]+)', html))
         inexistentes = sorted(referenciados - declarados)
         assert not inexistentes, (

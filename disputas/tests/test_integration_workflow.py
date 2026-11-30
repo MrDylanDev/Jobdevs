@@ -4,7 +4,6 @@ from django.urls import reverse
 from contrataciones.models import Contratacion
 from disputas.models import Disputa, MensajeDisputa
 from logs.models import LogAuditoria
-from notificaciones.models import Notificacion
 from proyectos.models import Proyecto
 
 
@@ -37,6 +36,7 @@ class TestWorkflowCompletoDisputas:
             {
                 "categoria": "incumplimiento_contractual",
                 "motivo": "Incumplimiento grave y continuado de términos contractuales y falta total de retroalimentación en el proyecto.",
+                "evidencia_url": "https://evidencia.test/hito",
                 "confirma_intento_previo": "1",
                 "confirma_gravedad": "1",
                 "acepta_sanciones": "1",

@@ -1,27 +1,28 @@
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
 from django.contrib import messages
+from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db import IntegrityError, transaction
 from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils.http import url_has_allowed_host_and_scheme
-from .models import Favorito
+from django.views.decorators.http import require_POST
+
+from config.http import espera_json
 from proyectos.models import Proyecto
+from usuarios.decorators import requiere_rol
+
+from .models import Favorito
+
 
 @login_required
 @require_POST
+@requiere_rol(
+    'desarrollador',
+    error_message='Solo los desarrolladores pueden gestionar favoritos.',
+)
 def toggle_favorito(request, proyecto_id):
     """Añadir o quitar un proyecto de favoritos (permite remover favoritos de cualquier estado y soporta AJAX)."""
-    is_ajax = (
-        request.headers.get('Accept') == 'application/json'
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    )
-
-    if request.user.rol != 'desarrollador':
-        if is_ajax:
-            return JsonResponse({'error': 'Solo los desarrolladores pueden gestionar favoritos.'}, status=403)
-        return redirect('inicio')
+    is_ajax = espera_json(request)
         
     with transaction.atomic():
         deleted_count, _ = Favorito.objects.filter(
@@ -62,10 +63,9 @@ def toggle_favorito(request, proyecto_id):
     return redirect('listar_proyectos')
 
 @login_required
+@requiere_rol('desarrollador')
 def listar_favoritos(request):
     """Ver lista de proyectos favoritos del desarrollador con select_related y paginación"""
-    if request.user.rol != 'desarrollador':
-        return redirect('inicio')
         
     favoritos_qs = Favorito.objects.filter(
         desarrollador=request.user

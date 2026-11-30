@@ -1,8 +1,187 @@
 /* ==========================================================================
-   JobDevs — Modales Integrados de Dashboard (Dev / Admin / Empresa)
-   Estética Cyber Tech: Negro carbón (#080d0b), Verde Neón (#00e676), Mono.
-   Elimina redirecciones de página manteniendo navegación 100% compacta en dashboard.
+   Tema Claro: Contraste y Legibilidad en Modales (SCRUM-455 / SCRUM-457)
    ========================================================================== */
+[data-theme="light"] .jdm-modal {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-backdrop {
+  background: rgba(15, 23, 42, 0.55);
+}
+
+[data-theme="light"] .jdm-card {
+  background: var(--surface-elevated);
+  border-color: var(--border-hover);
+  box-shadow: 0 24px 60px rgba(15, 23, 42, 0.2);
+}
+
+[data-theme="light"] .jdm-header,
+[data-theme="light"] .jdm-footer {
+  background: var(--surface-subtle);
+  border-color: var(--border-dim);
+}
+
+[data-theme="light"] .jdm-title,
+[data-theme="light"] .jdm-party-name,
+[data-theme="light"] .jdm-meta-value {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-kicker,
+[data-theme="light"] .jdm-sub,
+[data-theme="light"] .jdm-meta-label,
+[data-theme="light"] .jdm-party-role,
+[data-theme="light"] .jdm-form-label {
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .jdm-meta-box,
+[data-theme="light"] .jdm-party-card,
+[data-theme="light"] .jdm-clauses-container,
+[data-theme="light"] .jdm-disputa-chat,
+[data-theme="light"] .jdm-admin-resolution-box {
+  background: var(--surface-subtle);
+  border-color: var(--border-dim);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-input,
+[data-theme="light"] .jdm-select,
+[data-theme="light"] .jdm-textarea {
+  background: var(--surface-input);
+  border-color: var(--border-hover);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-bubble-other {
+  background: var(--border-dim);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-btn-secondary {
+  background: var(--surface-hover);
+  color: var(--text-primary);
+  border-color: var(--border-hover);
+}
+
+[data-theme="light"] .jdm-btn-secondary:hover {
+  background: var(--border-dim);
+  color: var(--accent-hover);
+  border-color: var(--accent);
+}
+
+[data-theme="light"] .jdm-meta-value.accent {
+  color: var(--accent);
+}
+
+[data-theme="light"] .jdm-card::before,
+[data-theme="light"] .jdm-card::after {
+  border-color: var(--accent);
+}
+
+[data-theme="light"] .jdm-clause-item {
+  border-bottom-color: var(--border-dim);
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .jdm-clause-item strong {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-party-role {
+  color: var(--accent);
+}
+
+[data-theme="light"] .jdm-party-card {
+  border-left-color: var(--accent);
+}
+
+[data-theme="light"] .jdm-sign-callout {
+  background: var(--accent-light);
+  border-color: rgba(0, 113, 63, 0.3);
+}
+
+[data-theme="light"] .jdm-sign-callout strong {
+  color: var(--accent);
+}
+
+[data-theme="light"] .jdm-sign-callout span {
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .jdm-close {
+  border-color: var(--border-hover);
+  color: var(--text-muted);
+  background: var(--surface-elevated);
+}
+
+[data-theme="light"] .jdm-close:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+  background: var(--accent-light);
+}
+
+[data-theme="light"] .jdm-progress-header {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-dim);
+}
+
+[data-theme="light"] .jdm-progress-bar-bg {
+  background: var(--border-dim);
+}
+
+[data-theme="light"] .jdm-hito-pill {
+  background: transparent;
+  border: none;
+  border-right: 1px solid var(--border-dim);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-hito-pill:last-child {
+  border-right: none;
+}
+
+[data-theme="light"] .jdm-advance-card {
+  background: transparent;
+  border: none;
+  border-bottom: 1px solid var(--border-dim);
+}
+
+[data-theme="light"] .jdm-advance-card:last-child {
+  border-bottom: none;
+}
+
+[data-theme="light"] .jdm-advance-title {
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-advance-desc {
+  color: var(--text-secondary);
+}
+
+[data-theme="light"] .jdm-advance-feedback {
+  background: transparent;
+  border: none;
+  border-left: 2px solid var(--warning);
+  color: #b45309;
+}
+
+[data-theme="light"] .jdm-advance-attachment {
+  background: transparent;
+  border-color: var(--border-hover);
+  color: var(--accent);
+}
+
+[data-theme="light"] .jdm-stat-pill {
+  background: var(--surface-subtle);
+  border-color: var(--border-dim);
+  color: var(--text-primary);
+}
+
+[data-theme="light"] .jdm-empresa-header {
+  border-bottom-color: var(--border-dim);
+}
 
 .jdm-modal[hidden] {
   display: none !important;
@@ -17,7 +196,7 @@
   justify-content: center;
   padding: 20px;
   font-family: 'Space Grotesk', 'Inter Tight', system-ui, -apple-system, sans-serif;
-  color: #e6f4ec;
+  color: var(--fg);
 }
 
 .jdm-backdrop {
@@ -54,9 +233,11 @@
   max-width: 760px;
   max-height: 88vh;
   overflow: hidden;
-  background: #080d0b;
-  border: 1px solid rgba(0, 230, 118, 0.3);
-  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 230, 118, 0.1) inset;
+  background: var(--surface-base);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 230, 118, 0.15);
+  color: var(--fg);
   animation: jdmSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -68,27 +249,10 @@
   max-width: 540px;
 }
 
-/* Tech frame corner accents */
+/* Tech frame corner accents eliminados para diseño corporativo limpio */
 .jdm-card::before,
 .jdm-card::after {
-  content: "";
-  position: absolute;
-  width: 14px;
-  height: 14px;
-  pointer-events: none;
-  z-index: 3;
-}
-.jdm-card::before {
-  top: -1px;
-  left: -1px;
-  border-top: 2px solid #00e676;
-  border-left: 2px solid #00e676;
-}
-.jdm-card::after {
-  bottom: -1px;
-  right: -1px;
-  border-bottom: 2px solid #00e676;
-  border-right: 2px solid #00e676;
+  display: none;
 }
 
 /* Modal Header */
@@ -97,20 +261,20 @@
   align-items: flex-start;
   justify-content: space-between;
   gap: 16px;
-  padding: 22px 26px 16px;
-  border-bottom: 1px dashed rgba(0, 230, 118, 0.22);
+  padding: 22px 26px 18px;
+  border-bottom: 1px solid var(--border-dim);
   flex: 0 0 auto;
-  background: linear-gradient(180deg, rgba(0, 230, 118, 0.04) 0%, transparent 100%);
+  background: var(--surface-elevated);
 }
 
 .jdm-kicker {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 10px;
+  font-family: var(--font-mono, monospace);
+  font-size: 11px;
   font-weight: 600;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: #00e676;
-  margin-bottom: 5px;
+  color: var(--accent);
+  margin-bottom: 4px;
   display: flex;
   align-items: center;
   gap: 6px;
@@ -118,19 +282,19 @@
 
 .jdm-title {
   margin: 0;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 16px;
+  font-family: var(--font-main, 'Space Grotesk', sans-serif);
+  font-size: 19px;
   font-weight: 700;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
-  color: #ffffff;
+  letter-spacing: -0.01em;
+  text-transform: none;
+  color: var(--text-primary);
   line-height: 1.3;
 }
 
 .jdm-sub {
-  margin-top: 4px;
-  font-size: 12.5px;
-  color: #a0a0a0;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--text-muted);
   line-height: 1.4;
 }
 
@@ -138,23 +302,23 @@
   flex: 0 0 auto;
   width: 32px;
   height: 32px;
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 1px solid rgba(255, 255, 255, 0.15);
+  border: 1px solid var(--border);
   background: rgba(255, 255, 255, 0.03);
-  color: #a0a0a0;
+  color: var(--text-muted);
   font-size: 20px;
   line-height: 1;
   cursor: pointer;
-  border-radius: 4px;
-  transition: all 0.2s ease;
+  border-radius: 8px;
+  transition: all 0.15s ease;
 }
 
 .jdm-close:hover {
-  border-color: #00e676;
-  color: #00e676;
-  background: rgba(0, 230, 118, 0.08);
+  border-color: rgba(255, 255, 255, 0.25);
+  color: var(--text-strong);
+  background: rgba(255, 255, 255, 0.08);
 }
 
 /* Modal Body */
@@ -163,14 +327,14 @@
   overflow-y: auto;
   padding: 22px 26px;
   scrollbar-width: thin;
-  scrollbar-color: rgba(0, 230, 118, 0.35) transparent;
+  scrollbar-color: rgba(255, 255, 255, 0.15) transparent;
 }
 
 .jdm-body::-webkit-scrollbar {
   width: 6px;
 }
 .jdm-body::-webkit-scrollbar-thumb {
-  background: rgba(0, 230, 118, 0.35);
+  background: rgba(255, 255, 255, 0.15);
   border-radius: 3px;
 }
 
@@ -181,8 +345,8 @@
   justify-content: flex-end;
   gap: 10px;
   padding: 16px 26px;
-  border-top: 1px dashed rgba(0, 230, 118, 0.22);
-  background: rgba(0, 0, 0, 0.4);
+  border-top: 1px solid var(--border-dim);
+  background: var(--surface-elevated);
   flex: 0 0 auto;
 }
 
@@ -194,7 +358,7 @@
   justify-content: center;
   padding: 48px 20px;
   gap: 14px;
-  color: #a0a0a0;
+  color: var(--text-soft);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 12px;
   letter-spacing: 0.06em;
@@ -202,7 +366,7 @@
 
 .jdm-loading i {
   font-size: 24px;
-  color: #00e676;
+  color: var(--accent);
   animation: jdmSpin 1s linear infinite;
 }
 
@@ -226,7 +390,7 @@
 .jdm-empty {
   text-align: center;
   padding: 40px 20px;
-  color: #666666;
+  color: var(--text-muted);
   font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 12px;
 }
@@ -246,16 +410,16 @@
   padding: 3px 8px;
   border-radius: 3px;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 10px;
+  font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.06em;
   text-transform: uppercase;
 }
 
 .jdm-badge-success {
-  background: rgba(0, 230, 118, 0.12);
-  color: #00e676;
-  border: 1px solid rgba(0, 230, 118, 0.35);
+  background: rgba(16, 185, 129, 0.12);
+  color: #34d399;
+  border: 1px solid rgba(16, 185, 129, 0.3);
 }
 
 .jdm-badge-warning {
@@ -278,7 +442,7 @@
 
 .jdm-badge-gray {
   background: rgba(255, 255, 255, 0.06);
-  color: #a0a0a0;
+  color: var(--text-soft);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -287,43 +451,43 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-  padding: 8px 16px;
-  border-radius: 4px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11.5px;
+  gap: 7px;
+  padding: 9px 16px;
+  border-radius: 8px;
+  font-size: 12.5px;
   font-weight: 600;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: all 0.15s ease;
   border: 1px solid transparent;
   text-decoration: none;
 }
 
 .jdm-btn-primary {
-  background: #00e676;
-  color: #000000;
-  border-color: #00e676;
-  font-weight: 700;
+  background: var(--accent-hover);
+  color: #ffffff;
+  border: none;
+  font-weight: 600;
+  box-shadow: none;
 }
 
 .jdm-btn-primary:hover {
-  background: #69f0ae;
-  border-color: #69f0ae;
-  box-shadow: 0 0 16px rgba(0, 230, 118, 0.4);
+  /* Fixed dark-safe green darker than --accent-dim so hover preserves WCAG AA contrast with white text in both themes */
+  background: #00713f;
+  border: none;
+  color: #ffffff;
+  box-shadow: none;
 }
 
 .jdm-btn-secondary {
   background: rgba(255, 255, 255, 0.04);
-  color: #e6f4ec;
-  border-color: rgba(255, 255, 255, 0.15);
+  color: var(--fg);
+  border-color: rgba(255, 255, 255, 0.14);
 }
 
 .jdm-btn-secondary:hover {
   background: rgba(255, 255, 255, 0.08);
-  border-color: #00e676;
-  color: #00e676;
+  border-color: rgba(255, 255, 255, 0.28);
+  color: var(--text-strong);
 }
 
 .jdm-btn-danger {
@@ -333,9 +497,9 @@
 }
 
 .jdm-btn-danger:hover {
-  background: #ef4444;
+  background: var(--danger);
   color: #ffffff;
-  box-shadow: 0 0 16px rgba(239, 68, 68, 0.4);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
 
 .jdm-btn:disabled {
@@ -350,19 +514,21 @@
 }
 
 .jdm-form-label {
-  display: block;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono, monospace);
   font-size: 11px;
   font-weight: 600;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
-  color: #a0a0a0;
+  letter-spacing: 0.06em;
+  color: var(--text-muted);
   margin-bottom: 6px;
 }
 
 .jdm-form-label span.req {
-  color: #ef4444;
-  margin-left: 3px;
+  color: var(--danger);
+  margin-left: 2px;
 }
 
 .jdm-input,
@@ -370,493 +536,32 @@
 .jdm-textarea {
   width: 100%;
   box-sizing: border-box;
-  background: #030604;
-  border: 1px solid #1a2920;
-  color: #e6f4ec;
-  padding: 9px 12px;
-  border-radius: 4px;
-  font-family: 'Space Grotesk', system-ui, sans-serif;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid var(--border);
+  color: var(--fg);
+  padding: 10px 14px;
+  border-radius: 8px;
+  font-family: var(--font-sans, 'Inter', system-ui, sans-serif);
   font-size: 13px;
-  transition: border-color 0.2s, box-shadow 0.2s;
+  transition: border-color 0.2s, box-shadow 0.2s, background 0.2s;
 }
 
 .jdm-input:focus,
 .jdm-select:focus,
 .jdm-textarea:focus {
   outline: none;
-  border-color: #00e676;
-  box-shadow: 0 0 0 2px rgba(0, 230, 118, 0.15);
+  background: rgba(255, 255, 255, 0.045);
+  border-color: rgba(255, 255, 255, 0.3);
+  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.08);
 }
 
 .jdm-select option {
-  background: #080d0b;
-  color: #e6f4ec;
+  background: var(--surface-input);
+  color: var(--fg);
 }
 
 .jdm-textarea {
   min-height: 85px;
   resize: vertical;
   line-height: 1.5;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   1. CONTRATO DIGITAL
-   ───────────────────────────────────────────────────────────── */
-.jdm-contract-meta {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.jdm-meta-box {
-  background: #030604;
-  border: 1px solid #14221a;
-  padding: 12px 14px;
-  border-radius: 4px;
-}
-
-.jdm-meta-label {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 10px;
-  text-transform: uppercase;
-  letter-spacing: 0.1em;
-  color: #666666;
-  margin-bottom: 4px;
-}
-
-.jdm-meta-value {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 13.5px;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.jdm-meta-value.accent {
-  color: #00e676;
-}
-
-.jdm-parties-grid {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 12px;
-  margin-bottom: 18px;
-}
-
-.jdm-party-card {
-  background: #050a07;
-  border: 1px solid #14221a;
-  border-left: 2px solid #00e676;
-  padding: 12px 14px;
-  border-radius: 4px;
-}
-
-.jdm-party-role {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 9.5px;
-  text-transform: uppercase;
-  letter-spacing: 0.12em;
-  color: #00e676;
-}
-
-.jdm-party-name {
-  font-size: 13.5px;
-  font-weight: 600;
-  color: #ffffff;
-  margin: 3px 0 6px;
-}
-
-.jdm-party-status {
-  font-size: 11px;
-  color: #a0a0a0;
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
-.jdm-clauses-container {
-  background: #030604;
-  border: 1px solid #14221a;
-  border-radius: 4px;
-  padding: 16px;
-  max-height: 240px;
-  overflow-y: auto;
-  font-size: 12.5px;
-  line-height: 1.6;
-  color: #c0d0c6;
-  margin-bottom: 18px;
-}
-
-.jdm-clause-item {
-  margin-bottom: 12px;
-  padding-bottom: 12px;
-  border-bottom: 1px dashed #14221a;
-}
-.jdm-clause-item:last-child {
-  margin-bottom: 0;
-  padding-bottom: 0;
-  border-bottom: none;
-}
-
-.jdm-sign-callout {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  background: rgba(0, 230, 118, 0.06);
-  border: 1px solid rgba(0, 230, 118, 0.3);
-  padding: 14px 18px;
-  border-radius: 4px;
-  flex-wrap: wrap;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   2. AVANCES & HISTORIAL
-   ───────────────────────────────────────────────────────────── */
-.jdm-progress-header {
-  background: #030604;
-  border: 1px solid #14221a;
-  padding: 14px 18px;
-  border-radius: 4px;
-  margin-bottom: 18px;
-}
-
-.jdm-progress-bar-bg {
-  width: 100%;
-  height: 8px;
-  background: #14221a;
-  border-radius: 4px;
-  overflow: hidden;
-  margin: 8px 0;
-}
-
-.jdm-progress-bar-fill {
-  height: 100%;
-  background: linear-gradient(90deg, #00c853, #00e676);
-  border-radius: 4px;
-  transition: width 0.3s ease;
-}
-
-.jdm-hitos-scroll {
-  display: flex;
-  gap: 8px;
-  overflow-x: auto;
-  padding-bottom: 8px;
-  margin-bottom: 18px;
-}
-
-.jdm-hito-pill {
-  flex: 0 0 auto;
-  padding: 8px 12px;
-  background: #050a07;
-  border: 1px solid #14221a;
-  border-radius: 4px;
-  font-size: 12px;
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.jdm-advances-feed {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.jdm-advance-card {
-  background: #030604;
-  border: 1px solid #14221a;
-  border-left: 3px solid #00e676;
-  padding: 14px 16px;
-  border-radius: 4px;
-}
-
-.jdm-advance-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: flex-start;
-  gap: 10px;
-  margin-bottom: 8px;
-}
-
-.jdm-advance-title {
-  font-size: 13px;
-  font-weight: 700;
-  color: #ffffff;
-}
-
-.jdm-advance-desc {
-  font-size: 12.5px;
-  color: #c0d0c6;
-  line-height: 1.55;
-  margin-bottom: 10px;
-  white-space: pre-wrap;
-}
-
-.jdm-advance-attachment {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 5px 10px;
-  background: rgba(255, 255, 255, 0.04);
-  border: 1px solid rgba(255, 255, 255, 0.12);
-  border-radius: 3px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 11px;
-  color: #00e676;
-  text-decoration: none;
-}
-.jdm-advance-attachment:hover {
-  background: rgba(0, 230, 118, 0.1);
-  border-color: #00e676;
-}
-
-.jdm-advance-feedback {
-  margin-top: 10px;
-  padding: 10px 12px;
-  background: rgba(245, 158, 11, 0.05);
-  border: 1px solid rgba(245, 158, 11, 0.2);
-  border-radius: 3px;
-  font-size: 12px;
-  color: #fbbf24;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   3. CALIFICAR EMPRESA
-   ───────────────────────────────────────────────────────────── */
-.jdm-rating-container {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  padding: 18px 0;
-  gap: 10px;
-}
-
-.jdm-stars-row {
-  display: flex;
-  gap: 8px;
-}
-
-.jdm-star-btn {
-  background: transparent;
-  border: none;
-  font-size: 28px;
-  color: #28392d;
-  cursor: pointer;
-  transition: transform 0.15s, color 0.15s;
-  padding: 0;
-}
-
-.jdm-star-btn:hover,
-.jdm-star-btn.is-active {
-  color: #00e676;
-  transform: scale(1.15);
-}
-
-.jdm-rating-caption {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 12px;
-  color: #a0a0a0;
-  letter-spacing: 0.05em;
-}
-
-.jdm-char-counter {
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 10px;
-  color: #666666;
-  text-align: right;
-  margin-top: 4px;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   4. DETALLE EMPRESA
-   ───────────────────────────────────────────────────────────── */
-.jdm-empresa-header {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding-bottom: 18px;
-  border-bottom: 1px dashed #14221a;
-  margin-bottom: 18px;
-}
-
-.jdm-empresa-avatar {
-  width: 54px;
-  height: 54px;
-  border-radius: 4px;
-  background: #00e676;
-  color: #000000;
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 22px;
-  font-weight: 700;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  flex: 0 0 auto;
-}
-
-.jdm-empresa-stats {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 10px;
-  margin-bottom: 18px;
-}
-
-.jdm-stat-card {
-  background: #030604;
-  border: 1px solid #14221a;
-  padding: 10px;
-  text-align: center;
-  border-radius: 4px;
-}
-
-.jdm-stat-value {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 16px;
-  font-weight: 700;
-  color: #00e676;
-}
-
-.jdm-stat-label {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9.5px;
-  text-transform: uppercase;
-  color: #666666;
-  margin-top: 3px;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   5. SALA DE DISPUTA
-   ───────────────────────────────────────────────────────────── */
-.jdm-disputa-summary {
-  background: #030604;
-  border: 1px solid #14221a;
-  padding: 14px 18px;
-  border-radius: 4px;
-  margin-bottom: 16px;
-}
-
-.jdm-disputa-chat {
-  background: #020403;
-  border: 1px solid #14221a;
-  border-radius: 4px;
-  height: 280px;
-  overflow-y: auto;
-  padding: 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 10px;
-  margin-bottom: 14px;
-}
-
-.jdm-chat-bubble {
-  max-width: 82%;
-  padding: 10px 14px;
-  border-radius: 4px;
-  font-size: 12.5px;
-  line-height: 1.5;
-  position: relative;
-}
-
-.jdm-bubble-own {
-  align-self: flex-end;
-  background: rgba(0, 230, 118, 0.12);
-  border: 1px solid rgba(0, 230, 118, 0.3);
-  color: #e6f4ec;
-}
-
-.jdm-bubble-other {
-  align-self: flex-start;
-  background: #080d0b;
-  border: 1px solid #1a2920;
-  color: #c0d0c6;
-}
-
-.jdm-bubble-admin {
-  align-self: center;
-  width: 90%;
-  background: rgba(245, 158, 11, 0.08);
-  border: 1px solid rgba(245, 158, 11, 0.3);
-  color: #fbbf24;
-}
-
-.jdm-bubble-header {
-  font-family: 'JetBrains Mono', monospace;
-  font-size: 9.5px;
-  color: #00e676;
-  margin-bottom: 4px;
-  display: flex;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.jdm-bubble-admin .jdm-bubble-header {
-  color: #fbbf24;
-}
-
-.jdm-disputa-composer {
-  display: flex;
-  gap: 8px;
-}
-
-.jdm-admin-resolution-box {
-  background: rgba(239, 68, 68, 0.05);
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  border-radius: 4px;
-  padding: 16px;
-  margin-top: 16px;
-}
-
-/* ─────────────────────────────────────────────────────────────
-   6. TOAST NOTIFICATION
-   ───────────────────────────────────────────────────────────── */
-.jdm-toast {
-  position: fixed;
-  left: 50%;
-  bottom: 24px;
-  z-index: 2500;
-  transform: translate(-50%, 20px);
-  max-width: calc(100vw - 32px);
-  padding: 12px 20px;
-  border: 1px solid #00e676;
-  background: rgba(8, 13, 11, 0.98);
-  color: #69f0ae;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 12px;
-  letter-spacing: 0.04em;
-  box-shadow: 0 0 24px rgba(0, 230, 118, 0.25);
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.2s ease, transform 0.2s ease;
-  border-radius: 4px;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.jdm-toast.is-visible {
-  opacity: 1;
-  transform: translate(-50%, 0);
-}
-
-@media (max-width: 640px) {
-  .jdm-modal {
-    padding: 10px;
-  }
-  .jdm-card {
-    max-height: 94vh;
-  }
-  .jdm-header {
-    padding: 16px 18px 12px;
-  }
-  .jdm-body {
-    padding: 16px 18px;
-  }
-  .jdm-parties-grid {
-    grid-template-columns: 1fr;
-  }
-  .jdm-empresa-stats {
-    grid-template-columns: repeat(2, 1fr);
-  }
 }

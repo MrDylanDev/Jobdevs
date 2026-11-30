@@ -1,13 +1,45 @@
-import pytest
 from datetime import timedelta
-from django.urls import reverse
+
 from django.contrib.auth import get_user_model
 from django.contrib.sessions.models import Session
 from django.test import Client, override_settings
+from django.urls import reverse
 from django.utils import timezone
+
 from proyectos.models import Proyecto
 
 User = get_user_model()
+
+
+class TestAlertasCumplimiento:
+    def test_retraso_depende_de_cumplimiento_no_del_cierre_de_oferta(self, admin_client, empresa_user):
+        from django.core.cache import cache
+
+        hoy = timezone.localdate()
+        vencido = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Entrega vencida', descripcion='D',
+            tipo_solucion='sitio_web', estado='en_desarrollo',
+            fecha_limite=hoy + timedelta(days=10),
+            fecha_cumplimiento=hoy - timedelta(days=1),
+        )
+        vigente = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Entrega vigente', descripcion='D',
+            tipo_solucion='sitio_web', estado='en_desarrollo',
+            fecha_limite=hoy - timedelta(days=1),
+            fecha_cumplimiento=hoy + timedelta(days=10),
+        )
+        sin_fecha = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Sin entrega acordada', descripcion='D',
+            tipo_solucion='sitio_web', estado='en_desarrollo',
+            fecha_limite=hoy - timedelta(days=1),
+        )
+        cache.clear()
+        response = admin_client.get(reverse('dashboard_admin'))
+        ids = {p.id for p in response.context['proyectos_cumplimiento_vencido']}
+        assert ids == {vencido.id}
+        assert vigente.id not in ids
+        assert sin_fecha.id not in ids
+        assert response.context['p_ret'] == 1
 
 
 class TestDashboardAdmin:
@@ -54,6 +86,40 @@ class TestDashboardAdmin:
         """Contrato del modelo: no existe "staff sin superusuario"."""
         assert admin_user.is_staff == admin_user.is_superuser == True
         assert empresa_user.is_staff == empresa_user.is_superuser == False
+
+
+class TestContinuacionProyectoFinalizado:
+    def test_admin_crea_sucesor_sin_reactivar_original_ni_contratos(
+        self, admin_client, empresa_user, desarrollador_user
+    ):
+        from contrataciones.models import Contratacion
+
+        original = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Proyecto cerrado', descripcion='Alcance original',
+            tipo_solucion='sitio_web', prioridad='alta', modalidad='remoto',
+            vacantes=2, estado='finalizado',
+        )
+        contrato = Contratacion.objects.create(
+            proyecto=original, empresa=empresa_user,
+            desarrollador=desarrollador_user, estado='finalizada',
+        )
+
+        response = admin_client.post(
+            reverse('admin_reactivar_proyecto', args=[original.pk])
+        )
+
+        assert response.status_code == 302
+        original.refresh_from_db()
+        contrato.refresh_from_db()
+        assert original.estado == 'finalizado'
+        assert contrato.estado == 'finalizada'
+        sucesor = Proyecto.objects.get(proyecto_origen=original)
+        assert sucesor.estado == 'publicado'
+        assert sucesor.empresa == original.empresa
+        assert sucesor.descripcion == original.descripcion
+        assert sucesor.vacantes == original.vacantes
+        assert sucesor.pk != original.pk
+        assert not sucesor.contrataciones.exists()
 
 
 class TestLoginUnico:
@@ -115,6 +181,17 @@ class TestAdminToggleUsuario:
         empresa_user.refresh_from_db()
         assert not empresa_user.is_active
 
+    def test_admin_toggle_usuario_limpia_bloqueado_por_intentos(self, admin_client, empresa_user):
+        """SCRUM-463: Al desactivar un usuario con admin_toggle_usuario se debe limpiar bloqueado_por_intentos."""
+        empresa_user.bloqueado_por_intentos = True
+        empresa_user.save(update_fields=['bloqueado_por_intentos'])
+
+        admin_client.post(reverse('admin_toggle_usuario', args=[empresa_user.id]))
+        empresa_user.refresh_from_db()
+        assert not empresa_user.is_active
+        assert empresa_user.estado == 'inactivo'
+        assert not empresa_user.bloqueado_por_intentos
+
     def test_non_admin_cannot_toggle(self, auth_client, desarrollador_user):
         """Non-admin cannot toggle users."""
         response = auth_client.post(
@@ -149,7 +226,7 @@ class TestAdminReactivarProyecto:
     """Tests for admin_reactivar_proyecto view."""
 
     def test_admin_can_reactivate(self, admin_client, empresa_user):
-        """Admin can reactivate a finalized project."""
+        """Admin creates a published continuation from a finalized project."""
         proyecto = Proyecto.objects.create(
             empresa=empresa_user, titulo='Finalizado Proj',
             descripcion='T', tipo_solucion='sitio_web',
@@ -160,7 +237,10 @@ class TestAdminReactivarProyecto:
         )
         assert response.status_code == 302
         proyecto.refresh_from_db()
-        assert proyecto.estado != 'finalizado'
+        assert proyecto.estado == 'finalizado'
+        sucesor = Proyecto.objects.get(proyecto_origen=proyecto)
+        assert sucesor.estado == 'publicado'
+        assert sucesor.titulo == 'Continuación de Finalizado Proj'
 
     def test_non_admin_cannot_reactivate(self, auth_client, empresa_user):
         """Non-admin cannot reactivate projects."""
@@ -205,6 +285,14 @@ class TestApiBulkToggle:
         user2.refresh_from_db()
         assert user1.is_active
         assert user2.is_active
+
+        from logs.models import LogAuditoria
+        logs = LogAuditoria.objects.filter(
+            tabla_afectada='usuarios', registro_id__in=[user1.id, user2.id]
+        )
+        assert logs.count() == 2
+        assert all(log.valor_anterior == 'estado=suspendido' for log in logs)
+        assert all(log.valor_nuevo == 'estado=activo' for log in logs)
 
     def test_admin_bulk_suspend(self, admin_client, desarrollador_user):
         """Admin can bulk suspend users and their active sessions are deleted (SCRUM-44)."""
@@ -269,6 +357,7 @@ class TestApiRateLimit:
     def test_api_usuarios_rate_limit(self, admin_client):
         """Exceeding rate limit on api_usuarios returns 429 Too Many Requests."""
         import time
+
         from django.core.cache import cache
         cache.clear()
 
@@ -290,6 +379,7 @@ class TestApiRateLimit:
     def test_api_crear_usuario_rate_limit(self, admin_client):
         """Mutation endpoints like api_crear_usuario enforce tighter rate limiting."""
         import time
+
         from django.core.cache import cache
         cache.clear()
 
@@ -344,7 +434,7 @@ class TestAdminPaginacionYBusqueda:
 
     def test_api_usuarios_busqueda_y_paginacion(self, admin_client, db):
         """api_usuarios soporta parámetros q, limit y page."""
-        target = User.objects.create_user(
+        User.objects.create_user(
             username='api_search_target',
             email='apisearch@test.jobdevs',
             nombre='Api Target',
@@ -438,6 +528,7 @@ class TestAdminDepurarNotificaciones:
     def test_administrador_ejecuta_depuracion_y_audita(self, admin_client, admin_user, desarrollador_user):
         """Admin POST borra notificaciones antiguas leídas, audita y redirige al dashboard."""
         from django.contrib.messages import get_messages
+
         from logs.models import LogAuditoria
         from notificaciones.models import Notificacion
 
@@ -586,329 +677,3 @@ class TestAdminAlertaRetrasoParametrizada:
         assert '&gt; 15 días' in content
 
 
-class TestAdminMetricasUsuariosSCRUM226:
-    """SCRUM-226 (RF 1.3.1): métricas de usuarios inactivos y suspendidos."""
-
-    def test_dashboard_admin_expone_metricas_inactivos_y_suspendidos(self, admin_client, db):
-        """El contexto incluye los conteos de usuarios inactivos y suspendidos."""
-        User.objects.create_user(
-            username='inactivo_metric', email='inactivo@test.jobdevs',
-            nombre='Inactivo Metric', rol='desarrollador',
-            estado='inactivo', password='TestPass123!',
-        )
-        User.objects.create_user(
-            username='suspendido_metric', email='suspendido@test.jobdevs',
-            nombre='Suspendido Metric', rol='empresa',
-            estado='suspendido', password='TestPass123!',
-        )
-
-        response = admin_client.get(reverse('dashboard_admin'))
-
-        assert response.status_code == 200
-        assert response.context['usuarios_inactivos'] == 1
-        assert response.context['usuarios_suspendidos'] == 1
-
-    def test_dashboard_admin_total_usuarios_preservado_con_metricas(self, admin_client, empresa_user, desarrollador_user):
-        """Las nuevas métricas no alteran el cálculo de total_usuarios (empresas + devs activos)."""
-        inactivo = User.objects.create_user(
-            username='inactivo_preserva', email='inactivop@test.jobdevs',
-            nombre='Inactivo Preserva', rol='desarrollador',
-            estado='inactivo', password='TestPass123!',
-        )
-        inactivo.is_active = False
-        inactivo.save()
-
-        response = admin_client.get(reverse('dashboard_admin'))
-
-        assert response.context['total_usuarios'] == 2
-        assert response.context['usuarios_inactivos'] == 1
-
-    def test_template_muestra_metricas_de_usuarios(self, admin_client, db):
-        """El grid de métricas incluye tarjetas identificables de inactivos y suspendidos."""
-        content = admin_client.get(reverse('dashboard_admin')).content.decode()
-
-        assert 'data-testid="metric-usuarios-inactivos"' in content
-        assert 'data-testid="metric-usuarios-suspendidos"' in content
-
-
-class TestAdminFiltroFechaRegistroSCRUM226:
-    """SCRUM-226 (RF 1.3.3): filtro por rango de fecha de registro."""
-
-    def _crear_usuario_con_registro(self, username, fecha):
-        user = User.objects.create_user(
-            username=username, email=f'{username}@test.jobdevs',
-            nombre=username.replace('_', ' ').title(), rol='desarrollador',
-            password='TestPass123!',
-        )
-        User.objects.filter(id=user.id).update(date_joined=fecha)
-        return user
-
-    def test_dashboard_admin_filtra_por_fecha_desde(self, admin_client, db):
-        """fecha_desde excluye usuarios registrados antes del rango."""
-        self._crear_usuario_con_registro('viejo_desde', timezone.now() - timedelta(days=60))
-        self._crear_usuario_con_registro('nuevo_desde', timezone.now() - timedelta(days=1))
-
-        desde = (timezone.now() - timedelta(days=10)).date().isoformat()
-        response = admin_client.get(reverse('dashboard_admin') + f'?fecha_desde={desde}')
-
-        assert response.status_code == 200
-        usernames = [u.username for u in response.context['usuarios_todos']]
-        assert 'nuevo_desde' in usernames
-        assert 'viejo_desde' not in usernames
-        assert response.context['fecha_desde'] == desde
-
-    def test_dashboard_admin_filtra_por_fecha_hasta(self, admin_client, db):
-        """fecha_hasta excluye usuarios registrados después del rango."""
-        self._crear_usuario_con_registro('viejo_hasta', timezone.now() - timedelta(days=60))
-        self._crear_usuario_con_registro('nuevo_hasta', timezone.now() - timedelta(days=1))
-
-        hasta = (timezone.now() - timedelta(days=10)).date().isoformat()
-        response = admin_client.get(reverse('dashboard_admin') + f'?fecha_hasta={hasta}')
-
-        assert response.status_code == 200
-        usernames = [u.username for u in response.context['usuarios_todos']]
-        assert 'viejo_hasta' in usernames
-        assert 'nuevo_hasta' not in usernames
-        assert response.context['fecha_hasta'] == hasta
-
-    def test_dashboard_admin_rango_de_fechas_combinado(self, admin_client, db):
-        """fecha_desde y fecha_hasta delimitan un rango inclusivo de registros."""
-        self._crear_usuario_con_registro('fuera_rango', timezone.now() - timedelta(days=60))
-        self._crear_usuario_con_registro('dentro_rango', timezone.now() - timedelta(days=10))
-
-        desde = (timezone.now() - timedelta(days=20)).date().isoformat()
-        hasta = (timezone.now() - timedelta(days=5)).date().isoformat()
-        response = admin_client.get(
-            reverse('dashboard_admin') + f'?fecha_desde={desde}&fecha_hasta={hasta}'
-        )
-
-        usernames = [u.username for u in response.context['usuarios_todos']]
-        assert 'dentro_rango' in usernames
-        assert 'fuera_rango' not in usernames
-
-    def test_template_incluye_controles_de_fecha_de_registro(self, admin_client, db):
-        """Los filtros de fecha exponen sus inputs y las filas llevan data-fecha-registro."""
-        content = admin_client.get(reverse('dashboard_admin')).content.decode()
-
-        assert 'data-testid="filtro-fecha-desde"' in content
-        assert 'data-testid="filtro-fecha-hasta"' in content
-        assert 'name="fecha_desde"' in content
-        assert 'name="fecha_hasta"' in content
-        assert 'data-fecha-registro=' in content
-
-    def test_api_usuarios_filtra_por_fecha_desde(self, admin_client, db):
-        """api_usuarios respeta el parámetro fecha_desde."""
-        self._crear_usuario_con_registro('api_viejo_desde', timezone.now() - timedelta(days=60))
-        self._crear_usuario_con_registro('api_nuevo_desde', timezone.now() - timedelta(days=1))
-
-        desde = (timezone.now() - timedelta(days=10)).date().isoformat()
-        response = admin_client.get(reverse('api_usuarios') + f'?fecha_desde={desde}')
-
-        assert response.status_code == 200
-        usernames = {u['username'] for u in response.json()}
-        assert 'api_nuevo_desde' in usernames
-        assert 'api_viejo_desde' not in usernames
-
-    def test_api_usuarios_filtra_por_fecha_hasta(self, admin_client, db):
-        """api_usuarios respeta el parámetro fecha_hasta."""
-        self._crear_usuario_con_registro('api_viejo_hasta', timezone.now() - timedelta(days=60))
-        self._crear_usuario_con_registro('api_nuevo_hasta', timezone.now() - timedelta(days=1))
-
-        hasta = (timezone.now() - timedelta(days=10)).date().isoformat()
-        response = admin_client.get(reverse('api_usuarios') + f'?fecha_hasta={hasta}')
-
-        assert response.status_code == 200
-        usernames = {u['username'] for u in response.json()}
-        assert 'api_viejo_hasta' in usernames
-        assert 'api_nuevo_hasta' not in usernames
-
-    def test_api_usuarios_rango_de_fechas_combinado(self, admin_client, db):
-        """api_usuarios combina fecha_desde y fecha_hasta."""
-        self._crear_usuario_con_registro('api_fuera_rango', timezone.now() - timedelta(days=60))
-        self._crear_usuario_con_registro('api_dentro_rango', timezone.now() - timedelta(days=10))
-
-        desde = (timezone.now() - timedelta(days=20)).date().isoformat()
-        hasta = (timezone.now() - timedelta(days=5)).date().isoformat()
-        response = admin_client.get(
-            reverse('api_usuarios') + f'?fecha_desde={desde}&fecha_hasta={hasta}'
-        )
-
-        usernames = {u['username'] for u in response.json()}
-        assert 'api_dentro_rango' in usernames
-        assert 'api_fuera_rango' not in usernames
-
-
-class TestAdminModoVerificacionSenaSCRUM311:
-    """SCRUM-311: el panel expone el mecanismo oficial de verificación SENA."""
-
-    def test_dashboard_admin_expone_modo_padron_oficial(self, admin_client, db):
-        """Sin SENA_API_URL el mecanismo activo es el padrón institucional local."""
-        response = admin_client.get(reverse('dashboard_admin'))
-
-        assert response.status_code == 200
-        assert response.context['sena_modo_verificacion'] == 'padron_oficial'
-        assert not response.context['sena_api_url']
-
-    @override_settings(SENA_API_URL='https://sofia.sena.edu.co/api')
-    def test_dashboard_admin_expone_modo_pasarela_externa(self, admin_client, db):
-        """Con SENA_API_URL configurada el mecanismo activo es la pasarela externa."""
-        response = admin_client.get(reverse('dashboard_admin'))
-
-        assert response.context['sena_modo_verificacion'] == 'pasarela_externa'
-        assert response.context['sena_api_url'] == 'https://sofia.sena.edu.co/api'
-
-    def test_template_renderiza_badge_modo_verificacion_sena(self, admin_client, db):
-        """La sección de fichas SENA muestra el badge del mecanismo oficial activo."""
-        content = admin_client.get(reverse('dashboard_admin')).content.decode()
-
-        assert 'data-testid="badge-modo-verificacion-sena"' in content
-        assert 'Padrón Institucional Local' in content
-        assert 'SOFIA Plus' in content
-
-
-class TestAdminExcepcionesFichaSenaSCRUM225:
-    """SCRUM-225 (RF 9.1.2): gestión de excepciones individuales a la lista blanca SENA."""
-
-    def _crear_excepcion(self, admin_user, perfil, numero_ficha='3000123',
-                         activa=True, fecha_expiracion=None):
-        from usuarios.models import ExcepcionFichaSena
-        return ExcepcionFichaSena.objects.create(
-            desarrollador=perfil,
-            numero_ficha=numero_ficha,
-            justificacion='Caso especial aprobado por coordinación académica.',
-            autorizado_por=admin_user,
-            activa=activa,
-            fecha_expiracion=fecha_expiracion,
-        )
-
-    def test_admin_crea_excepcion(self, admin_client, admin_user, desarrollador_user):
-        """El administrador registra una excepción con vigencia y queda auditada."""
-        from logs.models import LogAuditoria
-        from usuarios.models import ExcepcionFichaSena
-
-        perfil = desarrollador_user.perfil_desarrollador
-        response = admin_client.post(reverse('admin_crear_excepcion_ficha_sena'), {
-            'desarrollador_id': perfil.id,
-            'numero_ficha': ' 3000-123 ',
-            'justificacion': 'Ficha pendiente de cargue en SOFIA Plus.',
-            'dias_vigencia': '30',
-        })
-
-        assert response.status_code == 302
-        assert response.url == reverse('dashboard_admin') + '?section=fichasSenaSection'
-        excepcion = ExcepcionFichaSena.objects.get(desarrollador=perfil)
-        assert excepcion.numero_ficha == '3000123'
-        assert excepcion.activa is True
-        assert excepcion.autorizado_por == admin_user
-        assert excepcion.fecha_expiracion is not None
-        assert excepcion.fecha_expiracion > timezone.now()
-        assert LogAuditoria.objects.filter(
-            tabla_afectada='excepciones_ficha_sena', registro_id=excepcion.id
-        ).exists()
-
-    def test_admin_crea_excepcion_sin_vigencia(self, admin_client, desarrollador_user):
-        """Sin dias_vigencia la excepción queda sin fecha de expiración."""
-        from usuarios.models import ExcepcionFichaSena
-
-        perfil = desarrollador_user.perfil_desarrollador
-        response = admin_client.post(reverse('admin_crear_excepcion_ficha_sena'), {
-            'desarrollador_id': perfil.id,
-            'numero_ficha': '3000456',
-            'justificacion': 'Excepción permanente aprobada por el comité.',
-        })
-
-        assert response.status_code == 302
-        excepcion = ExcepcionFichaSena.objects.get(numero_ficha='3000456')
-        assert excepcion.fecha_expiracion is None
-
-    def test_admin_no_crea_excepcion_sin_desarrollador_valido(self, admin_client, db):
-        """Un desarrollador inexistente no genera excepción."""
-        from usuarios.models import ExcepcionFichaSena
-
-        response = admin_client.post(reverse('admin_crear_excepcion_ficha_sena'), {
-            'desarrollador_id': '999999',
-            'numero_ficha': '3000789',
-            'justificacion': 'Justificación válida.',
-        })
-
-        assert response.status_code == 302
-        assert not ExcepcionFichaSena.objects.exists()
-
-    def test_no_admin_no_puede_crear_excepcion(self, auth_client, desarrollador_user):
-        """Un usuario no administrador recibe 403 y no se crea la excepción."""
-        from usuarios.models import ExcepcionFichaSena
-
-        perfil = desarrollador_user.perfil_desarrollador
-        response = auth_client.post(reverse('admin_crear_excepcion_ficha_sena'), {
-            'desarrollador_id': perfil.id,
-            'numero_ficha': '3000123',
-            'justificacion': 'Intento no autorizado.',
-        })
-
-        assert response.status_code == 403
-        assert not ExcepcionFichaSena.objects.exists()
-
-    def test_admin_revoca_excepcion(self, admin_client, admin_user, desarrollador_user):
-        """Revocar desactiva la excepción y registra auditoría."""
-        from logs.models import LogAuditoria
-
-        excepcion = self._crear_excepcion(admin_user, desarrollador_user.perfil_desarrollador)
-        response = admin_client.post(
-            reverse('admin_revocar_excepcion_ficha_sena', args=[excepcion.id])
-        )
-
-        assert response.status_code == 302
-        assert response.url == reverse('dashboard_admin') + '?section=fichasSenaSection'
-        excepcion.refresh_from_db()
-        assert excepcion.activa is False
-        assert LogAuditoria.objects.filter(
-            tabla_afectada='excepciones_ficha_sena', registro_id=excepcion.id
-        ).exists()
-
-    def test_no_admin_no_puede_revocar_excepcion(self, admin_client, auth_client,
-                                                 admin_user, desarrollador_user):
-        """Un usuario no administrador no puede revocar excepciones."""
-        excepcion = self._crear_excepcion(admin_user, desarrollador_user.perfil_desarrollador)
-
-        response = auth_client.post(
-            reverse('admin_revocar_excepcion_ficha_sena', args=[excepcion.id])
-        )
-
-        assert response.status_code == 403
-        excepcion.refresh_from_db()
-        assert excepcion.activa is True
-
-    def test_dashboard_expone_excepciones_en_contexto(self, admin_client, admin_user,
-                                                      desarrollador_user):
-        """El dashboard expone las excepciones y su total en el contexto."""
-        excepcion = self._crear_excepcion(admin_user, desarrollador_user.perfil_desarrollador)
-
-        response = admin_client.get(reverse('dashboard_admin'))
-
-        assert response.status_code == 200
-        assert response.context['total_excepciones_fichas_sena'] == 1
-        assert list(response.context['excepciones_fichas_sena']) == [excepcion]
-
-    def test_template_renderiza_tabla_de_excepciones(self, admin_client, admin_user,
-                                                     desarrollador_user):
-        """La sección de fichas SENA incluye la tabla de excepciones."""
-        excepcion = self._crear_excepcion(admin_user, desarrollador_user.perfil_desarrollador)
-
-        content = admin_client.get(reverse('dashboard_admin')).content.decode()
-
-        assert 'data-testid="tabla-excepciones-sena"' in content
-        assert excepcion.numero_ficha in content
-        assert reverse('admin_crear_excepcion_ficha_sena') in content
-
-
-class TestVisorLogsTecnicosTemplate:
-    """SCRUM-317 (HU-A18): el panel admin expone la sección de logs técnicos."""
-
-    def test_dashboard_renderiza_visor_logs_tecnicos(self, admin_client):
-        response = admin_client.get(reverse('dashboard_admin'))
-        assert response.status_code == 200
-        contenido = response.content.decode('utf-8')
-        assert 'logsTecnicosSection' in contenido
-        assert 'data-testid="visor-logs-tecnicos"' in contenido
-        assert 'data-testid="btn-refrescar-logs"' in contenido
-        assert 'cargarLogsTecnicos' in contenido

@@ -1,28 +1,32 @@
-from datetime import timedelta
 import hashlib
 import logging
 import secrets
+from datetime import timedelta
 from urllib.parse import quote
 
-from django.conf import settings
 from django.contrib import messages
 from django.contrib.auth import authenticate, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.core.mail import send_mail
-from django.db.models import Q
 from django.http import JsonResponse
 from django.shortcuts import redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_http_methods
+
+from config.http import es_htmx as es_htmx_request
+from config.http import espera_json
 
 logger = logging.getLogger(__name__)
 
+from ..decorators import api_ratelimit
 from ..models import Usuario
+from ..services_auth import limpiar_intentos_login, registrar_intento_fallido_login
 from ..utils import invalidar_sesiones_activas_usuario
 
 
+@api_ratelimit(max_requests=20, window_seconds=60, methods=('POST',))
 def login_view(request):
     if request.method == 'POST':
         identificador = (request.POST.get('email') or request.POST.get('username') or '').strip()
@@ -43,12 +47,10 @@ def login_view(request):
                 return redirect('inicio')
 
             # Login exitoso: Resetear intentos fallidos si tenía alguno
-            if user.intentos_fallidos > 0 or getattr(user, 'bloqueado_por_intentos', False):
-                user.intentos_fallidos = 0
-                user.bloqueado_por_intentos = False
-                user.save(update_fields=['intentos_fallidos', 'bloqueado_por_intentos'])
+            limpiar_intentos_login(user)
 
             login(request, user)
+            request.session.cycle_key()
 
             # Si hay next y es admin, redirigir solo si el host/esquema es seguro y permitido
             next_url = request.POST.get('next', '')
@@ -71,20 +73,7 @@ def login_view(request):
         # authenticate() ejecutó exactamente un ciclo criptográfico (hasher real o dummy).
         # Si el usuario existe en DB, incrementamos intentos fallidos y bloqueamos al llegar a 5,
         # pero NUNCA exponemos la existencia de la cuenta ni el conteo en el mensaje de error.
-        user_to_check = Usuario.objects.filter(
-            Q(email__iexact=identificador) | Q(username__iexact=identificador)
-        ).first()
-        if user_to_check:
-            user_to_check.intentos_fallidos += 1
-            if user_to_check.intentos_fallidos >= 5:
-                # Solo marcar bloqueado_por_intentos si la cuenta no estaba ya suspendida administrativamente
-                if user_to_check.estado not in ('suspendido', 'inactivo'):
-                    user_to_check.bloqueado_por_intentos = True
-                user_to_check.estado = 'suspendido'
-                user_to_check.is_active = False  # Bloquear a nivel Django
-                user_to_check.save(update_fields=['intentos_fallidos', 'estado', 'is_active', 'bloqueado_por_intentos'])
-            else:
-                user_to_check.save(update_fields=['intentos_fallidos'])
+        registrar_intento_fallido_login(identificador)
 
         messages.error(request, "Correo o contraseña incorrectos.")
         return redirect('inicio')
@@ -96,9 +85,8 @@ def login_view(request):
         return redirect(f'/?login=1&next={quote(next_url, safe="/")}')
     return redirect('/?login=1')
 
-from django.views.decorators.http import require_http_methods
 
-@require_http_methods(["GET", "POST"])
+@require_http_methods(["POST"])
 def logout_view(request):
     logout(request)
     return redirect('inicio')
@@ -113,9 +101,25 @@ def api_sesion(request):
         )
     return JsonResponse({'ok': True, 'usuario_id': request.user.id})
 
+
+@api_ratelimit(max_requests=10, window_seconds=60, methods=('POST',))
 def recuperar_view(request):
     if request.method == 'POST':
+        quiere_json = espera_json(request, allow_format_param=True)
+        es_htmx = es_htmx_request(request, allow_format_param=True)
+
         email = (request.POST.get('email') or '').strip()
+        if es_htmx and not email:
+            return render(
+                request,
+                'publico/partials/_recuperar_respuesta.html',
+                {
+                    'ok': False,
+                    'es_error': True,
+                    'mensaje': 'Por favor, ingresa un correo electrónico válido.',
+                },
+            )
+
         try:
             usuario = Usuario.objects.get(email=email)
             token = secrets.token_urlsafe(32)
@@ -136,34 +140,27 @@ def recuperar_view(request):
                 },
                 'reset_url': enlace,
             }
-            try:
-                from notificaciones.tasks import enviar_email_transaccional_task
-                enviar_email_transaccional_task.delay(
-                    asunto='Restablecer tu contraseña en JobDevs',
-                    template_name='emails/recuperar_password.html',
-                    contexto=contexto,
-                    destinatarios=[email],
-                )
-            except Exception as exc:
-                logger.warning("Fallo al despachar correo por Celery (%s). Enviando síncronamente.", exc)
-                from django.core.mail import EmailMultiAlternatives
-                from django.template.loader import render_to_string
-                from django.utils.html import strip_tags
-                html_content = render_to_string('emails/recuperar_password.html', contexto)
-                msg = EmailMultiAlternatives(
-                    subject='Restablecer tu contraseña en JobDevs',
-                    body=strip_tags(html_content),
-                    from_email=getattr(settings, 'DEFAULT_FROM_EMAIL', 'JobDevs <noreply@jobdevs.edu.co>'),
-                    to=[email],
-                )
-                msg.attach_alternative(html_content, "text/html")
-                msg.send(fail_silently=True)
+            from notificaciones.tasks import despachar_email_transaccional
+
+            despachar_email_transaccional(
+                asunto='Restablecer tu contraseña en JobDevs',
+                template_name='emails/recuperar_password.html',
+                contexto=contexto,
+                destinatarios=[email],
+                fallback_sincrono=True,
+            )
         except Usuario.DoesNotExist:
             pass # No revelamos si el email existe o no por seguridad
 
         mensaje_exito = "Si el correo electrónico existe en nuestra base de datos, recibirás instrucciones para restablecer tu contraseña."
-        if request.headers.get('x-requested-with') == 'XMLHttpRequest' or 'application/json' in request.headers.get('accept', ''):
+        if quiere_json:
             return JsonResponse({'ok': True, 'mensaje': mensaje_exito})
+        if es_htmx:
+            return render(
+                request,
+                'publico/partials/_recuperar_respuesta.html',
+                {'ok': True, 'es_error': False, 'mensaje': mensaje_exito},
+            )
 
         messages.success(request, mensaje_exito)
         return redirect('/?login=1')

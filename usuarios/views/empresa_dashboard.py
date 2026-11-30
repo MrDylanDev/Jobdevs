@@ -1,20 +1,34 @@
+import json
 from datetime import timedelta
 
-from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse
 from django.contrib.auth.decorators import login_required
-from django.db.models import Avg, Q, Count, Prefetch
+from django.db.models import Count, Prefetch, Q
+from django.http import JsonResponse
+from django.shortcuts import get_object_or_404, render
 from django.utils import timezone
-from ..models import Usuario, PerfilEmpresa
-from ..decorators import requiere_usuario_activo
-from ..utils import get_admin_id
-from proyectos.models import Proyecto, Valoracion, CategoriaSolucion
-from postulaciones.models import Postulacion
+
+from avances.models import Avance
+from config.http import es_htmx as es_htmx_request
+from config.http import espera_json
 from contrataciones.models import Contratacion, ContratoDigital
+from contrataciones.services import datos_dashboard_cancelaciones
 from disputas.services import datos_dashboard_disputas
 from mensajes.models import Mensaje
-from ._helpers import get_notificaciones_context
+from postulaciones.models import Postulacion
+from proyectos.models import CategoriaSolucion, Entregable, Proyecto, Valoracion
 
+from ..decorators import requiere_rol, requiere_usuario_activo
+from ..models import PerfilEmpresa, Usuario
+from ..utils import get_admin_id
+from ._helpers import get_notificaciones_context
+from .empresa_analytics import (
+    build_escrow_metrics,
+    build_ledger_analytics,
+    build_stack_breakdown,
+)
+from .empresa_analytics import (
+    build_inicio_activity_series as _build_inicio_activity_series,
+)
 
 # SCRUM-228 (RF 2.2.1): estados que representan proyectos fuera del ciclo activo.
 ESTADOS_HISTORIAL = ('finalizado', 'rechazado', 'inactivo', 'en_disputa')
@@ -22,14 +36,38 @@ ESTADOS_HISTORIAL = ('finalizado', 'rechazado', 'inactivo', 'en_disputa')
 
 @login_required
 @requiere_usuario_activo
+@requiere_rol('empresa', json_response=True, error_message='No autorizado')
+def api_inicio_actividad_empresa(request):
+    """Devuelve las series diarias reales de #inicio para actualización en vivo."""
+    return JsonResponse(_build_inicio_activity_series(request.user))
+
+
+@login_required
+@requiere_usuario_activo
+@requiere_rol('empresa')
 def dashboard_empresa(request):
-    if request.user.rol != 'empresa': return redirect('inicio')
     
-    p_pub = Proyecto.objects.filter(empresa=request.user, estado='publicado').count()
-    p_act = Proyecto.objects.filter(empresa=request.user, estado='en_desarrollo').count()
-    dev_con = Contratacion.objects.filter(empresa=request.user, estado='activa').count()
-    ha_publicado = Proyecto.objects.filter(empresa=request.user).exists()
-    ha_contratado = Contratacion.objects.filter(empresa=request.user).exists()
+    hoy = timezone.localdate()
+    resumen_proyectos = Proyecto.objects.filter(empresa=request.user).aggregate(
+        total=Count('id', distinct=True),
+        activos=Count('id', filter=Q(estado='en_desarrollo'), distinct=True),
+        postulaciones_pendientes=Count(
+            'postulaciones',
+            filter=Q(
+                postulaciones__estado='pendiente',
+                estado__in=['publicado', 'en_desarrollo'],
+            ),
+        ),
+    )
+    resumen_contratos = Contratacion.objects.filter(empresa=request.user).aggregate(
+        total=Count('id'),
+        activos=Count('id', filter=Q(estado='activa')),
+    )
+    p_act = resumen_proyectos['activos']
+    dev_con = resumen_contratos['activos']
+    ha_publicado = resumen_proyectos['total'] > 0
+    ha_contratado = resumen_contratos['total'] > 0
+    post_pen = resumen_proyectos['postulaciones_pendientes']
 
     en_desarrollo_qs = Proyecto.objects.filter(
         empresa=request.user, estado__in=['en_desarrollo', 'en_revision']
@@ -39,7 +77,10 @@ def dashboard_empresa(request):
     ).prefetch_related(
         Prefetch('contrataciones',
             queryset=Contratacion.objects.filter(estado='activa').select_related('desarrollador'),
-            to_attr='contratos_activos')
+            to_attr='contratos_activos'),
+        Prefetch('entregables',
+            queryset=Entregable.objects.order_by('fecha_creacion'),
+            to_attr='lista_hitos'),
     )
     # RNF-10: precarga los conteos de postulaciones 'en_negociacion' en una
     # sola query en lugar de una consulta por proyecto (evita N+1).
@@ -50,28 +91,115 @@ def dashboard_empresa(request):
             estado='en_negociacion',
         ).values('proyecto_id').annotate(c=Count('id')).values_list('proyecto_id', 'c')
     )
+    avances_pendientes = list(
+        Avance.objects.filter(
+            proyecto_id__in=[p.id for p in en_desarrollo_list],
+            estado='pendiente'
+        ).select_related('desarrollador', 'entregable', 'proyecto').order_by('-fecha_hora')
+    )
+    avances_pendientes_revision = [
+        {
+            'id': a.id,
+            'proyecto_id': a.proyecto_id,
+            'proyecto_titulo': a.proyecto.titulo if a.proyecto else '',
+            'entregable_id': a.entregable_id,
+            'entregable_titulo': a.entregable.titulo if a.entregable else '',
+            'desarrollador_nombre': (a.desarrollador.nombre or a.desarrollador.username) if a.desarrollador else '',
+            'descripcion': a.descripcion,
+            'archivo_url': a.archivo_url,
+            'archivo_adjunto': a.archivo_adjunto.url if a.archivo_adjunto else None,
+            'fecha_hora': a.fecha_hora,
+        }
+        for a in avances_pendientes
+    ]
+    total_avances_pendientes = len(avances_pendientes_revision)
+    avances_map = {}
+    for a in avances_pendientes:
+        if a.proyecto_id not in avances_map:
+            avances_map[a.proyecto_id] = a
+
     en_desarrollo_v = []
     for p in en_desarrollo_list:
         dev_ids = [c.desarrollador_id for c in p.contratos_activos]
         dev_nombres = ', '.join([c.desarrollador.nombre for c in p.contratos_activos])
         cupos_comprometidos = len(dev_ids) + negociacion_counts.get(p.id, 0)
         vacantes_disponibles = max(0, p.vacantes - cupos_comprometidos) if p.estado == 'en_desarrollo' else 0
+        ap = avances_map.get(p.id)
         en_desarrollo_v.append({
             'proyecto_id': p.id,
             'titulo': p.titulo,
             'desarrolladores': dev_nombres,
             'hitos_completados': p.hitos_completados,
             'hitos_totales': p.hitos_totales,
+            'lista_hitos': [
+                {
+                    'id': h.id,
+                    'titulo': h.titulo,
+                    'estado': h.estado,
+                    'descripcion': h.descripcion,
+                }
+                for h in getattr(p, 'lista_hitos', [])
+            ],
+            'avance_pendiente': {
+                'id': ap.id,
+                'entregable_titulo': ap.entregable.titulo if ap.entregable else '',
+                'desarrollador_nombre': ap.desarrollador.nombre if ap.desarrollador else '',
+                'descripcion': ap.descripcion,
+                'archivo_url': ap.archivo_url,
+                'archivo_adjunto': ap.archivo_adjunto.url if ap.archivo_adjunto else None,
+                'fecha_hora': ap.fecha_hora,
+            } if ap else None,
             'ultimo_avance': None,
-            'fecha_fin': p.fecha_limite,
+            'fecha_fin': p.fecha_cumplimiento,
+            'cumplimiento_vencido': bool(
+                p.fecha_cumplimiento and p.fecha_cumplimiento < timezone.localdate()
+            ),
             'estado': p.estado,
             'ids': ','.join(map(str, dev_ids)),
             'primer_dev_id': dev_ids[0] if dev_ids else None,
             'num_desarrolladores': len(dev_ids),
+            'permite_edicion_basica': not dev_ids,
             'vacantes_totales': p.vacantes,
             'vacantes_disponibles': vacantes_disponibles,
         })
-    perfil, _ = PerfilEmpresa.objects.get_or_create(usuario=request.user)
+
+    # Información de próxima entrega técnica y roadmap por proyecto (Command Center)
+    proyectos_roadmap = []
+    for idx, p in enumerate(en_desarrollo_v):
+        hito_activo = None
+        for h in p.get('lista_hitos', []):
+            if h['estado'] in ('en_revision', 'pendiente'):
+                hito_activo = h
+                break
+
+        dias_restantes = None
+        if p.get('fecha_fin'):
+            dias_restantes = (p['fecha_fin'] - hoy).days
+
+        pct = round(p['hitos_completados'] / p['hitos_totales'] * 100) if p['hitos_totales'] > 0 else 0
+
+        proyectos_roadmap.append({
+            'proyecto_id': p['proyecto_id'],
+            'titulo': p['titulo'],
+            'hitos_completados': p['hitos_completados'],
+            'hitos_totales': p['hitos_totales'],
+            'porcentaje': pct,
+            'dias_restantes': dias_restantes,
+            'vencido': dias_restantes is not None and dias_restantes < 0,
+            'hito_activo_titulo': hito_activo['titulo'] if hito_activo else 'Entregable técnico final',
+            'fecha': p.get('fecha_fin'),
+            'hitos': p.get('lista_hitos', []),
+            'es_primero': idx == 0,
+        })
+    proxima_entrega_info = proyectos_roadmap[0] if proyectos_roadmap else None
+
+    # El GET del dashboard no debe crear datos. Los registros normales ya
+    # reciben su perfil en el formulario de registro; para cuentas heredadas
+    # sin perfil basta una instancia transitoria con los valores por defecto.
+    perfil = (
+        PerfilEmpresa.objects.filter(usuario=request.user).first()
+        or PerfilEmpresa(usuario=request.user)
+    )
     mis_ofertas = list(
         Proyecto.objects.filter(empresa=request.user, estado='publicado')
         .select_related('categoria')
@@ -80,10 +208,29 @@ def dashboard_empresa(request):
                 'postulaciones',
                 filter=Q(postulaciones__estado__in=['pendiente', 'en_negociacion']),
                 distinct=True
-            )
+            ),
+            num_pendientes=Count(
+                'postulaciones',
+                filter=Q(postulaciones__estado='pendiente'),
+                distinct=True
+            ),
+            num_contratos=Count('contrataciones', distinct=True),
+            num_contratos_cancelados=Count(
+                'contrataciones', filter=Q(contrataciones__estado='cancelada'),
+                distinct=True,
+            ),
+            num_contratos_activos=Count(
+                'contrataciones', filter=Q(contrataciones__estado='activa'),
+                distinct=True,
+            ),
+            num_negociaciones=Count(
+                'postulaciones',
+                filter=Q(postulaciones__estado='en_negociacion'), distinct=True,
+            ),
         )
         .order_by('-fecha_publicacion')
     )
+    p_pub = len(mis_ofertas)
     total_vacantes_ofertas = sum(p.vacantes for p in mis_ofertas)
 
     # RF 2.2.1: marca las convocatorias que cierran en las próximas 48 horas.
@@ -92,6 +239,11 @@ def dashboard_empresa(request):
     for proyecto in mis_ofertas:
         proyecto.cierra_pronto = bool(
             proyecto.fecha_limite and hoy <= proyecto.fecha_limite <= limite_48h
+        )
+        proyecto.puede_reabrir = bool(
+            proyecto.fecha_limite and proyecto.fecha_limite < hoy
+            and proyecto.num_contratos_cancelados
+            and proyecto.vacantes > proyecto.num_contratos_activos + proyecto.num_negociaciones
         )
 
     # Onboarding: 4 pasos iniciales para que la empresa active su cuenta.
@@ -134,7 +286,6 @@ def dashboard_empresa(request):
         estado='pendiente',
         proyecto__estado__in=['publicado', 'en_desarrollo']
     )
-    post_pen = postulaciones_pendientes_obj.count()
     admin_id = get_admin_id()
 
     valoraciones_dev = list(
@@ -179,6 +330,9 @@ def dashboard_empresa(request):
         if not c.firmado_empresa and c.estado in ('borrador', 'pendiente_firma')
     )
 
+    # Flujo Financiero y Fondos en Custodia (Command Center)
+    escrow_ctx = build_escrow_metrics(mis_contratos_digitales)
+
     historial_v = Proyecto.objects.filter(
         empresa=request.user, 
         estado='finalizado'
@@ -195,12 +349,32 @@ def dashboard_empresa(request):
     else:
         historial_estado_actual = ''
 
-    historial_inactivos = historial_inactivos_qs.select_related('categoria').annotate(
+    historial_inactivos = list(historial_inactivos_qs.select_related('categoria').annotate(
         num_desarrolladores=Count('contrataciones', distinct=True),
         hitos_completados=Count('entregables', filter=Q(entregables__estado='completado'), distinct=True),
         hitos_totales=Count('entregables', distinct=True),
-    ).prefetch_related('contrataciones__desarrollador', 'contrataciones__desarrollador__perfil_desarrollador').order_by('-fecha_publicacion')
-    historial_inactivos_count = historial_inactivos.count()
+    ).prefetch_related(
+        'contrataciones__desarrollador',
+        'contrataciones__desarrollador__perfil_desarrollador',
+    ).order_by('-fecha_publicacion'))
+    historial_inactivos_count = len(historial_inactivos)
+
+    finalizados_ids = [p.id for p in historial_inactivos if p.estado == 'finalizado']
+    valorados_por_proyecto = {}
+    if finalizados_ids:
+        for pid, did in Valoracion.objects.filter(
+            proyecto_id__in=finalizados_ids, rol_evaluador='empresa'
+        ).values_list('proyecto_id', 'desarrollador_id'):
+            valorados_por_proyecto.setdefault(pid, set()).add(did)
+    for p in historial_inactivos:
+        if p.estado == 'finalizado':
+            ya_valorados = valorados_por_proyecto.get(p.id, set())
+            p.tiene_pendientes_calificar = any(
+                c.estado in ('activa', 'finalizada') and c.desarrollador_id not in ya_valorados
+                for c in p.contrataciones.all()
+            )
+        else:
+            p.tiene_pendientes_calificar = False
 
     conteos_historial = dict(
         Proyecto.objects.filter(empresa=request.user, estado__in=ESTADOS_HISTORIAL)
@@ -210,20 +384,39 @@ def dashboard_empresa(request):
     )
     historial_por_estado = {estado: conteos_historial.get(estado, 0) for estado in ESTADOS_HISTORIAL}
 
+    # Métricas de Auditoría, Ledger (6m/12m) y distribución por área de solución
+    ledger_ctx = build_ledger_analytics(request.user, mis_contratos_digitales, hoy)
+    breakdown_stack, tiene_datos_reales_stack = build_stack_breakdown(
+        request.user, mis_contratos_digitales
+    )
+
     context = {
+        'proyectos_roadmap': proyectos_roadmap,
+        'proxima_entrega_info': proxima_entrega_info,
+        **ledger_ctx,
+        'breakdown_stack': breakdown_stack,
+        'tiene_datos_reales_stack': tiene_datos_reales_stack,
+        'inicio_activity_json': json.dumps(_build_inicio_activity_series(request.user, hoy=hoy)),
+        'ha_publicado': ha_publicado,
+        'ha_contratado': ha_contratado,
+        'es_cuenta_nueva': not ha_publicado and not ha_contratado,
         'total_proyectos': p_pub,
         'proyectos_activos': p_act,
         'total_postulaciones': post_pen,
         'total_contratados': dev_con,
         'mis_ofertas': mis_ofertas,
+        'fecha_minima_reapertura': (hoy + timedelta(days=1)).isoformat(),
         'total_vacantes_ofertas': total_vacantes_ofertas,
         'pasos_onboarding': pasos_onboarding,
         'onboarding_completados': onboarding_completados,
         'onboarding_porcentaje': onboarding_porcentaje,
+        'avances_pendientes_revision': avances_pendientes_revision,
+        'total_avances_pendientes': total_avances_pendientes,
         'en_desarrollo_v': en_desarrollo_v,
         'colaboradores_activos': colaboradores_activos,
         'mis_contratos_digitales': mis_contratos_digitales,
         'contratos_pendientes_firma_count': contratos_pendientes_firma_count,
+        **escrow_ctx,
         'historial': historial_v,
         'historial_inactivos': historial_inactivos,
         'historial_inactivos_count': historial_inactivos_count,
@@ -245,6 +438,7 @@ def dashboard_empresa(request):
         'categorias_solucion': CategoriaSolucion.objects.filter(activo=True),
     }
     context.update(datos_dashboard_disputas(request.user, estado=request.GET.get('estado')))
+    context.update(datos_dashboard_cancelaciones(request.user))
     context['disputas_activas_count'] = len(context['disputas_activas'])
     return render(request, 'empresa/empresa.html', context)
 
@@ -274,9 +468,9 @@ def detalle_empresa(request, empresa_id):
 
     total_resenas = len(resenas)
     promedio = (
-        Valoracion.objects.filter(empresa=empresa, rol_evaluador='desarrollador')
-        .aggregate(Avg('puntuacion'))['puntuacion__avg']
-        or 0.0
+        sum(r.puntuacion for r in resenas) / total_resenas
+        if total_resenas > 0
+        else 0.0
     )
 
     # Desglose de estrellas para barra de distribución
@@ -294,7 +488,10 @@ def detalle_empresa(request, empresa_id):
     proyectos_finalizados_count = Proyecto.objects.filter(empresa=empresa, estado='finalizado').count()
     proyectos_activos_count = Proyecto.objects.filter(empresa=empresa, estado='en_desarrollo').count()
 
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.headers.get('Accept') == 'application/json':
+    es_htmx = es_htmx_request(request, allow_format_param=True)
+    quiere_json = espera_json(request, allow_format_param=True)
+
+    if es_htmx or quiere_json:
         resenas_data = [
             {
                 'desarrollador': r.desarrollador.nombre or r.desarrollador.username,
@@ -305,21 +502,52 @@ def detalle_empresa(request, empresa_id):
             }
             for r in resenas[:5]
         ]
+        logo_url = None
+        if perfil.logo:
+            try:
+                logo_url = perfil.logo.url
+            except (ValueError, OSError):
+                logo_url = None
+
+        nombre_empresa = perfil.nombre_empresa or empresa.nombre or empresa.username
+        sector = perfil.sector or 'No especificado'
+        ciudad = perfil.ciudad or 'No especificada'
+        descripcion = perfil.descripcion or 'Sin descripción registrada.'
+        promedio_redondeado = round(float(promedio), 1)
+
+        if es_htmx:
+            return render(request, 'empresa/partials/_modal_perfil_publico.html', {
+                'empresa': empresa,
+                'perfil': perfil,
+                'nombre_empresa': nombre_empresa,
+                'sector': sector,
+                'ciudad': ciudad,
+                'descripcion': descripcion,
+                'badge_label': perfil.badge_info['label'] if perfil.badge_info else 'Sin verificar',
+                'logo_url': logo_url,
+                'promedio_reputacion': promedio_redondeado,
+                'total_resenas': total_resenas,
+                'proyectos_activos_count': proyectos_activos_count,
+                'proyectos_finalizados_count': proyectos_finalizados_count,
+                'resenas_modal': resenas_data,
+            })
+
         return JsonResponse({
             'ok': True,
             'empresa': {
                 'id': empresa.id,
-                'nombre': perfil.nombre_empresa or empresa.nombre or empresa.username,
+                'nombre': nombre_empresa,
                 'username': empresa.username,
-                'sector': perfil.sector or 'No especificado',
-                'ciudad': perfil.ciudad or 'No especificada',
-                'descripcion': perfil.descripcion or 'Sin descripción registrada.',
+                'sector': sector,
+                'ciudad': ciudad,
+                'descripcion': descripcion,
                 'es_verificada': perfil.es_verificada,
                 'badge_label': perfil.badge_info['label'] if perfil.badge_info else 'Sin Verificar',
-                'reputacion': round(float(promedio), 1),
+                'reputacion': promedio_redondeado,
                 'total_resenas': total_resenas,
                 'proyectos_activos': proyectos_activos_count,
                 'proyectos_finalizados': proyectos_finalizados_count,
+                'logo_url': logo_url,
                 'resenas': resenas_data,
             }
         })

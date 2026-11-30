@@ -1,5 +1,11 @@
+import logging
+
 from django.core.cache import cache
+
 from .models import Usuario
+
+logger = logging.getLogger(__name__)
+
 
 def get_admin_id():
     """
@@ -56,7 +62,10 @@ def invalidar_sesiones_activas_usuario(usuario_id_o_ids):
             if str(data.get('_auth_user_id', '')) in target_ids:
                 sesiones_a_eliminar.append(session.session_key)
         except Exception:
-            pass
+            logger.warning(
+                'No se pudo decodificar la sesión %s al invalidar sesiones.',
+                session.session_key,
+            )
 
     if sesiones_a_eliminar:
         Session.objects.filter(session_key__in=sesiones_a_eliminar).delete()

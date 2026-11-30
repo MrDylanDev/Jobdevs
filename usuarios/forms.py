@@ -1,13 +1,17 @@
+from datetime import date
+
 from django import forms
 from django.contrib.auth.forms import UserCreationForm
-from .models import Usuario, PerfilEmpresa, PerfilDesarrollador, FichaSena
-from datetime import date
+
+from .models import FichaSena, PerfilDesarrollador, PerfilEmpresa, Usuario
 from .services_sena import (
     normalizar_numero_ficha,
     programa_formacion_es_valido,
     programas_formacion_coinciden,
     verificar_desarrollador_automatico,
 )
+from .utils_dian import validar_documento_identidad
+
 
 class RegistroUsuarioForm(UserCreationForm):
     nombre = forms.CharField(
@@ -19,6 +23,7 @@ class RegistroUsuarioForm(UserCreationForm):
     tipo_documento = forms.ChoiceField(
         choices=[
             ('cedula', 'Cédula de Ciudadanía'),
+            ('ti', 'Tarjeta de Identidad'),
             ('nit', 'NIT (Número de Identificación Tributaria)'),
         ],
         required=True,
@@ -56,6 +61,11 @@ class RegistroUsuarioForm(UserCreationForm):
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Programa de formación (ADSO, etc)'}),
         label="Programa de Formación (Opcional)"
     )
+    habilidades = forms.CharField(
+        required=False,
+        widget=forms.Textarea(attrs={'class': 'form-control', 'rows': 2}),
+        label="Habilidades técnicas (Opcional)"
+    )
     sector = forms.CharField(
         max_length=100,
         required=False,
@@ -74,6 +84,16 @@ class RegistroUsuarioForm(UserCreationForm):
         widget=forms.HiddenInput(),
         label="Nombre de Usuario (Opcional)"
     )
+    acepta_terminos = forms.BooleanField(
+        required=True,
+        error_messages={
+            'required': (
+                'Debes aceptar las Condiciones del servicio, la Política de '
+                'privacidad y la Política de cookies para crear tu cuenta.'
+            )
+        },
+        label="Acepto las Condiciones del servicio, la Política de privacidad y la Política de cookies.",
+    )
     
     class Meta:
         model = Usuario
@@ -84,8 +104,31 @@ class RegistroUsuarioForm(UserCreationForm):
         rol = cleaned_data.get('rol')
         tipo_doc = cleaned_data.get('tipo_documento')
 
-        if rol == 'desarrollador' and tipo_doc == 'nit':
-            self.add_error('tipo_documento', "Un desarrollador solo puede registrarse con Cédula.")
+        if rol == 'desarrollador' and tipo_doc not in ('cedula', 'ti'):
+            self.add_error(
+                'tipo_documento',
+                "Un desarrollador solo puede registrarse con Cédula o Tarjeta de Identidad.",
+            )
+        elif rol == 'empresa' and tipo_doc not in ('nit', 'cedula'):
+            self.add_error(
+                'tipo_documento',
+                "Una empresa solo puede registrarse con NIT o Cédula de Ciudadanía.",
+            )
+
+        identificacion = cleaned_data.get('identificacion')
+        if identificacion and tipo_doc and not self.has_error('tipo_documento'):
+            try:
+                identificacion_limpia = validar_documento_identidad(identificacion, tipo_doc)
+            except ValueError as exc:
+                self.add_error('identificacion', str(exc))
+            else:
+                if Usuario.objects.filter(identificacion=identificacion_limpia).exists():
+                    self.add_error(
+                        'identificacion',
+                        "Este número de identificación/NIT ya se encuentra registrado.",
+                    )
+                else:
+                    cleaned_data['identificacion'] = identificacion_limpia
 
         email = cleaned_data.get('email')
         username = (cleaned_data.get('username') or '').strip()
@@ -170,11 +213,12 @@ class RegistroUsuarioForm(UserCreationForm):
                 perfil, _ = PerfilDesarrollador.objects.get_or_create(usuario=user)
                 ficha = (self.cleaned_data.get('ficha') or '').strip()
                 programa = (self.cleaned_data.get('programa_formacion') or '').strip()
+                perfil.habilidades = (self.cleaned_data.get('habilidades') or '').strip()
+                perfil.programa_formacion = programa
                 if ficha:
                     perfil.ficha = ficha
-                    if programa:
-                        perfil.programa_formacion = programa
-                    perfil.save()
+                perfil.save()
+                if ficha:
                     verificar_desarrollador_automatico(
                         perfil=perfil,
                         numero_ficha=ficha,

@@ -1,14 +1,17 @@
-from django.db import models
 from django.core.validators import URLValidator
-from usuarios.models import Usuario
+from django.db import models
+
 from proyectos.models import Proyecto
+from usuarios.models import Usuario
+
 
 class Avance(models.Model):
-    ESTADOS = [
-        ('pendiente', 'Pendiente de Revisión'),
-        ('aceptado', 'Aceptado'),
-        ('rechazado', 'Rechazado'),
-    ]
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente de Revisión'
+        ACEPTADO = 'aceptado', 'Aceptado'
+        RECHAZADO = 'rechazado', 'Rechazado'
+
+    ESTADOS = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='avances')
     desarrollador = models.ForeignKey(Usuario, on_delete=models.CASCADE, limit_choices_to={'rol': 'desarrollador'}, related_name='avances_realizados')
     entregable = models.ForeignKey('proyectos.Entregable', on_delete=models.CASCADE, db_column='entregable_id')
@@ -21,6 +24,17 @@ class Avance(models.Model):
 
     class Meta:
         db_table = 'avances'
+        indexes = [
+            models.Index(fields=['proyecto', 'estado'], name='avances_proy_estado_idx'),
+            models.Index(fields=['desarrollador', '-fecha_hora'], name='avances_dev_fecha_idx'),
+        ]
+        constraints = [
+            models.UniqueConstraint(
+                fields=['entregable'],
+                condition=models.Q(estado='pendiente', entregable__isnull=False),
+                name='uq_avance_pendiente_por_entregable',
+            ),
+        ]
 
     def __str__(self):
         return f"Avance: {self.entregable.titulo} - {self.proyecto.titulo}"

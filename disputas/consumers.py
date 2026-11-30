@@ -4,15 +4,24 @@ Maneja conexiones WebSocket para la Sala de Mediación Tripartita:
 - ws/disputas/<disputa_id>/
 """
 
-import json
-from channels.generic.websocket import AsyncJsonWebsocketConsumer
+import logging
+
 from channels.db import database_sync_to_async
-from django.core.exceptions import PermissionDenied, ValidationError
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.db import transaction
+
+from notificaciones.services import notificar_usuarios
+
 from .models import Disputa, MensajeDisputa
-from .views import ESTADOS_MENSAJERIA, _es_participante, _rol_emisor, _destinatarios_mensaje
 from .services import auditar_mensaje_disputa
-from notificaciones.models import Notificacion
+from .views import (
+    ESTADOS_MENSAJERIA,
+    _destinatarios_mensaje,
+    _es_participante,
+    _rol_emisor,
+)
+
+logger = logging.getLogger(__name__)
 
 
 class DisputaConsumer(AsyncJsonWebsocketConsumer):
@@ -114,18 +123,15 @@ class DisputaConsumer(AsyncJsonWebsocketConsumer):
 
                 destinatarios = _destinatarios_mensaje(disputa, self.user)
                 if destinatarios:
-                    Notificacion.objects.bulk_create([
-                        Notificacion(
-                            usuario_id=uid,
-                            proyecto=disputa.proyecto,
-                            tipo='mensaje',
-                            mensaje=(
-                                f"Nuevo mensaje de {self.user.nombre or self.user.username} en la disputa "
-                                f"#{disputa.pk} del proyecto '{disputa.proyecto.titulo}'."
-                            ),
-                        )
-                        for uid in destinatarios
-                    ])
+                    notificar_usuarios(
+                        usuario_ids=destinatarios,
+                        proyecto=disputa.proyecto,
+                        tipo='mensaje',
+                        mensaje=(
+                            f"Nuevo mensaje de {self.user.nombre or self.user.username} en la disputa "
+                            f"#{disputa.pk} del proyecto '{disputa.proyecto.titulo}'."
+                        ),
+                    )
 
                 rol = _rol_emisor(self.user, disputa)
                 return {
@@ -138,5 +144,9 @@ class DisputaConsumer(AsyncJsonWebsocketConsumer):
                 }, None
         except Disputa.DoesNotExist:
             return None, "Disputa no encontrada."
-        except Exception as exc:
-            return None, str(exc)
+        except Exception:
+            logger.exception(
+                "Error inesperado guardando mensaje WebSocket en disputa %s",
+                self.disputa_id,
+            )
+            return None, "Ocurrió un error interno al enviar el mensaje."

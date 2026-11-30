@@ -1,9 +1,11 @@
 import pytest
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError
 from django.urls import reverse
 from django.utils import timezone
-from django.contrib.auth import get_user_model
-from proyectos.models import Proyecto
+
 from postulaciones.models import Postulacion
+from proyectos.models import Proyecto
 
 User = get_user_model()
 
@@ -52,7 +54,7 @@ class TestPostulacionModel:
             tipo_solucion='sitio_web', estado='publicado',
         )
         Postulacion.objects.create(proyecto=proyecto, desarrollador=dev)
-        with pytest.raises(Exception):
+        with pytest.raises(IntegrityError):
             Postulacion.objects.create(proyecto=proyecto, desarrollador=dev)
 
     def test_postulacion_str(self, db):
@@ -210,8 +212,31 @@ class TestPostularse:
 class TestAceptarPostulacion:
     """Tests for aceptar_postulacion view."""
 
-    def test_empresa_acepta_postulacion(self, auth_client, empresa_user, desarrollador_user):
-        """Empresa can accept a pending postulacion."""
+    def test_ruta_heredada_no_contrata_sin_firmas(self, auth_client, empresa_user, desarrollador_user):
+        from contrataciones.models import Contratacion, ContratoDigital
+
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Firma requerida', descripcion='D',
+            tipo_solucion='sitio_web', estado='publicado', vacantes=1,
+        )
+        postulacion = Postulacion.objects.create(
+            proyecto=proyecto, desarrollador=desarrollador_user, estado='pendiente',
+        )
+
+        response = auth_client.post(reverse('aceptar_postulacion', args=[postulacion.id]))
+
+        assert response.status_code == 302
+        postulacion.refresh_from_db()
+        proyecto.refresh_from_db()
+        assert postulacion.estado == 'en_negociacion'
+        assert proyecto.estado == 'publicado'
+        assert not Contratacion.objects.filter(proyecto=proyecto).exists()
+        contrato = ContratoDigital.objects.get(postulacion=postulacion)
+        assert not contrato.firmado_empresa
+        assert not contrato.firmado_desarrollador
+
+    def test_empresa_inicia_negociacion_por_url_antigua(self, auth_client, empresa_user, desarrollador_user):
+        """La URL antigua reserva cupo pero no contrata sin firmas."""
         proyecto = Proyecto.objects.create(
             empresa=empresa_user, titulo='PA', descripcion='DA',
             tipo_solucion='sitio_web', estado='publicado',
@@ -225,15 +250,12 @@ class TestAceptarPostulacion:
         )
         assert response.status_code == 302
         postulacion.refresh_from_db()
-        assert postulacion.estado == 'aceptada'
-
-        # Verificar preservación exacta de estado_anterior en HistorialEstadoProyecto
-        from proyectos.models import HistorialEstadoProyecto
-        historial = HistorialEstadoProyecto.objects.filter(proyecto=proyecto).first()
-        assert historial is not None
-        assert historial.estado_anterior == 'publicado'
-        assert historial.estado_nuevo == 'en_desarrollo'
-        assert historial.cambiado_por == empresa_user
+        assert postulacion.estado == 'en_negociacion'
+        proyecto.refresh_from_db()
+        assert proyecto.estado == 'publicado'
+        from contrataciones.models import Contratacion, ContratoDigital
+        assert ContratoDigital.objects.filter(postulacion=postulacion).exists()
+        assert not Contratacion.objects.filter(proyecto=proyecto).exists()
 
     def test_dev_no_puede_aceptar(self, dev_client, empresa_user, desarrollador_user):
         """Dev cannot accept postulaciones."""
@@ -278,19 +300,19 @@ class TestAceptarPostulacion:
             proyecto=proyecto, desarrollador=dev2, estado='pendiente',
         )
 
-        # 1. Aceptar la primera postulación (ocupa la única vacante disponible)
+        # 1. Iniciar negociación con la primera postulación (reserva la vacante)
         res1 = auth_client.post(reverse('aceptar_postulacion', args=[post1.id]))
         assert res1.status_code == 302
         post1.refresh_from_db()
-        assert post1.estado == 'aceptada'
-        assert Contratacion.objects.filter(proyecto=proyecto, estado='activa').count() == 1
+        assert post1.estado == 'en_negociacion'
+        assert Contratacion.objects.filter(proyecto=proyecto, estado='activa').count() == 0
 
-        # 2. Intentar aceptar la segunda postulación debe ser rechazado
+        # 2. Intentar reservar la misma vacante debe ser rechazado
         res2 = auth_client.post(reverse('aceptar_postulacion', args=[post2.id]), follow=True)
         assert res2.status_code == 200
         post2.refresh_from_db()
         assert post2.estado == 'pendiente'
-        assert Contratacion.objects.filter(proyecto=proyecto, estado='activa').count() == 1
+        assert Contratacion.objects.filter(proyecto=proyecto, estado='activa').count() == 0
         messages = list(res2.context['messages'])
         assert any('vacantes' in str(m).lower() for m in messages)
 
@@ -457,6 +479,31 @@ class TestVerPostulacionesEmpresaFiltros:
         assert res.status_code == 200
         assert self._nombres(res) == ['ANA']
 
+    def test_filtrar_por_estado_funnel(self, auth_client, escenario):
+        # Mover un candidato a 'en_negociacion'
+        p_beto = Postulacion.objects.get(proyecto=escenario, desarrollador__username='beto')
+        p_beto.estado = 'en_negociacion'
+        p_beto.save()
+
+        # Consulta general: muestra pendientes y en negociación, y conteos de embudo
+        res = auth_client.get(reverse('ver_postulaciones_empresa', args=[escenario.id]))
+        assert res.status_code == 200
+        assert res.context['conteos_funnel']['total'] == 3
+        assert res.context['conteos_funnel']['pendientes'] == 2
+        assert res.context['conteos_funnel']['en_negociacion'] == 1
+        content = res.content.decode()
+        assert 'funnel-tabs-grid' in content
+        assert 'candidatos-split-layout' in content
+
+        # Filtrar por 'en_negociacion'
+        res_neg = auth_client.get(
+            reverse('ver_postulaciones_empresa', args=[escenario.id]),
+            {'estado': 'en_negociacion'},
+        )
+        assert res_neg.status_code == 200
+        assert self._nombres(res_neg) == ['BETO']
+        assert res_neg.context['filtros']['estado'] == 'en_negociacion'
+
     def test_filtrar_por_habilidades(self, auth_client, escenario):
         url = reverse('ver_postulaciones_empresa', args=[escenario.id])
         res = auth_client.get(url, {'habilidad': 'react'})
@@ -492,20 +539,23 @@ class TestVerPostulacionesEmpresaFiltros:
         )
         assert res.status_code == 404
 
-    def test_tarjetas_exponen_datos_para_filtrado_en_cliente(self, auth_client, escenario):
+    def test_drawer_expone_datos_para_filtrado_en_cliente(self, auth_client, escenario):
         url = reverse('ver_postulaciones_empresa', args=[escenario.id])
-        html = auth_client.get(url).content.decode()
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
 
         assert 'id="listaCandidatos"' in html
         assert 'data-candidato' in html
         assert 'data-nombre="ANA"' in html
         assert 'data-ficha="2558104"' in html
         assert 'data-habilidades="Python, Django, SQL"' in html
-        assert 'class="card candidate-card' in html
+        assert 'candidate-card' in html
 
         assert 'data-candidato-panel' in html
-        assert 'id="pageCandidatoBusqueda"' in html
-        assert 'id="pageCandidatoSinResultados"' in html
+        assert 'id="drawerCandidatoBusqueda"' in html
+        assert 'id="drawerCandidatoSinResultados"' in html
+
+    def test_dashboard_empresa_carga_script_del_filtro(self, auth_client):
+        html = auth_client.get(reverse('dashboard_empresa')).content.decode()
         assert 'empresa/script/candidatos_filtro.js' in html
 
     def test_tarjeta_verificada_sena_se_resalta(self, auth_client, escenario):
@@ -516,20 +566,29 @@ class TestVerPostulacionesEmpresaFiltros:
         perfil.save(update_fields=['estado_verificacion'])
 
         url = reverse('ver_postulaciones_empresa', args=[escenario.id])
-        html = auth_client.get(url).content.decode()
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
 
-        assert 'candidato-verificado' in html
         assert 'data-verificado-sena="1"' in html
-        assert html.count('candidato-verificado') == 1
+        assert html.count('data-verificado-sena="1"') == 1
         assert html.count('data-verificado-sena="0"') == 2
+        assert html.count('candidato-verificado') == 1
 
     def test_buscador_incluye_mensaje_sin_resultados(self, auth_client, escenario):
         url = reverse('ver_postulaciones_empresa', args=[escenario.id])
-        html = auth_client.get(url).content.decode()
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
 
         assert 'data-candidato-contador' in html
         assert 'data-candidato-vacio' in html
         assert 'No encontramos candidatos que coincidan con' in html
+
+    def test_buscador_no_aparece_sin_candidatos(self, auth_client, empresa_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user, titulo='P Vacio', descripcion='DV',
+            tipo_solucion='sitio_web', estado='publicado', vacantes=1,
+        )
+        url = reverse('ver_postulaciones_empresa', args=[proyecto.id])
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
+        assert 'data-candidato-panel' not in html
 
 
 class TestIniciarNegociacion:
@@ -549,6 +608,7 @@ class TestIniciarNegociacion:
     def test_inicia_negociacion_crea_contrato_notifica_y_redirige_al_chat(
             self, auth_client, escenario, desarrollador_user):
         from django.utils import timezone
+
         from contrataciones.models import ContratoDigital
         from logs.models import LogAuditoria
         from notificaciones.models import Notificacion
@@ -570,9 +630,47 @@ class TestIniciarNegociacion:
             tabla_afectada='postulaciones', registro_id=post.id,
             accion__contains='negociación').exists()
 
+    def test_usa_plazo_configurado_y_lo_congela_en_la_negociacion(
+            self, auth_client, escenario, admin_user, desarrollador_user):
+        from notificaciones.models import Notificacion
+        from postulaciones import services
+
+        proyecto, post = escenario
+        services.actualizar_plazo_negociacion_dias(15, admin_user)
+        antes = timezone.now()
+
+        auth_client.post(reverse('iniciar_negociacion', args=[post.id]))
+
+        post.refresh_from_db()
+        limite_congelado = post.fecha_limite_negociacion
+        assert 14.99 <= (limite_congelado - antes).total_seconds() / 86400 <= 15.01
+        aviso = Notificacion.objects.get(
+            usuario=desarrollador_user, proyecto=proyecto, tipo='postulacion'
+        )
+        assert '15 días' in aviso.mensaje
+
+        services.actualizar_plazo_negociacion_dias(2, admin_user)
+        post.refresh_from_db()
+        assert post.fecha_limite_negociacion == limite_congelado
+
     def test_requiere_post(self, auth_client, escenario):
         _, post = escenario
         assert auth_client.get(reverse('iniciar_negociacion', args=[post.id])).status_code == 405
+
+    def test_notifica_a_la_empresa_que_el_contrato_espera_su_firma(
+            self, auth_client, escenario, empresa_user):
+        """El aviso dejó de ocupar el dashboard: ahora vive en la campana."""
+        from notificaciones.models import Notificacion
+
+        proyecto, post = escenario
+        auth_client.post(reverse('iniciar_negociacion', args=[post.id]))
+
+        aviso = Notificacion.objects.get(
+            usuario=empresa_user, proyecto=proyecto, tipo='alerta',
+        )
+        assert 'firma' in aviso.mensaje.lower()
+        assert proyecto.titulo in aviso.mensaje
+        assert aviso.leida is False
 
     def test_dev_no_puede_iniciar_negociacion(self, dev_client, escenario):
         _, post = escenario
@@ -624,7 +722,7 @@ class TestIniciarNegociacion:
 
         html = auth_client.get(url).content.decode()
         assert reverse('iniciar_negociacion', args=[post.id]) in html
-        assert reverse('aceptar_postulacion', args=[post.id]) in html
+        assert reverse('aceptar_postulacion', args=[post.id]) not in html
         assert reverse('rechazar_postulacion', args=[post.id]) in html
 
         auth_client.post(reverse('iniciar_negociacion', args=[post.id]))
@@ -632,7 +730,7 @@ class TestIniciarNegociacion:
         html = auth_client.get(url).content.decode()
         assert 'En Negociación' in html
         assert reverse('ver_contrato_digital', args=[contrato.id]) in html
-        assert reverse('sala_chat', args=[desarrollador_user.id, proyecto.id]) in html
+        assert 'Continuar en el Chat' not in html
         assert reverse('iniciar_negociacion', args=[post.id]) not in html
 
     def test_vista_rechazar_postulacion_exito(self, auth_client, escenario):
@@ -671,10 +769,132 @@ class TestIniciarNegociacion:
         assert 'Verificado el' in html
 
 
+@pytest.mark.django_db
+class TestDrawerCandidatosHTMX:
+    """Pruebas S4: Drawer de Candidatos de Empresa vía HTMX (`HX-Request: true`)."""
+
+    @pytest.fixture
+    def escenario(self, empresa_user, desarrollador_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo="Plataforma HTMX",
+            descripcion="Descripción",
+            tipo_solucion="app_web",
+            estado="publicado",
+            vacantes=2,
+        )
+        post = Postulacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador_user,
+            mensaje="Quiero aportar al proyecto.",
+            estado="pendiente",
+        )
+        return proyecto, post
+
+    def test_ver_postulaciones_htmx_retorna_partial_drawer(self, auth_client, escenario):
+        proyecto, post = escenario
+        url = reverse('ver_postulaciones_empresa', args=[proyecto.id])
+        res = auth_client.get(url, HTTP_HX_REQUEST='true')
+
+        assert res.status_code == 200
+        html = res.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'drawer-funnel-tabs' in html
+        assert 'hx-target="#drawerContent"' in html
+        assert 'drawer-candidates-list' in html
+        assert 'drawer-candidate-card' in html
+        assert f'hx-post="{reverse("iniciar_negociacion", args=[post.id])}"' in html
+        assert f'hx-post="{reverse("rechazar_postulacion", args=[post.id])}"' in html
+
+    def test_ver_postulaciones_htmx_estado_vacio(self, auth_client, escenario):
+        proyecto, _ = escenario
+        url = f"{reverse('ver_postulaciones_empresa', args=[proyecto.id])}?estado=aceptada"
+        res = auth_client.get(url, HTTP_HX_REQUEST='true')
+
+        assert res.status_code == 200
+        html = res.content.decode('utf-8')
+        assert 'drawer-funnel-tabs' in html
+        assert 'activity-empty' in html
+
+    def test_ver_postulaciones_htmx_escapa_xss(self, auth_client, escenario, desarrollador_user):
+        proyecto, post = escenario
+        desarrollador_user.nombre = '<script>alert("dev")</script>'
+        desarrollador_user.save(update_fields=['nombre'])
+        post.mensaje = '<img src=x onerror=alert(1)>'
+        post.save(update_fields=['mensaje'])
+
+        url = reverse('ver_postulaciones_empresa', args=[proyecto.id])
+        res = auth_client.get(url, HTTP_HX_REQUEST='true')
+        assert res.status_code == 200
+        html = res.content.decode('utf-8')
+        assert '<script>alert("dev")</script>' not in html
+        assert '&lt;script&gt;alert(&quot;dev&quot;)&lt;/script&gt;' in html
+        assert '<img src=x onerror=alert(1)>' not in html
+        assert '&lt;img src=x onerror=alert(1)&gt;' in html
+
+    def test_iniciar_negociacion_htmx_re_renderiza_drawer_y_emite_toast(self, auth_client, escenario):
+        import json
+        _, post = escenario
+        url = reverse('iniciar_negociacion', args=[post.id])
+        res = auth_client.post(url, {'estado_filtro': ''}, HTTP_HX_REQUEST='true')
+
+        assert res.status_code == 200
+        post.refresh_from_db()
+        assert post.estado == 'en_negociacion'
+        html = res.content.decode('utf-8')
+        assert 'drawer-funnel-tabs' in html
+        assert 'Ver Contrato Digital' in html
+        hx_trigger = json.loads(res['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'success'
+        assert 'Negociación iniciada' in hx_trigger['jobdevs:toast']['mensaje']
+
+    def test_rechazar_postulacion_htmx_re_renderiza_drawer_y_emite_toast(self, auth_client, escenario):
+        import json
+        _, post = escenario
+        url = reverse('rechazar_postulacion', args=[post.id])
+        res = auth_client.post(url, {'estado_filtro': 'pendiente'}, HTTP_HX_REQUEST='true')
+
+        assert res.status_code == 200
+        post.refresh_from_db()
+        assert post.estado == 'rechazada'
+        html = res.content.decode('utf-8')
+        assert 'drawer-funnel-tabs' in html
+        hx_trigger = json.loads(res['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'success'
+        assert 'ha sido rechazada' in hx_trigger['jobdevs:toast']['mensaje']
+
+    def test_rechazar_preserva_json_con_accept_json(self, auth_client, escenario):
+        _, post = escenario
+        url = reverse('rechazar_postulacion', args=[post.id])
+        res = auth_client.post(
+            url,
+            HTTP_HX_REQUEST='true',
+            HTTP_ACCEPT='application/json',
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data['status'] == 'ok'
+
+
 
 
 class TestPostularseAjax:
     """El modal del dashboard envía la postulación por fetch y espera JSON."""
+
+    def test_cuenta_suspendida_no_puede_postularse(self, dev_client, desarrollador_user, empresa_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Oferta protegida', descripcion='D',
+            tipo_solucion='sitio_web', estado='publicado',
+        )
+        desarrollador_user.estado = 'suspendido'
+        desarrollador_user.save(update_fields=['estado'])
+
+        respuesta = self._post_ajax(dev_client, proyecto)
+        assert respuesta.status_code == 302
+        assert respuesta.url == reverse('login')
+        assert not Postulacion.objects.filter(
+            proyecto=proyecto, desarrollador=desarrollador_user,
+        ).exists()
 
     def _post_ajax(self, client, proyecto, **extra):
         data = {'carta': 'Me interesa este proyecto.', 'experiencia': 'Django', 'link': '', 'origen': 'dashboard'}
@@ -773,3 +993,321 @@ class TestPostularseAjax:
         assert data['ok'] is False
         assert 'DB_SECRET_INTERNAL_ERROR_XYZ' not in data['mensaje']
         assert 'error inesperado' in data['mensaje'].lower()
+
+
+@pytest.mark.django_db
+class TestPostularseHTMX:
+    """Pruebas S2: Postulación de Desarrollador vía HTMX (`HX-Request: true`)."""
+
+    def _post_htmx(self, client, proyecto, extra_data=None, **headers):
+        data = {
+            'carta': 'Me interesa aportar al proyecto.',
+            'experiencia': 'Django y HTMX',
+            'link': '',
+            'origen': 'dashboard',
+        }
+        if extra_data:
+            data.update(extra_data)
+        req_headers = {'HTTP_HX_REQUEST': 'true'}
+        req_headers.update(headers)
+        return client.post(
+            reverse('postularse_a_proyecto', args=[proyecto.id]),
+            data,
+            **req_headers,
+        )
+
+    def test_htmx_postulacion_exitosa_retorna_card_y_hx_trigger(
+        self, dev_client, desarrollador_user, empresa_user
+    ):
+        import json
+
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Plataforma HTMX Dev',
+            descripcion='Desc',
+            tipo_solucion='app_web',
+            modalidad='remoto',
+            estado='publicado',
+        )
+        response = self._post_htmx(dev_client, proyecto)
+
+        assert response.status_code == 200
+        assert Postulacion.objects.filter(
+            proyecto=proyecto, desarrollador=desarrollador_user
+        ).exists()
+
+        html = response.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'post-row-compact' in html
+        assert 'Plataforma HTMX Dev' in html
+        assert 'data-ver-proyecto' in html
+        assert 'data-abrir-empresa' in html
+
+        hx_trigger = json.loads(response['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'success'
+        assert 'Plataforma HTMX Dev' in hx_trigger['jobdevs:toast']['mensaje']
+        assert hx_trigger['jobdevs:postulacion-creada'] == {
+            'proyecto_id': proyecto.id,
+            'requiere_verificacion': False,
+        }
+
+    def test_htmx_postulacion_escapa_xss(self, dev_client, empresa_user):
+        empresa_user.nombre = '<img src=x onerror=alert(1)>'
+        empresa_user.save(update_fields=['nombre'])
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='<script>alert("xss")</script>',
+            descripcion='Desc',
+            tipo_solucion='sitio_web',
+            estado='publicado',
+        )
+        response = self._post_htmx(dev_client, proyecto)
+
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<script>alert("xss")</script>' not in html
+        assert '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;' in html
+        assert '<img src=x onerror=alert(1)>' not in html
+        assert '&lt;img src=x onerror=alert(1)&gt;' in html
+
+    def test_htmx_carta_obligatoria_retorna_error_y_toast(self, dev_client, empresa_user):
+        import json
+
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proy Carta HTMX',
+            descripcion='D',
+            tipo_solucion='sitio_web',
+            estado='publicado',
+        )
+        response = self._post_htmx(dev_client, proyecto, extra_data={'carta': '   '})
+
+        assert response.status_code == 400
+        assert response['HX-Reswap'] == 'none'
+        assert not Postulacion.objects.filter(proyecto=proyecto).exists()
+        hx_trigger = json.loads(response['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'error'
+        assert 'carta' in hx_trigger['jobdevs:toast']['mensaje'].lower()
+
+    def test_htmx_duplicado_retorna_409_y_toast(
+        self, dev_client, desarrollador_user, empresa_user
+    ):
+        import json
+
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proy Dup HTMX',
+            descripcion='D',
+            tipo_solucion='sitio_web',
+            estado='publicado',
+        )
+        Postulacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador_user,
+            mensaje='Primera',
+            estado='pendiente',
+        )
+        response = self._post_htmx(dev_client, proyecto)
+
+        assert response.status_code == 409
+        assert response['HX-Reswap'] == 'none'
+        assert Postulacion.objects.filter(proyecto=proyecto).count() == 1
+        hx_trigger = json.loads(response['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] in ('warning', 'error')
+        assert 'anteriormente' in hx_trigger['jobdevs:toast']['mensaje'].lower()
+
+    def test_htmx_no_verificado_retorna_403_requiere_verificacion(
+        self, dev_client, desarrollador_user, empresa_user
+    ):
+        import json
+
+        desarrollador_user.perfil_desarrollador.estado_verificacion = 'sin_verificar'
+        desarrollador_user.perfil_desarrollador.save()
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proy Verif HTMX',
+            descripcion='D',
+            tipo_solucion='sitio_web',
+            estado='publicado',
+        )
+        response = self._post_htmx(dev_client, proyecto)
+
+        assert response.status_code == 403
+        assert response['HX-Reswap'] == 'none'
+        assert not Postulacion.objects.filter(proyecto=proyecto).exists()
+        hx_trigger = json.loads(response['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'error'
+        assert hx_trigger['jobdevs:postulacion-error']['requiere_verificacion'] is True
+
+    def test_htmx_con_accept_json_preserva_respuesta_json(self, dev_client, empresa_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proy JSON Accept',
+            descripcion='D',
+            tipo_solucion='sitio_web',
+            estado='publicado',
+        )
+        response = self._post_htmx(
+            dev_client, proyecto, HTTP_ACCEPT='application/json'
+        )
+        assert response.status_code == 200
+        assert response.json()['ok'] is True
+
+    def test_htmx_con_xhr_preserva_respuesta_json(self, dev_client, empresa_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proy JSON XHR',
+            descripcion='D',
+            tipo_solucion='sitio_web',
+            estado='publicado',
+        )
+        response = self._post_htmx(
+            dev_client, proyecto, HTTP_X_REQUESTED_WITH='XMLHttpRequest'
+        )
+        assert response.status_code == 200
+        assert response.json()['ok'] is True
+
+
+@pytest.mark.django_db
+class TestListaRecibidasStandaloneHTMX:
+    """Pruebas S2 (Phase 4): Postulaciones Recibidas standalone vía HTMX (`HX-Target: postulacionesSplitWrap`)."""
+
+    @pytest.fixture
+    def escenario(self, empresa_user, desarrollador_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo="Convocatoria Split HTMX",
+            descripcion="Descripción",
+            tipo_solucion="app_web",
+            estado="publicado",
+            vacantes=1,
+        )
+        post = Postulacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador_user,
+            mensaje="Carta de prueba.",
+            estado="pendiente",
+        )
+        return proyecto, post
+
+    def test_lista_recibidas_carga_htmx_y_forms_split(self, auth_client, escenario):
+        proyecto, post = escenario
+        res = auth_client.get(reverse('ver_postulaciones_empresa', args=[proyecto.id]))
+        assert res.status_code == 200
+        html = res.content.decode('utf-8')
+        assert 'htmx.min.js' in html
+        assert 'htmx_bridge.js' in html
+        assert 'id="postulacionesSplitWrap"' in html
+        assert f'hx-post="{reverse("iniciar_negociacion", args=[post.id])}"' in html
+        assert f'hx-post="{reverse("rechazar_postulacion", args=[post.id])}"' in html
+        assert 'hx-target="#postulacionesSplitWrap"' in html
+        assert 'hx-swap="outerHTML"' in html
+
+    def test_iniciar_negociacion_htmx_split_retorna_partial_y_toast(self, auth_client, escenario):
+        import json
+
+        _, post = escenario
+        url = reverse('iniciar_negociacion', args=[post.id])
+        res = auth_client.post(
+            url,
+            {'estado_filtro': ''},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET='postulacionesSplitWrap',
+        )
+        assert res.status_code == 200
+        post.refresh_from_db()
+        assert post.estado == 'en_negociacion'
+
+        html = res.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'id="postulacionesSplitWrap"' in html
+        assert 'candidatos-split-layout' in html
+        assert 'drawer-funnel-tabs' not in html
+        assert 'Ver Contrato Digital' in html
+
+        hx_trigger = json.loads(res['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'success'
+        assert 'Negociación iniciada' in hx_trigger['jobdevs:toast']['mensaje']
+
+    def test_rechazar_postulacion_htmx_split_retorna_partial_y_toast(self, auth_client, escenario):
+        import json
+
+        _, post = escenario
+        url = reverse('rechazar_postulacion', args=[post.id])
+        res = auth_client.post(
+            url,
+            {'estado_filtro': 'pendiente'},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET='postulacionesSplitWrap',
+        )
+        assert res.status_code == 200
+        post.refresh_from_db()
+        assert post.estado == 'rechazada'
+
+        html = res.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'id="postulacionesSplitWrap"' in html
+        assert 'drawer-funnel-tabs' not in html
+
+        hx_trigger = json.loads(res['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'success'
+        assert 'ha sido rechazada' in hx_trigger['jobdevs:toast']['mensaje']
+
+    def test_iniciar_negociacion_htmx_split_error_cupo_retorna_partial_y_toast_error(
+        self, auth_client, escenario
+    ):
+        import json
+
+        proyecto, post = escenario
+        dev2 = User.objects.create_user(
+            username='dev_cupo_split', email='dev_cupo_split@test.jobdevs',
+            nombre='Dev Cupo', rol='desarrollador', estado='activo',
+            password='TestPass123!',
+        )
+        Postulacion.objects.create(proyecto=proyecto, desarrollador=dev2, estado='en_negociacion')
+
+        res = auth_client.post(
+            reverse('iniciar_negociacion', args=[post.id]),
+            {'estado_filtro': ''},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET='postulacionesSplitWrap',
+        )
+        assert res.status_code == 200
+        post.refresh_from_db()
+        assert post.estado == 'pendiente'
+
+        html = res.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'id="postulacionesSplitWrap"' in html
+        assert 'drawer-funnel-tabs' not in html
+
+        hx_trigger = json.loads(res['HX-Trigger'])
+        assert hx_trigger['jobdevs:toast']['tipo'] == 'error'
+        assert 'vacantes' in hx_trigger['jobdevs:toast']['mensaje'].lower()
+
+    def test_iniciar_negociacion_preserva_json_con_accept_json(self, auth_client, escenario):
+        _, post = escenario
+        res = auth_client.post(
+            reverse('iniciar_negociacion', args=[post.id]),
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET='postulacionesSplitWrap',
+            HTTP_ACCEPT='application/json',
+        )
+        assert res.status_code == 200
+        data = res.json()
+        assert data['status'] == 'ok'
+
+    def test_iniciar_negociacion_drawer_target_preserva_drawer_partial(self, auth_client, escenario):
+        _, post = escenario
+        res = auth_client.post(
+            reverse('iniciar_negociacion', args=[post.id]),
+            {'estado_filtro': ''},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET='drawerContent',
+        )
+        assert res.status_code == 200
+        html = res.content.decode('utf-8')
+        assert 'drawer-funnel-tabs' in html
+        assert 'id="postulacionesSplitWrap"' not in html
+
+

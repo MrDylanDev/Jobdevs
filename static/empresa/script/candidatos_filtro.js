@@ -11,6 +11,8 @@
 
   const ESPERA_DEBOUNCE_MS = 300;
   const estados = new WeakMap();
+  // Inputs ya enlazados: tras un swap de HTMX el input es un nodo nuevo y necesita listeners.
+  const buscadoresEnlazados = new WeakSet();
 
   /**
    * Normaliza texto para comparaciones: minusculas, sin acentos y sin
@@ -144,8 +146,8 @@
     estado.termino = panel.querySelector('[data-candidato-termino]');
     estado.limpiar = panel.querySelector('[data-candidato-limpiar]');
 
-    if (!estado.inicializado) {
-      estado.inicializado = true;
+    if (!buscadoresEnlazados.has(buscador)) {
+      buscadoresEnlazados.add(buscador);
       estado.aplicarFiltroDebounced = crearDebounce(function () {
         aplicarFiltro(estado);
       }, ESPERA_DEBOUNCE_MS);

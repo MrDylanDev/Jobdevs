@@ -10,7 +10,6 @@ dependencies = [
     "python-dotenv",
     "pillow",
     "gunicorn>=22.0.0",
-    "django-tailwind>=4.6.0",
     "channels>=4.1.0",
     "channels-redis>=4.2.0",
     "django-redis>=5.4.0",
@@ -31,7 +30,6 @@ dev = [
     "playwright",
     "ruff",
     "django-browser-reload>=1.21.0",
-    "django-tailwind[cookiecutter,honcho,reload]>=4.6.0",
 ]
 
 [build-system]
@@ -60,7 +58,7 @@ markers = [
 ]
 
 [tool.coverage.run]
-source = ["config", "usuarios", "proyectos", "postulaciones", "contrataciones", "disputas", "mensajes", "notificaciones", "avances", "logs", "favoritos", "theme"]
+source = ["config", "usuarios", "proyectos", "postulaciones", "contrataciones", "disputas", "mensajes", "notificaciones", "avances", "logs", "favoritos"]
 omit = [
     "*/migrations/*",
     "*/tests/*",
@@ -87,8 +85,15 @@ exclude = [
 ]
 
 [tool.ruff.lint]
-select = ["F"]           # Pyflakes: errores reales (imports rotos, variables no definidas)
-ignore = ["F401", "F403", "F841"] # Ignorar re-exports y variables no usadas en tests viejos
+select = ["F", "B", "UP", "I", "S"]
+ignore = ["S603", "S607"]
+
+[tool.ruff.lint.per-file-ignores]
+"config/settings_test.py" = ["F403", "F405", "S105", "S106"]
+"conftest.py" = ["S101", "S105", "S106"]
+"**/tests/**" = ["S101", "S104", "S105", "S106", "S108", "S110"]
+"tests/**" = ["S101", "S104", "S105", "S106", "S108", "S110"]
+"scripts/**" = ["S101", "S105", "S106", "S314"]
 
 [dependency-groups]
 dev = [

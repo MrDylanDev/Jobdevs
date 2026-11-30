@@ -3,31 +3,29 @@ Pruebas automatizadas para el sistema de verificación documental asistida (JobD
 Cubre Fase 10: heurísticas, extracción, OCR, tareas Celery y control administrativo.
 """
 
-import io
-import json
 import os
 import sys
 import tempfile
-from unittest.mock import patch, MagicMock
-from django.test import TestCase, override_settings
+from unittest.mock import MagicMock, patch
+
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from django.utils import timezone
+from django.test import TestCase
 
-from usuarios.models import PerfilEmpresa, PerfilDesarrollador, FichaSena
-from usuarios.services_ia_docs import (
-    extraer_datos_empresa,
-    extraer_datos_desarrollador,
-    analizar_empresa,
-    analizar_desarrollador,
-    detectar_borrosidad,
-    _validar_dv_nit,
-    _similitud,
-    ResultadoTriaje,
-)
-from usuarios.tasks import analizar_documento_soporte_task
 from logs.models import LogAuditoria
 from notificaciones.models import Notificacion
+from usuarios.ia_docs import (
+    ResultadoTriaje,
+    _similitud,
+    _validar_dv_nit,
+    analizar_desarrollador,
+    analizar_empresa,
+    detectar_borrosidad,
+    extraer_datos_desarrollador,
+    extraer_datos_empresa,
+)
+from usuarios.models import PerfilDesarrollador, PerfilEmpresa
+from usuarios.tasks import analizar_documento_soporte_task
 
 Usuario = get_user_model()
 
@@ -138,8 +136,8 @@ class TriajeHeuristicasTestCase(TestCase):
         mock_numpy = MagicMock()
         mock_numpy.array.return_value = MagicMock()
         with patch.dict(sys.modules, {"numpy": mock_numpy}), \
-             patch("usuarios.services_ia_docs._importar_cv2") as mock_cv2, \
-             patch("usuarios.services_ia_docs._importar_pil") as mock_pil:
+             patch("usuarios.ia_docs.ocr._importar_cv2") as mock_cv2, \
+             patch("usuarios.ia_docs.ocr._importar_pil") as mock_pil:
             cv2_inst = MagicMock()
             cv2_inst.Laplacian.return_value.var.return_value = 45.0  # Menor a 100.0 (borrosa)
             mock_cv2.return_value = cv2_inst
@@ -162,7 +160,7 @@ class TriajeHeuristicasTestCase(TestCase):
             doc.save(ruta)
             doc.close()
 
-            from usuarios.services_ia_docs import extraer_texto_documento
+            from usuarios.ia_docs import extraer_texto_documento
 
             resultado = extraer_texto_documento(ruta)
 
@@ -239,7 +237,7 @@ class TriajeCeleryYAdminTestCase(TestCase):
         super().tearDown()
 
     def test_11_tarea_celery_analisis_empresa_exitosa(self):
-        with patch("usuarios.services_ia_docs.analizar_documento_soporte") as mock_analizar, \
+        with patch("usuarios.ia_docs.analizar_documento_soporte") as mock_analizar, \
              patch("os.path.exists", return_value=True):
             resultado_mock = ResultadoTriaje(
                 score_confianza=95,
@@ -249,7 +247,7 @@ class TriajeCeleryYAdminTestCase(TestCase):
             )
             mock_analizar.return_value = resultado_mock
 
-            dictamen = analizar_documento_soporte_task(self.perfil_empresa.id, "empresa")
+            analizar_documento_soporte_task(self.perfil_empresa.id, "empresa")
 
             self.perfil_empresa.refresh_from_db()
             self.assertIsNotNone(self.perfil_empresa.dictamen_ia)
