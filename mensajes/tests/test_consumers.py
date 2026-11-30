@@ -77,17 +77,22 @@ class TestChatConsumers:
         assert connected_dev
 
         # Empresa envía mensaje grupal
-        await comm_empresa.send_json_to({"contenido": "Hola equipo, bienvenidos al proyecto!"})
+        await comm_empresa.send_json_to({
+            "contenido": "Hola equipo, bienvenidos al proyecto!",
+            "client_msg_id": "grupal-client-123",
+        })
 
-        # Ambos reciben el broadcast
+        # Ambos reciben el broadcast con el client_msg_id reflejado
         resp_empresa = await comm_empresa.receive_json_from()
         assert resp_empresa["type"] == "mensaje"
         assert resp_empresa["mensaje"]["contenido"] == "Hola equipo, bienvenidos al proyecto!"
         assert resp_empresa["mensaje"]["remitente_id"] == empresa.id
+        assert resp_empresa["mensaje"]["client_msg_id"] == "grupal-client-123"
 
         resp_dev = await comm_dev.receive_json_from()
         assert resp_dev["type"] == "mensaje"
         assert resp_dev["mensaje"]["contenido"] == "Hola equipo, bienvenidos al proyecto!"
+        assert resp_dev["mensaje"]["client_msg_id"] == "grupal-client-123"
 
         # Verificar persistencia en base de datos
         mensaje_db = await Mensaje.objects.filter(proyecto=proyecto, receptor__isnull=True).afirst()
@@ -139,7 +144,10 @@ class TestChatConsumers:
         assert connected_emp
 
         # Dev envía mensaje a empresa
-        await comm_dev.send_json_to({"contenido": "Mensaje directo privado para la empresa."})
+        await comm_dev.send_json_to({
+            "contenido": "Mensaje directo privado para la empresa.",
+            "client_msg_id": "directo-client-456",
+        })
 
         resp_emp = await comm_emp.receive_json_from()
         assert resp_emp["type"] == "mensaje"
@@ -147,6 +155,7 @@ class TestChatConsumers:
         assert resp_emp["mensaje"]["remitente_id"] == dev.id
         assert resp_emp["mensaje"]["receptor_id"] == empresa.id
         assert resp_emp["mensaje"]["proyecto_id"] == proyecto.id
+        assert resp_emp["mensaje"]["client_msg_id"] == "directo-client-456"
         assert resp_emp["mensaje"]["fecha"]
 
         # El receptor está conectado: el mensaje se marca leído sin polling.
@@ -206,3 +215,68 @@ class TestChatConsumers:
 
         await comm_dev.disconnect()
         await comm_emp.disconnect()
+
+    async def test_chat_grupal_eco_client_msg_id_en_error_validacion(self):
+        empresa = await Usuario.objects.acreate(
+            username="emp_err_eco", email="emp_err_eco@chat.com", rol="empresa"
+        )
+        proyecto = await Proyecto.objects.acreate(
+            empresa=empresa, titulo="Proyecto Error Eco", estado="en_desarrollo"
+        )
+        comm = WebsocketCommunicator(application, f"/ws/chat/grupal/{proyecto.id}/")
+        comm.scope["user"] = empresa
+        connected, _ = await comm.connect()
+        assert connected
+
+        # Mensaje vacío debe devolver error con el client_msg_id reflejado
+        await comm.send_json_to({"contenido": "   ", "client_msg_id": "fail-eco-999"})
+        resp = await comm.receive_json_from()
+        assert resp.get("error") == "El mensaje no puede estar vacío."
+        assert resp.get("client_msg_id") == "fail-eco-999"
+
+        await comm.disconnect()
+
+    async def test_client_msg_id_invalido_se_descarta_antes_de_broadcast_y_error(self):
+        empresa = await Usuario.objects.acreate(
+            username="emp_sanit", email="emp_sanit@chat.com", rol="empresa"
+        )
+        dev = await Usuario.objects.acreate(
+            username="dev_sanit", email="dev_sanit@chat.com", rol="desarrollador"
+        )
+        proyecto = await Proyecto.objects.acreate(
+            empresa=empresa, titulo="Proyecto Sanitizacion", estado="en_desarrollo"
+        )
+        await Contratacion.objects.acreate(
+            proyecto=proyecto, empresa=empresa, desarrollador=dev, estado="activa"
+        )
+
+        comm_emp = WebsocketCommunicator(application, f"/ws/chat/grupal/{proyecto.id}/")
+        comm_emp.scope["user"] = empresa
+        assert (await comm_emp.connect())[0]
+
+        comm_dev = WebsocketCommunicator(application, f"/ws/chat/grupal/{proyecto.id}/")
+        comm_dev.scope["user"] = dev
+        assert (await comm_dev.connect())[0]
+
+        # 1. Payload malicioso, demasiado largo o no-string no debe transmitirse
+        for bad_id in ["<script>alert(1)</script>", "a" * 100, {"nested": 1}, 12345]:
+            await comm_emp.send_json_to({
+                "contenido": "Mensaje válido",
+                "client_msg_id": bad_id,
+            })
+            resp_emp = await comm_emp.receive_json_from()
+            resp_dev = await comm_dev.receive_json_from()
+            assert "client_msg_id" not in resp_emp["mensaje"]
+            assert "client_msg_id" not in resp_dev["mensaje"]
+
+        # 2. En error de validación también se descarta un client_msg_id inseguro
+        await comm_emp.send_json_to({
+            "contenido": "   ",
+            "client_msg_id": "<img src=x onerror=alert(1)>",
+        })
+        err_resp = await comm_emp.receive_json_from()
+        assert err_resp.get("error") == "El mensaje no puede estar vacío."
+        assert "client_msg_id" not in err_resp
+
+        await comm_emp.disconnect()
+        await comm_dev.disconnect()
