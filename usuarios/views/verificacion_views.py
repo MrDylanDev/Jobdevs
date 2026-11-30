@@ -71,6 +71,24 @@ def descargar_documento_soporte_desarrollador(request, perfil_id):
     return _servir_documento_soporte(request, perfil)
 
 
+PREFIJO_EVIDENCIAS_AVANCE = 'avances/evidencias'
+
+
+def _resolver_prefijo_subida(usuario, prefijo_solicitado):
+    """Traduce el prefijo pedido por el cliente a uno permitido, o ``None`` si no lo es.
+
+    Lista blanca: ``soportes/<rol del usuario>`` (por defecto) y, solo para
+    desarrolladores, ``avances/evidencias`` (se aísla por usuario).
+    """
+    solicitado = str(prefijo_solicitado or '').strip('/')
+    soportes = f"soportes/{usuario.rol}"
+    if not solicitado or solicitado == soportes:
+        return soportes
+    if solicitado == PREFIJO_EVIDENCIAS_AVANCE and usuario.rol == 'desarrollador':
+        return f"{PREFIJO_EVIDENCIAS_AVANCE}/{usuario.id}"
+    return None
+
+
 @login_required
 @require_POST
 def api_generar_url_subida_prefirmada(request):
@@ -108,13 +126,15 @@ def api_generar_url_subida_prefirmada(request):
         'image/jpeg',
         'application/zip',
         'application/x-zip-compressed',
-        'application/octet-stream',
     )
-    if content_type not in content_types_permitidos:
+    # Algunos navegadores reportan los ZIP como octet-stream: solo se acepta para esa extensión.
+    es_zip_generico = content_type == 'application/octet-stream' and ext == 'zip'
+    if content_type not in content_types_permitidos and not es_zip_generico:
         return JsonResponse({'error': 'Tipo MIME no admitido.'}, status=400)
 
-    prefijo_custom = str(data.get('prefijo') or '').strip('/')
-    prefijo = prefijo_custom if prefijo_custom else f"soportes/{request.user.rol}"
+    prefijo = _resolver_prefijo_subida(request.user, data.get('prefijo'))
+    if prefijo is None:
+        return JsonResponse({'error': 'Prefijo de subida no permitido.'}, status=400)
 
     resultado = generar_url_subida_prefirmada(
         nombre_archivo=nombre_archivo,

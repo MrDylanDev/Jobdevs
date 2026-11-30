@@ -1,5 +1,6 @@
 import io
 import zipfile
+from unittest import mock
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -1159,3 +1160,90 @@ class TestRevisarAvanceHTMX:
 
 
 
+
+
+@pytest.mark.django_db
+class TestEvidenciaR2:
+    """La evidencia en R2 se persiste por clave; la URL se firma bajo demanda."""
+
+    @pytest.fixture
+    def escenario(self, empresa_user, desarrollador_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Proyecto R2', descripcion='D',
+            tipo_solucion='sitio_web', estado='en_desarrollo',
+        )
+        entregable = Entregable.objects.create(
+            proyecto=proyecto, titulo='Hito R2', descripcion='Desc', estado='pendiente',
+        )
+        Contratacion.objects.create(
+            proyecto=proyecto, desarrollador=desarrollador_user,
+            empresa=empresa_user, estado='activa',
+        )
+        return proyecto, entregable
+
+    def _post(self, dev_client, proyecto, entregable, **extra):
+        data = {
+            'entregable_id': str(entregable.id),
+            'descripcion': 'Avance con evidencia en R2',
+        }
+        data.update(extra)
+        return dev_client.post(reverse('registrar_avance', args=[proyecto.id]), data)
+
+    def test_persiste_la_clave_y_no_la_url_prefirmada(self, dev_client, desarrollador_user, escenario):
+        proyecto, entregable = escenario
+        clave = f'avances/evidencias/{desarrollador_user.id}/abc123_entrega.pdf'
+
+        with mock.patch(
+            'usuarios.services_storage.generar_url_descarga_prefirmada',
+            return_value='https://r2.test/firmada?sig=1',
+        ) as firmar:
+            response = self._post(dev_client, proyecto, entregable, r2_file_key=clave)
+            avance = Avance.objects.get(entregable=entregable)
+
+            assert response.status_code == 302
+            assert avance.archivo_r2_key == clave
+            assert not avance.archivo_url
+            firmar.assert_not_called()
+
+            # La URL se resuelve en cada consulta, con una firma nueva.
+            assert avance.evidencia_url == 'https://r2.test/firmada?sig=1'
+            assert firmar.call_count == 1
+
+    def test_evidencia_url_usa_enlace_externo_sin_clave_r2(self, desarrollador_user, escenario):
+        proyecto, entregable = escenario
+        avance = Avance.objects.create(
+            proyecto=proyecto, desarrollador=desarrollador_user, entregable=entregable,
+            descripcion='x', archivo_url='https://github.com/org/repo',
+        )
+        assert avance.evidencia_url == 'https://github.com/org/repo'
+
+    def test_ignora_el_binario_multipart_cuando_viene_clave_r2(self, dev_client, desarrollador_user, escenario, settings, tmp_path):
+        settings.MEDIA_ROOT = str(tmp_path)
+        proyecto, entregable = escenario
+        clave = f'avances/evidencias/{desarrollador_user.id}/abc123_entrega.pdf'
+        binario = SimpleUploadedFile('entrega.pdf', b'%PDF-1.4 contenido', content_type='application/pdf')
+
+        response = self._post(
+            dev_client, proyecto, entregable, r2_file_key=clave, archivo_adjunto=binario,
+        )
+        avance = Avance.objects.get(entregable=entregable)
+
+        assert response.status_code == 302
+        assert not avance.archivo_adjunto
+        assert list(tmp_path.rglob('*.pdf')) == []
+
+    @pytest.mark.parametrize('clave', [
+        'soportes/dev/abc_documento.pdf',
+        'avances/evidencias/999999/abc_ajeno.pdf',
+        'avances/evidencias/{uid}/../../soportes/x.pdf',
+        'avances/evidencias/{uid}/',
+    ])
+    def test_rechaza_claves_fuera_del_espacio_del_usuario(self, dev_client, desarrollador_user, escenario, clave):
+        proyecto, entregable = escenario
+        clave = clave.format(uid=desarrollador_user.id)
+
+        response = self._post(dev_client, proyecto, entregable, r2_file_key=clave)
+
+        assert response.status_code == 200
+        assert 'La clave del archivo subido a almacenamiento no es válida.' in response.content.decode('utf-8')
+        assert not Avance.objects.filter(entregable=entregable).exists()

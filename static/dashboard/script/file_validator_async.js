@@ -426,9 +426,9 @@
 
                         if (r2Result.r2_disponible && r2Result.success) {
                             if (r2KeyInput) r2KeyInput.value = r2Result.file_key || '';
-                            if (urlInput && !urlInput.value.trim() && r2Result.url) {
-                                urlInput.value = r2Result.url;
-                            }
+                            // El archivo ya está en R2: se vacía el input para que el submit
+                            // no lo reenvíe por multipart y se guarde una segunda vez en local.
+                            if (fileInput) fileInput.value = '';
                             if (progressBar) progressBar.style.width = '100%';
                             if (progressPercent) progressPercent.textContent = '100%';
                             if (progressLabel) progressLabel.textContent = '✓ Subido a Cloudflare R2 con éxito';

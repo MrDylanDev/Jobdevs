@@ -18,6 +18,9 @@ class Avance(models.Model):
     descripcion = models.TextField()
     archivo_url = models.URLField(max_length=500, blank=True, null=True, validators=[URLValidator(schemes=['http', 'https'])])
     archivo_adjunto = models.FileField(upload_to='avances/archivos/', blank=True, null=True)
+    # Clave del objeto en Cloudflare R2. Se persiste la clave (no una URL prefirmada,
+    # que expira) y la URL de descarga se resuelve bajo demanda en ``evidencia_url``.
+    archivo_r2_key = models.CharField(max_length=255, blank=True, default='')
     fecha_hora = models.DateTimeField(auto_now_add=True)
     estado = models.CharField(max_length=20, choices=ESTADOS, default='pendiente')
     comentario_revision = models.TextField(blank=True, null=True)
@@ -35,6 +38,17 @@ class Avance(models.Model):
                 name='uq_avance_pendiente_por_entregable',
             ),
         ]
+
+    @property
+    def evidencia_url(self):
+        """URL vigente de la evidencia: firma una descarga R2 nueva o usa el enlace externo."""
+        if self.archivo_r2_key:
+            from usuarios.services_storage import generar_url_descarga_prefirmada
+
+            url = generar_url_descarga_prefirmada(self.archivo_r2_key)
+            if url:
+                return url
+        return self.archivo_url or ''
 
     def __str__(self):
         return f"Avance: {self.entregable.titulo} - {self.proyecto.titulo}"
