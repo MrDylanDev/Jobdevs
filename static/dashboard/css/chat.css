@@ -537,5 +537,30 @@
   animation: chatMessageFadeIn 0.22s ease-out;
 }
 
+/* Alineación vertical de la hora con el badge de entrega */
+.message-meta-row .message-time {
+  margin-top: 0;
+}
 
+/* Contraste AA para texto pequeño en previews recibidos (fondo claro) */
+.message-received .github-card-badge,
+.message-received .file-card-icon {
+  color: #0369a1;
+}
 
+/* Respeta la preferencia de movimiento reducido */
+@media (prefers-reduced-motion: reduce) {
+  .message-bubble,
+  .status-spinner,
+  .chat-preview-card,
+  .chat-preview-image,
+  .message-status {
+    animation: none;
+    transition: none;
+  }
+
+  .chat-preview-card:hover,
+  .chat-preview-image:hover {
+    transform: none;
+  }
+}
