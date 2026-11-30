@@ -110,7 +110,7 @@ class ChatGrupalConsumer(_BaseChatConsumer):
         self.room_group_name = f"chat_grupal_{self.proyecto_id}"
 
         # Verificar permisos de acceso al proyecto
-        autorizado, error_msg = await self._verificar_acceso()
+        autorizado, _ = await self._verificar_acceso()
         if not autorizado:
             # Aceptar primero permite que el navegador reciba el código 4403
             # en vez de un fallo de handshake genérico (1006).
@@ -182,7 +182,7 @@ class ChatDirectoConsumer(_BaseChatConsumer):
         self.proyecto_id = proyecto_id_val
 
         # Verificar permisos
-        autorizado, error_msg = await self._verificar_acceso()
+        autorizado, _ = await self._verificar_acceso()
         if not autorizado:
             # Aceptar primero permite que el navegador reciba el código 4403
             # en vez de un fallo de handshake genérico (1006).
