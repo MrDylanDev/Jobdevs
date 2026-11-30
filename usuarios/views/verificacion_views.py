@@ -71,6 +71,25 @@ def descargar_documento_soporte_desarrollador(request, perfil_id):
     return _servir_documento_soporte(request, perfil)
 
 
+PREFIJO_EVIDENCIAS_AVANCE = 'avances/evidencias'
+MAX_EVIDENCIA_AVANCE_BYTES = 10 * 1024 * 1024  # 10 MB, igual que el límite del formulario
+
+
+def _resolver_prefijo_subida(usuario, prefijo_solicitado):
+    """Traduce el prefijo pedido por el cliente a uno permitido, o ``None`` si no lo es.
+
+    Lista blanca: ``soportes/<rol del usuario>`` (por defecto) y, solo para
+    desarrolladores, ``avances/evidencias`` (se aísla por usuario).
+    """
+    solicitado = str(prefijo_solicitado or '').strip('/')
+    soportes = f"soportes/{usuario.rol}"
+    if not solicitado or solicitado == soportes:
+        return soportes
+    if solicitado == PREFIJO_EVIDENCIAS_AVANCE and usuario.rol == 'desarrollador':
+        return f"{PREFIJO_EVIDENCIAS_AVANCE}/{usuario.id}"
+    return None
+
+
 @login_required
 @require_POST
 def api_generar_url_subida_prefirmada(request):
@@ -96,19 +115,46 @@ def api_generar_url_subida_prefirmada(request):
         return JsonResponse({'error': 'nombre_archivo es requerido.'}, status=400)
 
     ext = nombre_archivo.rsplit('.', 1)[-1].lower() if '.' in nombre_archivo else ''
-    if ext not in ('pdf', 'png', 'jpg', 'jpeg'):
+    if ext not in ('pdf', 'png', 'jpg', 'jpeg', 'zip'):
         return JsonResponse(
-            {'error': 'Extensión de archivo no permitida. Solo se admiten PDF, PNG y JPG.'},
+            {'error': 'Extensión de archivo no permitida. Solo se admiten PDF, PNG, JPG y ZIP.'},
             status=400,
         )
 
-    if content_type not in ('application/pdf', 'image/png', 'image/jpeg'):
+    content_types_permitidos = (
+        'application/pdf',
+        'image/png',
+        'image/jpeg',
+        'application/zip',
+        'application/x-zip-compressed',
+    )
+    # Algunos navegadores reportan los ZIP como octet-stream: solo se acepta para esa extensión.
+    es_zip_generico = content_type == 'application/octet-stream' and ext == 'zip'
+    if content_type not in content_types_permitidos and not es_zip_generico:
         return JsonResponse({'error': 'Tipo MIME no admitido.'}, status=400)
+
+    prefijo = _resolver_prefijo_subida(request.user, data.get('prefijo'))
+    if prefijo is None:
+        return JsonResponse({'error': 'Prefijo de subida no permitido.'}, status=400)
+
+    try:
+        tamano = int(data.get('tamano'))
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'tamano es requerido y debe ser un entero.'}, status=400)
+    if tamano <= 0:
+        return JsonResponse({'error': 'El archivo está vacío.'}, status=400)
+    maximo = MAX_EVIDENCIA_AVANCE_BYTES if prefijo.startswith(PREFIJO_EVIDENCIAS_AVANCE) else MAX_SOPORTE_BYTES
+    if tamano > maximo:
+        return JsonResponse(
+            {'error': f'El archivo supera el máximo de {maximo // (1024 * 1024)} MB.'},
+            status=400,
+        )
 
     resultado = generar_url_subida_prefirmada(
         nombre_archivo=nombre_archivo,
         content_type=content_type,
-        prefijo=f"soportes/{request.user.rol}",
+        prefijo=prefijo,
+        tamano_bytes=tamano,
     )
 
     if not resultado:

@@ -95,6 +95,7 @@ def registrar_avance_proyecto(
     descripcion: str,
     archivo_url: str | None = None,
     archivo_adjunto: Any = None,
+    archivo_r2_key: str = '',
 ) -> tuple[Avance, bool]:
     """Atomically register an advance, update deliverable state, notify company, and transition project.
 
@@ -124,6 +125,7 @@ def registrar_avance_proyecto(
         descripcion=descripcion,
         archivo_url=archivo_url or None,
         archivo_adjunto=archivo_adjunto,
+        archivo_r2_key=archivo_r2_key or '',
         estado=Avance.Estado.PENDIENTE,
     )
 

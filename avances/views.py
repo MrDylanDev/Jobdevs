@@ -60,6 +60,18 @@ def _htmx_error(msg, status=400):
         status=status,
     )
 
+
+def _clave_r2_evidencia_valida(clave, usuario):
+    """La clave debe pertenecer al espacio de evidencias del propio usuario."""
+    prefijo = f"avances/evidencias/{usuario.id}/"
+    return (
+        len(clave) <= 255
+        and clave.startswith(prefijo)
+        and '..' not in clave
+        and len(clave) > len(prefijo)
+    )
+
+
 @login_required
 def registrar_avance(request, proyecto_id):
     is_ajax = _es_ajax(request)
@@ -182,6 +194,13 @@ def registrar_avance(request, proyecto_id):
             archivo_url = (request.POST.get('archivo_url') or '').strip()
             archivo_adjunto = request.FILES.get('archivo_adjunto')
             entregable_id = (request.POST.get('entregable_id') or '').strip()
+            r2_file_key = (request.POST.get('r2_file_key') or '').strip()
+
+            if r2_file_key:
+                if not _clave_r2_evidencia_valida(r2_file_key, request.user):
+                    return _responder_error("La clave del archivo subido a almacenamiento no es válida.")
+                # El archivo ya vive en R2: se ignora el binario multipart para no duplicarlo.
+                archivo_adjunto = None
 
             form_data = {
                 'entregable_id': entregable_id,
@@ -230,6 +249,7 @@ def registrar_avance(request, proyecto_id):
                 descripcion=descripcion,
                 archivo_url=archivo_url or None,
                 archivo_adjunto=archivo_adjunto,
+                archivo_r2_key=r2_file_key,
             )
             if paso_a_revision_final:
                 messages.info(
@@ -483,7 +503,7 @@ def ver_avances(request, proyecto_id):
                 'entregable_titulo': a.entregable.titulo if a.entregable else 'Avance general',
                 'desarrollador': a.desarrollador.nombre or a.desarrollador.username,
                 'descripcion': a.descripcion,
-                'archivo_url': a.archivo_url or '',
+                'archivo_url': a.evidencia_url,
                 'archivo_adjunto_url': a.archivo_adjunto.url if a.archivo_adjunto else '',
                 'archivo_adjunto_nombre': os.path.basename(a.archivo_adjunto.name) if a.archivo_adjunto else '',
                 'fecha': a.fecha_hora.strftime('%d/%m/%Y %H:%M'),

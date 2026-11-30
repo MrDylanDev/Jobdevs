@@ -106,7 +106,7 @@ def dashboard_empresa(request):
             'entregable_titulo': a.entregable.titulo if a.entregable else '',
             'desarrollador_nombre': (a.desarrollador.nombre or a.desarrollador.username) if a.desarrollador else '',
             'descripcion': a.descripcion,
-            'archivo_url': a.archivo_url,
+            'archivo_url': a.evidencia_url,
             'archivo_adjunto': a.archivo_adjunto.url if a.archivo_adjunto else None,
             'fecha_hora': a.fecha_hora,
         }
@@ -145,7 +145,7 @@ def dashboard_empresa(request):
                 'entregable_titulo': ap.entregable.titulo if ap.entregable else '',
                 'desarrollador_nombre': ap.desarrollador.nombre if ap.desarrollador else '',
                 'descripcion': ap.descripcion,
-                'archivo_url': ap.archivo_url,
+                'archivo_url': ap.evidencia_url,
                 'archivo_adjunto': ap.archivo_adjunto.url if ap.archivo_adjunto else None,
                 'fecha_hora': ap.fecha_hora,
             } if ap else None,
