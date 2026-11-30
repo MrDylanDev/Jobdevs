@@ -10,7 +10,7 @@ RESULTADO = {'url': 'https://r2.test/subida', 'file_key': 'k', 'content_type': '
 
 
 def _post(client, **data):
-    payload = {'nombre_archivo': 'doc.pdf', 'content_type': 'application/pdf'}
+    payload = {'nombre_archivo': 'doc.pdf', 'content_type': 'application/pdf', 'tamano': 1024}
     payload.update(data)
     with mock.patch('usuarios.views.verificacion_views.esta_configurado_r2', return_value=True), \
          mock.patch(
@@ -72,4 +72,40 @@ class TestPrefijosSubidaR2:
 
         assert ok.status_code == 200
         assert mal.status_code == 400
+        generar.assert_not_called()
+
+
+@pytest.mark.django_db
+class TestTamanoSubidaR2:
+
+    def test_firma_el_tamano_declarado(self, dev_client):
+        response, generar = _post(dev_client, prefijo='avances/evidencias', tamano=2048)
+
+        assert response.status_code == 200
+        assert generar.call_args.kwargs['tamano_bytes'] == 2048
+
+    @pytest.mark.parametrize('tamano', ['', 'abc', 0, -5])
+    def test_tamano_obligatorio_y_positivo(self, dev_client, tamano):
+        response, generar = _post(dev_client, tamano=tamano)
+
+        assert response.status_code == 400
+        generar.assert_not_called()
+
+    def test_evidencias_admiten_hasta_10_mb(self, dev_client):
+        ok, _ = _post(dev_client, prefijo='avances/evidencias', tamano=10 * 1024 * 1024)
+        excede, generar = _post(
+            dev_client, prefijo='avances/evidencias', tamano=10 * 1024 * 1024 + 1,
+            nombre_archivo='entrega.zip', content_type='application/zip',
+        )
+
+        assert ok.status_code == 200
+        assert excede.status_code == 400
+        assert '10 MB' in excede.json()['error']
+        generar.assert_not_called()
+
+    def test_soportes_se_limitan_a_5_mb(self, dev_client):
+        response, generar = _post(dev_client, tamano=5 * 1024 * 1024 + 1)
+
+        assert response.status_code == 400
+        assert '5 MB' in response.json()['error']
         generar.assert_not_called()

@@ -147,6 +147,7 @@
                         nombre_archivo: file.name,
                         content_type: file.type || 'application/octet-stream',
                         prefijo: prefijo,
+                        tamano: file.size,
                     }),
                     signal,
                 });

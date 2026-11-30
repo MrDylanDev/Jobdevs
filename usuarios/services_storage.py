@@ -85,8 +85,12 @@ def generar_url_subida_prefirmada(
     content_type: str = 'application/pdf',
     prefijo: str = 'soportes',
     expiracion_segundos: int | None = None,
+    tamano_bytes: int | None = None,
 ) -> dict | None:
     """Genera una URL prefirmada de subida (``put_object``) a Cloudflare R2.
+
+    Si se indica ``tamano_bytes`` se firma ``ContentLength``: R2 rechaza cualquier
+    subida cuyo tamaño real difiera del declarado y validado por el servidor.
 
     Retorna un dict con ``url``, ``file_key``, ``content_type`` y ``expira_en``,
     o ``None`` si R2 no está configurado o el proveedor falla.
@@ -107,15 +111,19 @@ def generar_url_subida_prefirmada(
     prefijo_normalizado = str(prefijo or '').strip('/') or 'soportes'
     file_key = f"{prefijo_normalizado}/{uuid.uuid4().hex[:12]}_{nombre_limpio}"
 
+    params = {
+        'Bucket': settings.CLOUDFLARE_R2_BUCKET_NAME,
+        'Key': file_key,
+        'ContentType': content_type,
+    }
+    if tamano_bytes is not None:
+        params['ContentLength'] = int(tamano_bytes)
+
     try:
         cliente = obtener_cliente_r2()
         url = cliente.generate_presigned_url(
             'put_object',
-            Params={
-                'Bucket': settings.CLOUDFLARE_R2_BUCKET_NAME,
-                'Key': file_key,
-                'ContentType': content_type,
-            },
+            Params=params,
             ExpiresIn=expiracion,
         )
     except (ClientError, BotoCoreError) as exc:

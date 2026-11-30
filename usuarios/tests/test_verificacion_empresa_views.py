@@ -377,7 +377,7 @@ def test_api_presigned_upload_200_con_r2(auth_client):
          ) as mock_url:
         response = auth_client.post(
             URL_PRESIGNED,
-            data={'nombre_archivo': 'soporte.pdf', 'content_type': 'application/pdf'},
+            data={'nombre_archivo': 'soporte.pdf', 'content_type': 'application/pdf', 'tamano': 1024},
         )
 
     assert response.status_code == 200
@@ -388,4 +388,5 @@ def test_api_presigned_upload_200_con_r2(auth_client):
         nombre_archivo='soporte.pdf',
         content_type='application/pdf',
         prefijo='soportes/empresa',
+        tamano_bytes=1024,
     )

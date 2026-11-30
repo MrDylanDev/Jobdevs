@@ -72,6 +72,7 @@ def descargar_documento_soporte_desarrollador(request, perfil_id):
 
 
 PREFIJO_EVIDENCIAS_AVANCE = 'avances/evidencias'
+MAX_EVIDENCIA_AVANCE_BYTES = 10 * 1024 * 1024  # 10 MB, igual que el límite del formulario
 
 
 def _resolver_prefijo_subida(usuario, prefijo_solicitado):
@@ -136,10 +137,24 @@ def api_generar_url_subida_prefirmada(request):
     if prefijo is None:
         return JsonResponse({'error': 'Prefijo de subida no permitido.'}, status=400)
 
+    try:
+        tamano = int(data.get('tamano'))
+    except (TypeError, ValueError):
+        return JsonResponse({'error': 'tamano es requerido y debe ser un entero.'}, status=400)
+    if tamano <= 0:
+        return JsonResponse({'error': 'El archivo está vacío.'}, status=400)
+    maximo = MAX_EVIDENCIA_AVANCE_BYTES if prefijo.startswith(PREFIJO_EVIDENCIAS_AVANCE) else MAX_SOPORTE_BYTES
+    if tamano > maximo:
+        return JsonResponse(
+            {'error': f'El archivo supera el máximo de {maximo // (1024 * 1024)} MB.'},
+            status=400,
+        )
+
     resultado = generar_url_subida_prefirmada(
         nombre_archivo=nombre_archivo,
         content_type=content_type,
         prefijo=prefijo,
+        tamano_bytes=tamano,
     )
 
     if not resultado:

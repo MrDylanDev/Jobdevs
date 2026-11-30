@@ -85,6 +85,20 @@ class TestGenerarUrlSubidaPrefirmada:
         assert kwargs['ExpiresIn'] == 300
 
     @override_settings(**R2_CONFIG)
+    def test_firma_content_length_solo_si_se_declara_tamano(self):
+        cliente = mock.MagicMock()
+        cliente.generate_presigned_url.return_value = 'https://r2.test/upload?sig=abc'
+
+        with mock.patch.object(services_storage.boto3, 'client', return_value=cliente):
+            services_storage.generar_url_subida_prefirmada('a.pdf', tamano_bytes=2048)
+            con_tamano = cliente.generate_presigned_url.call_args.kwargs['Params']
+            services_storage.generar_url_subida_prefirmada('a.pdf')
+            sin_tamano = cliente.generate_presigned_url.call_args.kwargs['Params']
+
+        assert con_tamano['ContentLength'] == 2048
+        assert 'ContentLength' not in sin_tamano
+
+    @override_settings(**R2_CONFIG)
     def test_respeta_expiracion_explicita(self):
         cliente = mock.MagicMock()
         cliente.generate_presigned_url.return_value = 'https://r2.test/upload'
