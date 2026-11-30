@@ -1,117 +1,133 @@
+import json
+import logging
 import os
-import zipfile
-from PIL import Image
-from django.shortcuts import render, redirect, get_object_or_404
-from django.http import JsonResponse, HttpResponseRedirect
-from django.urls import reverse
-from django.utils.http import url_has_allowed_host_and_scheme
-from django.contrib.auth.decorators import login_required
-from django.views.decorators.http import require_POST
+
 from django.contrib import messages
-from django.db import transaction
-from django.db.models import Q, Count
-from .models import Avance
-from proyectos.models import Proyecto, Entregable
+from django.contrib.auth.decorators import login_required
+from django.core.exceptions import ValidationError
+from django.core.validators import URLValidator
+from django.db.models import Count, Q
+from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
+from django.utils.html import escape
+from django.utils.http import url_has_allowed_host_and_scheme
+from django.views.decorators.http import require_POST
+
+from config.http import es_htmx, espera_json
 from contrataciones.models import Contratacion
-from notificaciones.models import Notificacion
+from proyectos.models import Entregable, Proyecto
 
-EXTENSIONES_PERMITIDAS = {'.pdf', '.zip', '.png', '.jpg', '.jpeg'}
-MAX_AVANCE_BYTES = 10 * 1024 * 1024  # 10 MB
+from .models import Avance
+from .services import (
+    ESTADOS_PROYECTO_REVISABLES,
+    EXTENSIONES_PERMITIDAS,
+    MAX_AVANCE_BYTES,
+    hitos_pendientes_para_desarrollador,
+    registrar_avance_proyecto,
+    revisar_avance_empresa,
+)
+from .services import validar_archivo_adjunto as _validar_archivo_adjunto
 
-# SCRUM-220: solo se revisan avances mientras el proyecto siga activo
-ESTADOS_PROYECTO_REVISABLES = ('en_desarrollo', 'en_revision')
+logger = logging.getLogger(__name__)
+
+__all__ = [
+    'ESTADOS_PROYECTO_REVISABLES',
+    'EXTENSIONES_PERMITIDAS',
+    'MAX_AVANCE_BYTES',
+    '_validar_archivo_adjunto',
+    'registrar_avance',
+    'revisar_avance',
+    'ver_avances',
+]
 
 
-def _validar_archivo_adjunto(archivo):
-    """Valida tamaño, extensión, cabecera mágica y consistencia estructural (SCRUM-168)."""
-    if not archivo:
-        return None
-    if archivo.size > MAX_AVANCE_BYTES:
-        return "El archivo adjunto no puede superar los 10 MB."
+def _es_ajax(request):
+    return espera_json(request, allow_format_param=True)
 
-    _, ext = os.path.splitext(archivo.name.lower())
-    if ext not in EXTENSIONES_PERMITIDAS:
-        return f"Tipo de archivo no permitido ({ext}). Solo se admiten archivos PDF, ZIP, PNG y JPG."
 
-    cabecera = archivo.read(16)
-    archivo.seek(0)
+def _es_htmx(request):
+    return es_htmx(request, allow_format_param=True)
 
-    if ext == '.pdf':
-        if not cabecera.startswith(b'%PDF-'):
-            return "El archivo no es un documento PDF válido."
-    elif ext == '.zip':
-        if not (cabecera.startswith(b'PK\x03\x04') or cabecera.startswith(b'PK\x05\x06')):
-            return "El archivo no es un archivo ZIP válido."
-        if not zipfile.is_zipfile(archivo):
-            return "El archivo no es un archivo ZIP válido o está dañado."
-        archivo.seek(0)
-    elif ext in ('.png', '.jpg', '.jpeg'):
-        if ext == '.png' and not cabecera.startswith(b'\x89PNG\r\n\x1a\n'):
-            return "El archivo no es una imagen PNG válida."
-        if ext in ('.jpg', '.jpeg') and not cabecera.startswith(b'\xff\xd8\xff'):
-            return "El archivo no es una imagen JPG válida."
-        try:
-            with Image.open(archivo) as img:
-                img.verify()
-        except Exception:
-            return f"El archivo no es una imagen {ext[1:].upper()} válida o está dañada."
-        finally:
-            archivo.seek(0)
 
-    return None
+def _json_error(msg, status=400):
+    return JsonResponse({'ok': False, 'error': msg, 'mensaje': msg}, status=status)
+
+
+def _htmx_error(msg, status=400):
+    return HttpResponse(
+        f'<div class="jdm-error"><i data-lucide="alert-triangle"></i><span>{escape(msg)}</span></div>',
+        status=status,
+    )
 
 @login_required
 def registrar_avance(request, proyecto_id):
+    is_ajax = _es_ajax(request)
+    is_htmx = _es_htmx(request)
+
     if request.user.rol != 'desarrollador':
-        messages.error(request, "Solo los desarrolladores pueden registrar avances.")
+        msg = "Solo los desarrolladores pueden registrar avances."
+        if is_ajax:
+            return _json_error(msg, status=403)
+        if is_htmx:
+            return _htmx_error(msg, status=403)
+        messages.error(request, msg)
         return redirect('inicio')
-    
-    proyecto = get_object_or_404(Proyecto, id=proyecto_id)
-    
-    # 1. Verificar el estado del proyecto: 
-    # Solo se permiten avances en proyectos 'en_desarrollo' o 'en_revision' (si hay hitos pendientes)
-    hitos_pendientes_count = Entregable.objects.filter(proyecto=proyecto, estado='pendiente').count()
 
-    if proyecto.estado == 'en_revision' and hitos_pendientes_count > 0:
-        # Corrección automática: El proyecto está en revisión pero tiene trabajo pendiente
-        estado_anterior = proyecto.estado
-        proyecto.estado = 'en_desarrollo'
-        proyecto.save()
-        proyecto.registrar_cambio_estado('en_desarrollo', request.user, estado_anterior=estado_anterior)
-    elif proyecto.estado != 'en_desarrollo':
-        messages.warning(request, f"Ya no puedes subir más avances para el proyecto '{proyecto.titulo}', pues ya no se encuentra en estado de desarrollo.")
-        return redirect(reverse('dashboard_desarrollador') + '?section=activos')
+    if is_ajax or is_htmx:
+        proyecto = Proyecto.objects.filter(id=proyecto_id).first()
+        if not proyecto:
+            msg = "El proyecto no existe."
+            return _json_error(msg, status=404) if is_ajax else _htmx_error(msg, status=404)
+    else:
+        proyecto = get_object_or_404(Proyecto, id=proyecto_id)
 
-    # 2. Verificar que el desarrollador está contratado para este proyecto
+    # 1. Verificar que el desarrollador está contratado para este proyecto (SCRUM-459 / AUD-001)
     contratado = Contratacion.objects.filter(proyecto=proyecto, desarrollador=request.user, estado='activa').exists()
     if not contratado:
-        messages.error(request, "No tienes un contrato activo para este proyecto.")
+        msg = "No tienes un contrato activo para este proyecto."
+        if is_ajax:
+            return _json_error(msg, status=403)
+        if is_htmx:
+            return _htmx_error(msg, status=403)
+        messages.error(request, msg)
+        return redirect(reverse('dashboard_desarrollador') + '?section=activos')
+
+    # 2. Verificar el estado del proyecto: 
+    # Solo se permiten avances en proyectos 'en_desarrollo' o 'en_revision' (si hay hitos pendientes).
+    # IMPORTANTE: No mutar estado en GET. La transición a 'en_desarrollo' se efectúa atómicamente en POST.
+    hitos_pendientes_count = Entregable.objects.filter(proyecto=proyecto, estado='pendiente').count()
+    if proyecto.estado not in ('en_desarrollo', 'en_revision') or (proyecto.estado == 'en_revision' and hitos_pendientes_count == 0):
+        msg = f"Ya no puedes subir más avances para el proyecto '{proyecto.titulo}', pues ya no se encuentra en estado de desarrollo."
+        if is_ajax:
+            return _json_error(msg, status=400)
+        if is_htmx:
+            return _htmx_error(msg, status=400)
+        messages.warning(request, msg)
         return redirect(reverse('dashboard_desarrollador') + '?section=activos')
 
     # 3. SCRUM-205 / SCRUM-309: Verificar si hay hitos pendientes disponibles para el desarrollador
-    #    - Hitos asignados individualmente a él (desarrollador=request.user)
-    #    - Hitos sin desarrollador asignado que sean de su equipo o generales
-    hitos_pendientes = Entregable.objects.filter(
-        Q(proyecto=proyecto) &
-        Q(estado='pendiente') &
-        (
-            Q(desarrollador=request.user)
-            | (Q(desarrollador__isnull=True) & (Q(equipo__miembros=request.user) | Q(equipo__isnull=True)))
-        )
-    ).distinct()
+    hitos_pendientes = hitos_pendientes_para_desarrollador(proyecto, request.user)
 
     if not hitos_pendientes.exists():
         total_hitos = Entregable.objects.filter(proyecto=proyecto).count()
         if total_hitos == 0:
-            messages.warning(request, f"El proyecto '{proyecto.titulo}' aún no tiene hitos definidos por la empresa.")
+            msg = f"El proyecto '{proyecto.titulo}' aún no tiene hitos definidos por la empresa."
+            if is_ajax:
+                return _json_error(msg, status=400)
+            if is_htmx:
+                return _htmx_error(msg, status=400)
+            messages.warning(request, msg)
         else:
-            messages.info(request, f"Todos los hitos del proyecto '{proyecto.titulo}' ya han sido entregados o están en revisión.")
+            msg = f"Todos los hitos del proyecto '{proyecto.titulo}' ya han sido entregados o están en revisión."
+            if is_ajax:
+                return _json_error(msg, status=400)
+            if is_htmx:
+                return _htmx_error(msg, status=400)
+            messages.info(request, msg)
         return redirect(reverse('dashboard_desarrollador') + '?section=activos')
 
-    is_ajax = (
-        request.headers.get('Accept') == 'application/json'
-        or request.headers.get('X-Requested-With') == 'XMLHttpRequest'
-    )
+    url_registrar = reverse('registrar_avance', args=[proyecto.id])
 
     if request.method == 'GET' and is_ajax:
         return JsonResponse({
@@ -124,7 +140,7 @@ def registrar_avance(request, proyecto_id):
                 {'id': h.id, 'titulo': h.titulo, 'descripcion': h.descripcion or ''}
                 for h in hitos_pendientes
             ],
-            'url_registrar': reverse('registrar_avance', args=[proyecto.id]),
+            'url_registrar': url_registrar,
         })
 
     form_data = {
@@ -133,9 +149,26 @@ def registrar_avance(request, proyecto_id):
         'archivo_url': '',
     }
 
+    if request.method == 'GET' and is_htmx:
+        return render(request, 'avances/partials/_modal_registrar_avance.html', {
+            'proyecto': proyecto,
+            'hitos_pendientes': hitos_pendientes,
+            'form_data': form_data,
+            'url_registrar': url_registrar,
+            'error': None,
+        })
+
     def _responder_error(msg_error):
         if is_ajax:
             return JsonResponse({'status': 'error', 'error': msg_error}, status=400)
+        if is_htmx:
+            return render(request, 'avances/partials/_modal_registrar_avance.html', {
+                'proyecto': proyecto,
+                'hitos_pendientes': hitos_pendientes,
+                'form_data': form_data,
+                'url_registrar': url_registrar,
+                'error': msg_error,
+            }, status=200)
         messages.error(request, msg_error)
         return render(request, 'avances/registrar.html', {
             'proyecto': proyecto,
@@ -162,12 +195,7 @@ def registrar_avance(request, proyecto_id):
             if not descripcion:
                 return _responder_error("Debes ingresar una descripción detallada del progreso realizado.")
             
-            if not archivo_url and not archivo_adjunto:
-                return _responder_error("Debes proporcionar una URL o adjuntar un archivo de evidencia.")
-
             if archivo_url:
-                from django.core.validators import URLValidator
-                from django.core.exceptions import ValidationError
                 url_val = URLValidator(schemes=['http', 'https'])
                 try:
                     url_val(archivo_url)
@@ -195,66 +223,43 @@ def registrar_avance(request, proyecto_id):
                     f"No eres miembro del equipo '{entregable.equipo.nombre}' asignado al hito '{entregable.titulo}', por lo que no puedes registrar avances sobre él."
                 )
 
-            with transaction.atomic():
-                # Bloquear el proyecto para evitar condiciones de carrera
-                proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id)
-
-                # Re-verificar estado dentro de la transacción
-                hitos_pendientes_count = Entregable.objects.filter(proyecto=proyecto, estado='pendiente').count()
-
-                if proyecto.estado == 'en_revision' and hitos_pendientes_count > 0:
-                    estado_anterior = proyecto.estado
-                    proyecto.estado = 'en_desarrollo'
-                    proyecto.save()
-                    proyecto.registrar_cambio_estado('en_desarrollo', request.user, estado_anterior=estado_anterior)
-                elif proyecto.estado != 'en_desarrollo':
-                    raise Exception(f"El proyecto '{proyecto.titulo}' ya no se encuentra en estado de desarrollo.")
-
-                # 1. Crear el Avance
-                avance = Avance.objects.create(
-                    proyecto=proyecto,
-                    desarrollador=request.user,
-                    entregable=entregable,
-                    descripcion=descripcion,
-                    archivo_url=archivo_url or None,
-                    archivo_adjunto=archivo_adjunto,
-                    estado='pendiente'
+            _, paso_a_revision_final = registrar_avance_proyecto(
+                proyecto_id=proyecto_id,
+                desarrollador=request.user,
+                entregable=entregable,
+                descripcion=descripcion,
+                archivo_url=archivo_url or None,
+                archivo_adjunto=archivo_adjunto,
+            )
+            if paso_a_revision_final:
+                messages.info(
+                    request,
+                    "¡Felicidades! Has enviado el último hito. El proyecto ha pasado a Revisión Final.",
                 )
-
-                # 2. Actualizar el Hito
-                entregable.estado = 'en_revision'
-                entregable.save()
-
-                # 3. Notificar a la Empresa
-                Notificacion.objects.create(
-                    usuario=proyecto.empresa,
-                    proyecto=proyecto,
-                    tipo='avance',
-                    mensaje=f"{request.user.nombre or request.user.username} completó el hito '{entregable.titulo}' en el proyecto: {proyecto.titulo}"
-                )
-
-                # 4. Verificar si quedan hitos pendientes para cierre automático del proyecto
-                hitos_restantes = Entregable.objects.filter(proyecto=proyecto, estado='pendiente').count()
-                
-                if hitos_restantes == 0:
-                    estado_anterior = proyecto.estado
-                    proyecto.estado = 'en_revision'
-                    proyecto.save()
-                    # Auditoría de estado
-                    proyecto.registrar_cambio_estado('en_revision', request.user, estado_anterior=estado_anterior)
-                    messages.info(request, "¡Felicidades! Has enviado el último hito. El proyecto ha pasado a Revisión Final.")
 
             redirect_target = reverse('dashboard_desarrollador') + '?section=activos'
-            messages.success(request, "¡Hito completado y avance registrado exitosamente!")
+            msg_exito = '¡Hito completado y avance registrado exitosamente!'
+            if is_htmx:
+                response = HttpResponse('')
+                response['HX-Trigger'] = json.dumps({
+                    'jobdevs:toast': {'tipo': 'success', 'mensaje': msg_exito},
+                    'jobdevs:avance-registrado': {'proyecto_id': proyecto.id},
+                })
+                return response
+            messages.success(request, msg_exito)
             if is_ajax:
                 return JsonResponse({
                     'status': 'ok',
-                    'mensaje': '¡Hito completado y avance registrado exitosamente!',
+                    'mensaje': msg_exito,
                     'redirect_url': redirect_target,
                 })
             return redirect(redirect_target)
-        except Exception as e:
-            return _responder_error(f"Error al registrar avance: {str(e)}")
+        except ValidationError as exc:
+            detalle = ' '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
+            return _responder_error(f"Error al registrar avance: {detalle}")
+        except Exception:
+            logger.exception("Error inesperado al registrar avance en proyecto %s", proyecto_id)
+            return _responder_error("Ocurrió un error interno al registrar el avance.")
 
     return render(request, 'avances/registrar.html', {
         'proyecto': proyecto,
@@ -262,114 +267,181 @@ def registrar_avance(request, proyecto_id):
         'form_data': form_data,
     })
 
+def _responder_revisar_htmx(
+    request, avance, mensaje, tipo='success', error=False, proyecto_recien_finalizado=False
+):
+    hx_target = (request.headers.get('HX-Target') or '').strip().lstrip('#')
+    es_inline = hx_target.startswith('avance-inline-')
+    triggers = {
+        'jobdevs:toast': {'tipo': tipo, 'mensaje': mensaje},
+    }
+
+    if es_inline:
+        if error:
+            response = HttpResponse('', status=200)
+            response['HX-Reswap'] = 'none'
+            response['HX-Trigger'] = json.dumps(triggers)
+            return response
+
+        es_aceptado = avance.estado == 'aceptado'
+        estado_label = 'Aceptado' if es_aceptado else 'Ajustes solicitados'
+        borde_color = '#00c853' if es_aceptado else '#e11d48'
+        badge_bg = '#e6faf0' if es_aceptado else '#ffe4e6'
+        badge_color = '#007c34' if es_aceptado else '#be123c'
+        icono = 'check-circle-2' if es_aceptado else 'x-circle'
+        titulo_hito = escape(avance.entregable.titulo if avance.entregable else 'Avance General')
+        proyecto_titulo = escape(avance.proyecto.titulo)
+        comentario_html = ''
+        if avance.comentario_revision:
+            comentario_html = (
+                f'<p style="font-size:12.5px; color:var(--corp-slate-600); margin:6px 0 0 0; font-style:italic;">'
+                f'&ldquo;{escape(avance.comentario_revision)}&rdquo;</p>'
+            )
+        html = (
+            f'<div id="{escape(hx_target)}" class="deliverable-alert-corp" '
+            f'style="border-left:4px solid {borde_color}; padding:14px 16px;">'
+            f'<div style="display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap;">'
+            f'<div style="font-size:13.5px; font-weight:700; color:var(--corp-slate-900); display:flex; align-items:center; gap:6px;">'
+            f'<i data-lucide="{icono}" style="width:16px; height:16px; color:{borde_color};"></i>'
+            f'<span>{proyecto_titulo} &middot; {titulo_hito}</span>'
+            f'</div>'
+            f'<span class="badge" style="background:{badge_bg}; color:{badge_color}; font-weight:700; font-size:11px; padding:3px 9px; border-radius:10px;">'
+            f'{escape(estado_label)}</span>'
+            f'</div>'
+            f'{comentario_html}'
+            f'</div>'
+        )
+        response = HttpResponse(html, status=200)
+    else:
+        avances = (
+            Avance.objects.filter(proyecto=avance.proyecto)
+            .select_related('desarrollador__perfil_desarrollador', 'entregable')
+            .order_by('-fecha_hora')
+        )
+        response = render(request, 'avances/partials/_lista_avances_revision.html', {
+            'proyecto': avance.proyecto,
+            'avances': avances,
+        })
+
+    response['HX-Trigger'] = json.dumps(triggers)
+    if proyecto_recien_finalizado:
+        response['HX-Redirect'] = (
+            f"{reverse('dashboard_empresa')}?section=historial&calificar_proyecto={avance.proyecto.id}#historial"
+        )
+    return response
+
+
 @login_required
 @require_POST
 def revisar_avance(request, avance_id):
+    es_htmx = _es_htmx(request)
+
     if request.user.rol != 'empresa':
-        messages.error(request, "Solo las empresas pueden revisar avances.")
+        msg = "Solo las empresas pueden revisar avances."
+        if es_htmx:
+            response = _htmx_error(msg, status=403)
+            response['HX-Trigger'] = json.dumps({'jobdevs:toast': {'tipo': 'error', 'mensaje': msg}})
+            return response
+        messages.error(request, msg)
         return redirect('inicio')
-    
+
     avance = get_object_or_404(Avance, id=avance_id, proyecto__empresa=request.user)
 
     # SCRUM-220: bloquear la revisión si el proyecto ya no está activo
     if avance.proyecto.estado not in ESTADOS_PROYECTO_REVISABLES:
-        messages.error(
-            request,
-            f"No se pueden revisar avances en un proyecto con estado '{avance.proyecto.get_estado_display()}'."
-        )
+        msg = f"No se pueden revisar avances en un proyecto con estado '{avance.proyecto.get_estado_display()}'."
+        if es_htmx:
+            return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
+        messages.error(request, msg)
         return redirect('ver_avances', proyecto_id=avance.proyecto.id)
 
     if avance.estado != 'pendiente':
-        messages.error(
-            request,
-            f"Este avance ya fue {avance.get_estado_display().lower()} y no puede volver a revisarse."
-        )
+        msg = f"Este avance ya fue {avance.get_estado_display().lower()} y no puede volver a revisarse."
+        if es_htmx:
+            return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
+        messages.error(request, msg)
         return redirect('ver_avances', proyecto_id=avance.proyecto.id)
 
-    accion = request.POST.get('accion') 
-    comentario = request.POST.get('comentario', '') 
-    
+    accion = request.POST.get('accion')
+    comentario = request.POST.get('comentario', '')
+
     if accion not in ['aceptar', 'rechazar']:
-        messages.error(request, "Acción de revisión no válida.")
+        msg = "Acción de revisión no válida."
+        if es_htmx:
+            return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
+        messages.error(request, msg)
         return redirect('ver_avances', proyecto_id=avance.proyecto.id)
 
     if accion == 'rechazar' and not comentario.strip():
-        messages.error(request, "Debes escribir un comentario explicando por qué rechazas el avance.")
+        msg = "Debes escribir un comentario explicando por qué rechazas el avance."
+        if es_htmx:
+            return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
+        messages.error(request, msg)
         return redirect('ver_avances', proyecto_id=avance.proyecto.id)
 
     try:
-        with transaction.atomic():
-            avance = (
-                Avance.objects.select_for_update()
-                .select_related('proyecto', 'entregable', 'desarrollador')
-                .get(id=avance_id, proyecto__empresa=request.user)
-            )
-            # SCRUM-220: bloquear también el proyecto para revalidar su estado dentro de la transacción
-            proyecto = Proyecto.objects.select_for_update().get(id=avance.proyecto_id)
-            if proyecto.estado not in ESTADOS_PROYECTO_REVISABLES:
-                messages.error(
-                    request,
-                    f"No se pueden revisar avances en un proyecto con estado '{proyecto.get_estado_display()}'."
-                )
-                return redirect('ver_avances', proyecto_id=proyecto.id)
+        avance, proyecto_recien_finalizado = revisar_avance_empresa(
+            avance_id=avance_id,
+            empresa=request.user,
+            accion=accion,
+            comentario=comentario,
+        )
 
-            if avance.estado != 'pendiente':
-                messages.error(
-                    request,
-                    f"Este avance ya fue {avance.get_estado_display().lower()} y no puede volver a revisarse."
-                )
-                return redirect('ver_avances', proyecto_id=avance.proyecto.id)
-
-            if accion == 'aceptar':
-                avance.estado = 'aceptado'
-                avance.comentario_revision = comentario
-                avance.save()
-                
-                # Marcar hito como COMPLETADO
-                avance.entregable.estado = 'completado'
-                avance.entregable.save()
-                
-                # Notificar al desarrollador
-                Notificacion.objects.create(
-                    usuario=avance.desarrollador,
-                    proyecto=avance.proyecto,
-                    tipo='aprobacion',
-                    mensaje=f"Tu avance en el hito '{avance.entregable.titulo}' ha sido ACEPTADO."
-                )
-                messages.success(request, f"Hito '{avance.entregable.titulo}' aceptado.")
-            else:
-                avance.estado = 'rechazado'
-                avance.comentario_revision = comentario
-                avance.save()
-
-                # Devolver hito a PENDIENTE
-                # El método save() de Entregable se encargará de devolver el proyecto 
-                # a 'en_desarrollo' si estaba 'en_revision' y registrar la auditoría.
-                avance.entregable.estado = 'pendiente'
-                avance.entregable.save(cambiado_por=request.user)
-
+        if accion == 'aceptar':
+            msg_toast = f"Hito '{avance.entregable.titulo}' aceptado."
+            tipo_toast = 'success'
+            if not es_htmx:
+                messages.success(request, msg_toast)
+        else:
+            msg_toast = f"Avance en '{avance.entregable.titulo}' rechazado. Se ha notificado al desarrollador."
+            tipo_toast = 'warning'
+            if not es_htmx:
                 messages.warning(request, f"Hito '{avance.entregable.titulo}' rechazado.")
-
-                Notificacion.objects.create(
-                    usuario=avance.desarrollador,
-                    proyecto=avance.proyecto,
-                    tipo='alerta',
-                    mensaje=f"Tu avance en el hito '{avance.entregable.titulo}' ha sido RECHAZADO. Revisa los comentarios."
-                )
                 messages.warning(request, "Avance rechazado. Se ha notificado al desarrollador y el proyecto ha vuelto a 'En Desarrollo'.")
+
+        if es_htmx:
+            return _responder_revisar_htmx(
+                request,
+                avance,
+                msg_toast,
+                tipo=tipo_toast,
+                proyecto_recien_finalizado=proyecto_recien_finalizado,
+            )
+
+        if proyecto_recien_finalizado:
+            return redirect(f"{reverse('dashboard_empresa')}?section=historial&calificar_proyecto={avance.proyecto.id}#historial")
 
         next_url = request.POST.get('next')
         if next_url and url_has_allowed_host_and_scheme(next_url, allowed_hosts={request.get_host()}, require_https=request.is_secure()):
             return HttpResponseRedirect(next_url)
         return redirect('ver_avances', proyecto_id=avance.proyecto.id)
-    except Exception as e:
-        messages.error(request, f"Error: {str(e)}")
+    except ValidationError as exc:
+        msg = ' '.join(exc.messages) if hasattr(exc, 'messages') else str(exc)
+        if es_htmx:
+            return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
+        messages.error(request, msg)
+        return redirect('ver_avances', proyecto_id=avance.proyecto.id)
+    except Exception:
+        logger.exception("Error inesperado al revisar avance %s", avance.id)
+        msg = "Ocurrió un error interno al revisar el avance."
+        if es_htmx:
+            return _responder_revisar_htmx(request, avance, msg, tipo='error', error=True)
+        messages.error(request, msg)
         return redirect('ver_avances', proyecto_id=avance.proyecto.id)
 
 @login_required
 def ver_avances(request, proyecto_id):
-    proyecto = get_object_or_404(Proyecto, id=proyecto_id)
-    
+    es_ajax = _es_ajax(request)
+    es_htmx = _es_htmx(request)
+
+    if es_ajax or es_htmx:
+        proyecto = Proyecto.objects.filter(id=proyecto_id).first()
+        if not proyecto:
+            msg = "El proyecto no existe."
+            return _json_error(msg, status=404) if es_ajax else _htmx_error(msg, status=404)
+    else:
+        proyecto = get_object_or_404(Proyecto, id=proyecto_id)
+
     # Verificar si el usuario tiene relación con el proyecto (Desarrollador, Empresa, Admin)
     es_admin = request.user.rol == 'administrador'
     es_empresa_duena = (request.user.rol == 'empresa' and proyecto.empresa == request.user)
@@ -379,7 +451,12 @@ def ver_avances(request, proyecto_id):
     ).exists()
 
     if not (es_admin or es_empresa_duena or es_desarrollador_relacionado):
-        messages.error(request, "No tienes permisos para ver los avances de este proyecto.")
+        msg = "No tienes permisos para ver los avances de este proyecto."
+        if es_ajax:
+            return _json_error(msg, status=403)
+        if es_htmx:
+            return _htmx_error(msg, status=403)
+        messages.error(request, msg)
         if request.user.rol == 'desarrollador':
             return redirect('dashboard_desarrollador')
         elif request.user.rol == 'empresa':
@@ -397,7 +474,7 @@ def ver_avances(request, proyecto_id):
     hitos_completados = progreso['hitos_completados'] or 0
     hitos_totales = progreso['hitos_totales'] or 0
 
-    if request.headers.get('x-requested-with') == 'XMLHttpRequest' or request.headers.get('Accept') == 'application/json':
+    if es_ajax or es_htmx:
         avances_data = []
         for a in avances:
             avances_data.append({
@@ -412,18 +489,39 @@ def ver_avances(request, proyecto_id):
                 'fecha': a.fecha_hora.strftime('%d/%m/%Y %H:%M'),
                 'estado': a.estado,
                 'estado_label': a.get_estado_display(),
-                'observaciones': a.observaciones or '',
+                'observaciones': getattr(a, 'comentario_revision', None) or '',
             })
 
-        hitos_data = []
-        for h in proyecto.entregables.all().order_by('fecha_creacion'):
-            hitos_data.append({
+        hitos_qs = proyecto.entregables.all().order_by('fecha_creacion')
+        progreso_pct = round((hitos_completados / hitos_totales) * 100) if hitos_totales else 0
+        puede_registrar = (request.user.rol == 'desarrollador' and proyecto.estado == 'en_desarrollo')
+        registrar_url = reverse('registrar_avance', args=[proyecto.id])
+        empresa_nombre = proyecto.empresa.nombre or proyecto.empresa.username
+
+        if es_htmx:
+            return render(request, 'avances/partials/_modal_ver_avances.html', {
+                'proyecto': proyecto,
+                'empresa_nombre': empresa_nombre,
+                'estado_label': proyecto.get_estado_display(),
+                'progreso_pct': progreso_pct,
+                'hitos_completados': hitos_completados,
+                'hitos_totales': hitos_totales,
+                'hitos': hitos_qs,
+                'avances_items': avances_data,
+                'puede_registrar': puede_registrar,
+                'registrar_url': registrar_url,
+            })
+
+        hitos_data = [
+            {
                 'id': h.id,
                 'titulo': h.titulo,
                 'descripcion': h.descripcion or '',
                 'estado': h.estado,
                 'estado_label': h.get_estado_display(),
-            })
+            }
+            for h in hitos_qs
+        ]
 
         return JsonResponse({
             'ok': True,
@@ -432,15 +530,15 @@ def ver_avances(request, proyecto_id):
                 'titulo': proyecto.titulo,
                 'estado': proyecto.estado,
                 'estado_label': proyecto.get_estado_display(),
-                'progreso': round((hitos_completados / hitos_totales) * 100) if hitos_totales else 0,
+                'progreso': progreso_pct,
                 'hitos_completados': hitos_completados,
                 'hitos_totales': hitos_totales,
-                'empresa': proyecto.empresa.nombre or proyecto.empresa.username,
+                'empresa': empresa_nombre,
             },
             'hitos': hitos_data,
             'avances': avances_data,
-            'puede_registrar': (request.user.rol == 'desarrollador' and proyecto.estado == 'en_desarrollo'),
-            'registrar_url': reverse('registrar_avance', args=[proyecto.id]),
+            'puede_registrar': puede_registrar,
+            'registrar_url': registrar_url,
         })
 
     # Datos del sub-tab "Hitos del Proyecto" para alternar sin recargar la página (solo empresa)

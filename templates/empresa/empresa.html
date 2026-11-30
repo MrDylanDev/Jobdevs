@@ -1,19 +1,28 @@
 {% load static i18n idioma %}
 <!DOCTYPE html>
-<html lang="{{ LANGUAGE_CODE|default:'es' }}" data-theme="dark">
+<html lang="{{ LANGUAGE_CODE|default:'es' }}" data-theme="light">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JobDevs | {% trans "Panel Corporativo" %}</title>
-  <link rel="shortcut icon" href="{% static 'IMG/Logo.jpg' %}" type="image/x-icon">
-  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard.css' %}?v=2">
-  <link rel="stylesheet" href="{% static 'disputas/css/disputas.css' %}?v=2">
-  <link rel="stylesheet" href="{% static 'empresa/css/empresa.css' %}?v=20261107_v3">
-  <link rel="stylesheet" href="{% static 'mensajes/css/chat_inline.css' %}?v=20261107_v1">
-  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard_modals.css' %}?v=1">
+  <link rel="shortcut icon" href="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" type="image/svg+xml">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&family=Space+Grotesk:wght@400;500;600;700&family=Inter+Tight:wght@400;500;600;700;800&display=swap">
+  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard.css' %}?v=20261126_v35">
+  <link rel="stylesheet" href="{% static 'dashboard/css/modules/dashboard_chat.css' %}?v=20261126_v35">
+  <link rel="stylesheet" href="{% static 'disputas/css/disputas.css' %}?v=20261115_v11">
+  <link rel="stylesheet" href="{% static 'empresa/css/empresa.css' %}?v=20261121_v3">
+  <link rel="stylesheet" href="{% static 'empresa/css/modules/empresa_ofertas_desarrollo.css' %}?v=20261121_v3">
+  <link rel="stylesheet" href="{% static 'empresa/css/modules/empresa_contratos_hitos.css' %}?v=20261121_v3">
+  <link rel="stylesheet" href="{% static 'empresa/css/modules/empresa_disputas_perfil.css' %}?v=20261121_v3">
+  <link rel="stylesheet" href="{% static 'empresa/css/modules/empresa_sober_overrides.css' %}?v=20261121_v3">
+  <link rel="stylesheet" href="{% static 'mensajes/css/chat_inline.css' %}?v=20261121_v2">
+  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard_modals.css' %}?v=20261126_v33">
+  <link rel="stylesheet" href="{% static 'dashboard/css/modules/modals_content.css' %}?v=20261126_v33">
   <script>
     (function() {
-      var tema = 'dark';
+      var tema = 'light';
       try {
         var guardado = localStorage.getItem('jobdevs-theme');
         if (guardado === 'light' || guardado === 'dark') {
@@ -24,83 +33,72 @@
     })();
   </script>
   <script src="{% static 'vendor/lucide/lucide.min.js' %}"></script>
+  <script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+  <script src="{% static 'dashboard/script/htmx_bridge.js' %}" defer></script>
 </head>
 <body>
+<a class="skip-link" href="#main-content">{% trans "Saltar al contenido principal" %}</a>
 <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
-<div class="app-layout">
+<div class="app-layout" data-es-cuenta-nueva="{% if es_cuenta_nueva %}1{% else %}0{% endif %}">
 
   <!-- Sidebar -->
   <aside class="sidebar">
     <div class="sidebar-brand">
-      <img src="{% static 'IMG/Logo.jpg' %}" alt="JobDevs">
-      <div>
-        <div class="sidebar-brand-text">JobDevs</div>
-        <div class="sidebar-brand-sub">{% trans "Empresa" %}</div>
-      </div>
-      <button type="button" class="sidebar-brand-collapse-btn" id="sidebarCollapseBtn" onclick="toggleSidebarCollapse()" title="{% trans "Colapsar menú (solo iconos)" %}" aria-label="{% trans "Colapsar menú lateral" %}">
+      <img src="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" alt="JobDevs">
+      <div class="sidebar-brand-sub">{% trans "Empresa" %}</div>
+      <button type="button" class="sidebar-brand-collapse-btn" id="sidebarCollapseBtn" data-call="toggleSidebarCollapse" title="{% trans "Colapsar menú (solo iconos)" %}" aria-label="{% trans "Colapsar menú lateral" %}">
         <i data-lucide="panel-left-close"></i>
       </button>
     </div>
 
     <div class="sidebar-group">
       <div class="sidebar-group-label">{% trans "Principal" %}</div>
-      <button class="nav-item active" onclick="switchTab('inicio', this)" title="{% trans "Dashboard" %}">
+      <button class="nav-item active" data-call="switchTab" data-arg-0="inicio" data-arg-1="$el" title="{% trans "Dashboard" %}">
         <i data-lucide="layout-dashboard"></i>
         <span>{% trans "Dashboard" %}</span>
-        {% if notificaciones_pendientes_count > 0 %}
-          <span class="nav-badge">{{ notificaciones_pendientes_count }}</span>
-        {% endif %}
+        <span class="nav-badge" data-notif-badge{% if notificaciones_pendientes_count == 0 %} hidden{% endif %}>{{ notificaciones_pendientes_count }}</span>
       </button>
-      <button class="nav-item" onclick="switchTab('centro-chat', this)" title="{% trans "Mensajes" %}">
+      <button class="nav-item" data-call="switchTab" data-arg-0="centro-chat" data-arg-1="$el" title="{% trans "Mensajes" %}">
         <i data-lucide="message-square"></i>
         <span>{% trans "Mensajes" %}</span>
         {% if mensajes_no_leidos > 0 %}
-          <span class="nav-badge" data-testid="badge-mensajes-no-leidos">{{ mensajes_no_leidos }}</span>
+          <span class="nav-badge" data-mensajes-badge data-testid="badge-mensajes-no-leidos">{{ mensajes_no_leidos }}</span>
         {% endif %}
       </button>
     </div>
 
     <div class="sidebar-group">
       <div class="sidebar-group-label">{% trans "Gestión" %}</div>
-      <button class="nav-item" onclick="switchTab('ofertas', this)" title="{% trans "Mis Ofertas" %}">
+      <button class="nav-item" data-call="switchTab" data-arg-0="ofertas" data-arg-1="$el" title="{% trans "Mis Ofertas" %}">
         <i data-lucide="megaphone"></i>
         <span>{% trans "Mis Ofertas" %}</span>
         {% if total_postulaciones > 0 %}
           <span class="nav-badge">{{ total_postulaciones }}</span>
         {% endif %}
       </button>
-      <button class="nav-item" onclick="switchTab('desarrollo', this)" title="{% trans "En Desarrollo" %}">
+      <button class="nav-item" data-call="switchTab" data-arg-0="desarrollo" data-arg-1="$el" title="{% trans "En Desarrollo" %}">
         <i data-lucide="folder-kanban"></i>
         <span>{% trans "En Desarrollo" %}</span>
       </button>
-      <button class="nav-item" onclick="switchTab('contratos', this)" title="{% trans "Contratos" %}"><i data-lucide="file-signature"></i><span>{% trans "Contratos" %}</span>{% if contratos_pendientes_firma_count > 0 %}<span class="nav-badge">{{ contratos_pendientes_firma_count }}</span>{% endif %}</button>
-      <button class="nav-item" onclick="switchTab('historial', this)" title="{% trans "Historial" %}">
+      <button class="nav-item" data-call="switchTab" data-arg-0="contratos" data-arg-1="$el" title="{% trans "Contratos" %}"><i data-lucide="file-signature"></i><span>{% trans "Contratos" %}</span>{% if contratos_pendientes_firma_count > 0 %}<span class="nav-badge">{{ contratos_pendientes_firma_count }}</span>{% endif %}</button>
+      <button class="nav-item" data-call="switchTab" data-arg-0="cancelaciones" data-arg-1="$el" title="{% trans "Solicitudes de cancelación" %}">
+        <i data-lucide="file-x"></i>
+        <span>{% trans "Cancelaciones" %}</span>
+        {% if cancelaciones_pendientes_count > 0 %}
+          <span class="nav-badge">{{ cancelaciones_pendientes_count }}</span>
+        {% endif %}
+      </button>
+      <button class="nav-item" data-call="switchTab" data-arg-0="historial" data-arg-1="$el" title="{% trans "Historial" %}">
         <i data-lucide="history"></i>
         <span>{% trans "Historial" %}</span>
       </button>
-      <button class="nav-item" onclick="switchTab('disputas', this)" title="{% trans "Disputas" %}">
+      <button class="nav-item" data-call="switchTab" data-arg-0="disputas" data-arg-1="$el" title="{% trans "Disputas" %}">
         <i data-lucide="scale"></i>
         <span>{% trans "Disputas" %}</span>
         {% if disputas_activas_count > 0 %}
           <span class="nav-badge">{{ disputas_activas_count }}</span>
         {% endif %}
       </button>
-    </div>
-
-    <div class="sidebar-group">
-      <div class="sidebar-group-label">{% trans "Cuenta" %}</div>
-      <button class="nav-item" onclick="switchTab('perfil', this)" title="{% trans "Perfil Empresa" %}">
-        <i data-lucide="building-2"></i>
-        <span>{% trans "Perfil Empresa" %}</span>
-      </button>
-    </div>
-
-    <hr class="sidebar-sep" style="margin-top:auto;">
-    <div style="padding:12px;">
-      <a class="nav-item danger" href="{% url 'logout' %}" title="{% trans "Cerrar Sesión" %}">
-        <i data-lucide="log-out"></i>
-        <span>{% trans "Cerrar Sesión" %}</span>
-      </a>
     </div>
   </aside>
 
@@ -111,37 +109,15 @@
     <header class="top-header">
       {% get_current_language as IDIOMA %}
       {% if IDIOMA == 'en' %}{% url_idioma 'es-co' as URL_IDIOMA %}{% else %}{% url_idioma 'en' as URL_IDIOMA %}{% endif %}
-      <button class="mobile-menu-toggle" onclick="toggleSidebar()" aria-label="{% trans "Abrir menú de navegación" %}">
+      <button class="mobile-menu-toggle" data-call="toggleSidebar" aria-label="{% trans "Abrir menú de navegación" %}">
         <i data-lucide="menu"></i>
       </button>
 
-      <div class="top-header-title">
-        <span>{% trans "Panel Corporativo" %}</span>
-        <span class="header-sep">/</span>
-        <span class="header-tenant">{{ perfil.nombre_empresa|default:request.user.username }}</span>
-      </div>
-
       <div class="header-actions">
-        <!-- Conmutador de Tema Claro / Oscuro (Idéntico a la Landing) -->
-        <button type="button" class="theme-toggle" id="empresaThemeToggle" onclick="toggleEmpresaTheme()" aria-pressed="false" aria-label="{% trans "Cambiar entre tema oscuro y claro" %}" title="{% trans "Cambiar entre tema oscuro y claro" %}">
-          <span class="theme-toggle-icon theme-toggle-icon--dark" title="{% trans "Tema oscuro" %}">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-moon" aria-hidden="true"><path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/></svg>
-          </span>
-          <span class="theme-toggle-icon theme-toggle-icon--light" title="{% trans "Tema claro" %}">
-            <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-sun" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          </span>
-        </button>
-
-        <!-- Conmutador de Idioma ES / EN (Solamente Empresa) -->
-        <a class="lang-switch" href="{{ URL_IDIOMA }}" hreflang="{% if IDIOMA == 'en' %}es-CO{% else %}en{% endif %}" lang="{% if IDIOMA == 'en' %}es-CO{% else %}en{% endif %}" aria-label="{% if IDIOMA == 'en' %}Cambiar a Español{% else %}Switch to English{% endif %}" title="{% if IDIOMA == 'en' %}Cambiar a Español{% else %}Switch to English{% endif %}">
-          <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-globe" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg>
-          <span class="lang-switch-code">{% if IDIOMA == 'en' %}ES{% else %}EN{% endif %}</span>
-        </a>
-
         <!-- Notificaciones Popover -->
         <div class="notif-wrapper">
-          <button class="notif-btn" onclick="toggleNotifPopover(event)" title="{% trans "Notificaciones" %}" aria-label="{% trans "Notificaciones" %}">
-            <i data-lucide="bell"></i>
+          <button class="notif-btn" data-call="toggleNotifPopover" data-arg-0="$event" title="{% trans "Notificaciones" %}" aria-label="{% trans "Notificaciones" %}" aria-expanded="false" aria-controls="notifPopover">
+            <svg viewBox="0 0 448 512" class="bell" aria-hidden="true"><path d="M224 0c-17.7 0-32 14.3-32 32V49.9C119.5 61.4 64 124.2 64 200v33.4c0 45.4-15.5 89.5-43.8 124.9L5.3 377c-5.8 7.2-6.9 17.1-2.9 25.4S14.8 416 24 416H424c9.2 0 17.6-5.3 21.6-13.6s2.9-18.2-2.9-25.4l-14.9-18.6C399.5 322.9 384 278.8 384 233.4V200c0-75.8-55.5-138.6-128-150.1V32c0-17.7-14.3-32-32-32zm0 96h8c57.4 0 104 46.6 104 104v33.4c0 47.9 13.9 94.6 39.7 134.6H72.3C98.1 328 112 281.3 112 233.4V200c0-57.4 46.6-104 104-104h8zm64 352H224 160c0 17 6.7 33.3 18.7 45.3s28.3 18.7 45.3 18.7s33.3-6.7 45.3-18.7s18.7-28.3 18.7-45.3z"></path></svg>
             {% if notificaciones_pendientes_count > 0 %}
               <span class="notif-badge">{{ notificaciones_pendientes_count }}</span>
             {% endif %}
@@ -150,9 +126,9 @@
             <div class="notif-popover-header">
               <span class="notif-popover-title">{% trans "Notificaciones" %}</span>
               {% if notificaciones %}
-                <form action="{% url 'notificaciones_limpiar' %}" method="POST" style="margin:0;" onsubmit="limpiarNotificacionesAjax(event, this)">
+                <form action="{% url 'notificaciones_limpiar' %}" method="POST" style="margin:0;" data-submit-call="limpiarNotificacionesAjax" data-submit-arg-0="$event" data-submit-arg-1="$el">
                   {% csrf_token %}
-                  <button type="submit" class="btn-corp-action danger-subtle" style="font-size:11px; padding:3px 8px;" title="{% trans "Borrar todas las notificaciones para que no se acumulen" %}">
+                  <button type="submit" class="btn-corp-action danger-subtle" style="font-size:12px; padding:3px 8px;" title="{% trans "Borrar todas las notificaciones para que no se acumulen" %}">
                     <i data-lucide="trash-2" style="width:12px; height:12px;"></i>
                     <span>{% trans "Limpiar" %}</span>
                   </button>
@@ -175,1809 +151,240 @@
           </div>
         </div>
 
-        {% with badge=perfil.badge_info %}
-        <a href="{% url 'solicitar_verificacion_empresa' %}" onclick="abrirModalVerificacion(event); return false;" class="badge-verification-corp {{ perfil.estado_verificacion|default:'sin_verificar' }}" data-testid="badge-verificacion-header" title="{% trans "Verificación NIT / Identidad" %}">
-          <i data-lucide="{% if perfil.estado_verificacion == 'verificada' %}check-circle-2{% elif perfil.estado_verificacion == 'rechazada' %}x-circle{% else %}alert-triangle{% endif %}"></i>
-          <span>{% trans badge.label %}</span>
-        </a>
-        {% endwith %}
+        <div class="user-dropdown-wrapper">
+          <button type="button" class="user-chip-corp" id="userMenuBtn" data-call="toggleUserMenu" data-arg-0="$event" aria-haspopup="true" aria-expanded="false" title="{% trans "Menú de cuenta" %}">
+            <div class="user-avatar">
+              {% if perfil.logo %}
+                <img src="{{ perfil.logo.url }}" alt="{% trans "Logo" %}">
+              {% else %}
+                {{ request.user.nombre|default:request.user.username|slice:":1"|upper }}
+              {% endif %}
+            </div>
+            <div class="user-chip-info">
+              <div class="user-chip-name">{{ request.user.nombre|default:request.user.username }}</div>
+              <div class="user-chip-role">{% trans "Empresa" %}</div>
+            </div>
+            <i data-lucide="chevron-down" class="user-chip-chevron"></i>
+          </button>
 
-        <div class="user-chip-corp" onclick="switchTab('perfil')" style="cursor:pointer;" title="{% trans "Ver perfil de la empresa" %}">
-          <div class="user-avatar">
-            {% if perfil.logo %}
-              <img src="{{ perfil.logo.url }}" alt="{% trans "Logo" %}">
-            {% else %}
-              {{ request.user.nombre|default:request.user.username|slice:":1"|upper }}
-            {% endif %}
-          </div>
-          <div class="user-chip-info">
-            <div class="user-chip-name">{{ request.user.nombre|default:request.user.username }}</div>
-            <div class="user-chip-role">{% trans "Empresa" %}</div>
+          <div class="user-dropdown-menu" id="userDropdownMenu" style="display:none;" role="menu" aria-labelledby="userMenuBtn">
+            <div class="user-dropdown-header">
+              <div class="user-dropdown-avatar">
+                {% if perfil.logo %}
+                  <img src="{{ perfil.logo.url }}" alt="{% trans "Logo" %}">
+                {% else %}
+                  {{ request.user.nombre|default:request.user.username|slice:":1"|upper }}
+                {% endif %}
+              </div>
+              <div class="user-dropdown-meta">
+                <div class="user-dropdown-name">{{ request.user.nombre|default:request.user.username }}</div>
+                <div class="user-dropdown-email">{{ request.user.email }}</div>
+                <span class="user-dropdown-tag">{% trans "Empresa" %}</span>
+              </div>
+            </div>
+
+            <div class="user-dropdown-body">
+              <button type="button" class="user-dropdown-item" role="menuitem" data-call="closeUserMenu" data-then="switchTab" data-then-arg-0="perfil">
+                <i data-lucide="building-2"></i>
+                <span>{% trans "Perfil de Empresa" %}</span>
+              </button>
+              <button type="button" class="user-dropdown-item" role="menuitem" data-call="closeUserMenu" data-then="abrirModalVerificacion" data-then-arg-0="$event">
+                <i data-lucide="shield-check"></i>
+                <span>{% trans "Verificación NIT / Legal" %}</span>
+              </button>
+              <div class="user-dropdown-divider" role="separator"></div>
+              <button type="button" class="user-dropdown-item" id="empresaThemeToggle" role="menuitem" data-call="toggleEmpresaTheme" aria-pressed="false">
+                <span class="theme-toggle-morph" aria-hidden="true">
+                  <span class="sun-rays"></span>
+                  <span class="main-circle"></span>
+                </span>
+                <span id="empresaThemeLabel">{% trans "Tema claro" %}</span>
+              </button>
+              <a class="user-dropdown-item lang-toggle-item" id="empresaLangToggle" role="menuitem" href="{{ URL_IDIOMA }}" hreflang="{% if IDIOMA == 'en' %}es-CO{% else %}en{% endif %}" lang="{% if IDIOMA == 'en' %}es-CO{% else %}en{% endif %}" data-call="switchEmpresaIdioma" data-arg-0="$event" data-arg-1="$el">
+                <i data-lucide="globe" class="lang-globe-icon"></i>
+                <span style="flex:1;">{% if IDIOMA == 'en' %}{% trans "Cambiar a Español" %}{% else %}{% trans "Switch to English" %}{% endif %}</span>
+                <span class="lang-code-badge">{% if IDIOMA == 'en' %}ES{% else %}EN{% endif %}</span>
+              </a>
+              <div class="user-dropdown-divider" role="separator"></div>
+              <a class="user-dropdown-item is-danger" role="menuitem" href="{% url 'logout' %}" data-call="cerrarSesionConSpinner" data-arg-0="$event" data-arg-1="$el">
+                <i data-lucide="log-out"></i>
+                <span>{% trans "Cerrar Sesión" %}</span>
+              </a>
+            </div>
           </div>
         </div>
       </div>
     </header>
 
     <!-- Content -->
-    <main class="main-content">
+    <main class="main-content" id="main-content" tabindex="-1">
 
-      {% if messages %}
-        {% for message in messages %}
-          <div class="{% if message.tags == 'error' or message.tags == 'danger' %}msg-error{% else %}msg-success{% endif %}">
-            <i data-lucide="{% if message.tags == 'error' or message.tags == 'danger' %}alert-circle{% else %}check-circle-2{% endif %}"></i>
-            {{ message }}
-          </div>
-        {% endfor %}
-      {% endif %}
+      {% include 'partials/_flash_toasts.html' %}
 
-      <!-- Inicio / Dashboard -->
-      <section id="inicio" class="seccion-v activa">
-        <div class="page-header">
-          <div>
-            <div class="page-title">{% trans "Panel de Control" %}</div>
-            <div class="page-subtitle">{% trans "Vista ejecutiva de proyectos, talento y métricas operativas" %}</div>
-          </div>
-        </div>
-
-        <div class="kpi-grid-corp">
-          <div class="kpi-card-corp kpi-projects">
-            <div class="kpi-card-header">
-              <span class="kpi-card-label">{% trans "Proyectos Totales" %}</span>
-              <div class="kpi-card-icon"><i data-lucide="folder-archive"></i></div>
-            </div>
-            <div class="kpi-card-value">{{ total_proyectos }}</div>
-            <div class="kpi-card-footer">
-              <span class="kpi-tag tag-neutral">{% trans "Histórico" %}</span>
-              <span>{% trans "Convocatorias publicadas" %}</span>
-            </div>
-          </div>
-
-          <div class="kpi-card-corp kpi-active">
-            <div class="kpi-card-header">
-              <span class="kpi-card-label">{% trans "En Desarrollo" %}</span>
-              <div class="kpi-card-icon"><i data-lucide="laptop"></i></div>
-            </div>
-            <div class="kpi-card-value">{{ proyectos_activos }}</div>
-            <div class="kpi-card-footer">
-              <span class="kpi-tag tag-brand">{% trans "En marcha" %}</span>
-              <span>{% trans "Equipos trabajando" %}</span>
-            </div>
-          </div>
-
-          <div class="kpi-card-corp kpi-candidates">
-            <div class="kpi-card-header">
-              <span class="kpi-card-label">{% trans "Candidatos" %}</span>
-              <div class="kpi-card-icon"><i data-lucide="user-check"></i></div>
-            </div>
-            <div class="kpi-card-value">{{ total_postulaciones }}</div>
-            <div class="kpi-card-footer">
-              {% if total_postulaciones > 0 %}
-                <span class="kpi-tag tag-warning">{% trans "Requiere acción" %}</span>
-              {% else %}
-                <span class="kpi-tag tag-neutral">{% trans "Al día" %}</span>
-              {% endif %}
-              <span>{% trans "Pendientes de revisión" %}</span>
-            </div>
-          </div>
-        </div>
-
-        {% if onboarding_completados < 4 %}
-        <!-- Onboarding: Guía de Inicio Rápido (solo con pasos pendientes) -->
-        <div class="onboarding-card-corp">
-          <div class="onboarding-header-corp">
-            <div>
-              <div class="onboarding-title">{% trans "Guía de Inicio Rápido" %}</div>
-              <div class="onboarding-sub">
-                {% blocktrans with done=onboarding_completados total=pasos_onboarding|length pct=onboarding_porcentaje %}{{ done }} de {{ total }} pasos completados · {{ pct }}% de avance{% endblocktrans %}
-              </div>
-            </div>
-            <span class="onboarding-step-icon"><i data-lucide="rocket"></i></span>
-          </div>
-          <div class="onboarding-progress-track">
-            <div class="onboarding-progress-fill" style="width: {{ onboarding_porcentaje }}%;"></div>
-          </div>
-          <div class="onboarding-steps-grid">
-            {% for paso in pasos_onboarding %}
-              <div class="onboarding-step {% if paso.completado %}is-done{% else %}is-pending{% endif %}">
-                <span class="onboarding-step-icon">
-                  <i data-lucide="{% if paso.completado %}check-circle-2{% elif paso.en_revision %}clock{% else %}circle{% endif %}"></i>
-                </span>
-                <div class="onboarding-step-body">
-                  <div class="onboarding-step-title">{{ paso.titulo }}</div>
-                  <div class="onboarding-step-desc">{% if paso.en_revision %}{% trans "En revisión por el equipo JobDevs." %}{% else %}{{ paso.descripcion }}{% endif %}</div>
-                </div>
-              </div>
-            {% endfor %}
-          </div>
-        </div>
-        {% endif %}
-
-        <!-- Módulo de Reputación y Desempeño Corporativo en Dashboard -->
-        <div style="margin-top:28px;">
-          <div class="page-header" style="margin-bottom:18px;">
-            <div>
-              <div class="page-title" style="font-size:18px;">{% trans "Reputación & Desempeño Corporativo" %}</div>
-              <div class="page-subtitle">{% trans "Evaluaciones y retroalimentación verificada de los desarrolladores contratados" %}</div>
-            </div>
-          </div>
-
-          <div class="reputation-layout-corp">
-            <!-- Tarjeta de Desglose y Calificación -->
-            <div class="reputation-summary-card">
-              <div class="rep-score-box">
-                <div class="rep-summary-label">{% trans "Calificación Global" %}</div>
-                <div class="rep-score-value">{{ promedio_empresa }}</div>
-                <div class="rep-stars-row">
-                  {% if promedio_empresa >= 1 %}★{% else %}☆{% endif %}
-                  {% if promedio_empresa >= 2 %}★{% else %}☆{% endif %}
-                  {% if promedio_empresa >= 3 %}★{% else %}☆{% endif %}
-                  {% if promedio_empresa >= 4 %}★{% else %}☆{% endif %}
-                  {% if promedio_empresa >= 5 %}★{% else %}☆{% endif %}
-                </div>
-                <div class="rep-summary-sub">
-                  {% blocktrans with total=total_valoraciones count counter=total_valoraciones %}Promedio de {{ total }} valoración sobre 5.0{% plural %}Promedio de {{ total }} valoraciones sobre 5.0{% endblocktrans %}
-                </div>
-              </div>
-
-              <!-- Histograma de distribución de estrellas -->
-              <div class="rep-histogram">
-                <div class="rep-histo-row">
-                  <span class="rep-histo-label">5 ★</span>
-                  <div class="rep-histo-track">
-                    <div class="rep-histo-fill" style="width: {{ porcentaje_estrellas.5 }}%;"></div>
-                  </div>
-                  <span class="rep-histo-count">{{ conteo_estrellas.5 }}</span>
-                </div>
-                <div class="rep-histo-row">
-                  <span class="rep-histo-label">4 ★</span>
-                  <div class="rep-histo-track">
-                    <div class="rep-histo-fill" style="width: {{ porcentaje_estrellas.4 }}%;"></div>
-                  </div>
-                  <span class="rep-histo-count">{{ conteo_estrellas.4 }}</span>
-                </div>
-                <div class="rep-histo-row">
-                  <span class="rep-histo-label">3 ★</span>
-                  <div class="rep-histo-track">
-                    <div class="rep-histo-fill" style="width: {{ porcentaje_estrellas.3 }}%;"></div>
-                  </div>
-                  <span class="rep-histo-count">{{ conteo_estrellas.3 }}</span>
-                </div>
-                <div class="rep-histo-row">
-                  <span class="rep-histo-label">2 ★</span>
-                  <div class="rep-histo-track">
-                    <div class="rep-histo-fill" style="width: {{ porcentaje_estrellas.2 }}%;"></div>
-                  </div>
-                  <span class="rep-histo-count">{{ conteo_estrellas.2 }}</span>
-                </div>
-                <div class="rep-histo-row">
-                  <span class="rep-histo-label">1 ★</span>
-                  <div class="rep-histo-track">
-                    <div class="rep-histo-fill" style="width: {{ porcentaje_estrellas.1 }}%;"></div>
-                  </div>
-                  <span class="rep-histo-count">{{ conteo_estrellas.1 }}</span>
-                </div>
-              </div>
-
-              <!-- Indicadores de Cumplimiento -->
-              <div class="rep-trust-list">
-                <div class="rep-trust-item">
-                  <span class="rep-trust-name"><i data-lucide="handshake" style="color:var(--corp-brand);"></i> {% trans "Pago & Contratación" %}</span>
-                  <span class="rep-trust-val" style="color:var(--corp-success);">100% {% trans "Cumplido" %}</span>
-                </div>
-                <div class="rep-trust-item">
-                  <span class="rep-trust-name"><i data-lucide="list-checks" style="color:var(--corp-brand);"></i> {% trans "Claridad de Hitos" %}</span>
-                  <span class="rep-trust-val">{% trans "Alta" %}</span>
-                </div>
-                <div class="rep-trust-item">
-                  <span class="rep-trust-name"><i data-lucide="shield-check" style="color:var(--corp-brand);"></i> {% trans "Estado de Empresa" %}</span>
-                  <span class="rep-trust-val">{% if perfil.get_estado_verificacion_display %}{% trans perfil.get_estado_verificacion_display %}{% else %}{% trans "Registrada" %}{% endif %}</span>
-                </div>
-              </div>
-            </div>
-
-            <!-- Feed de Reseñas de Desarrolladores (Top 3 Recientes) -->
-            <div class="reviews-list-corp">
-              <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:4px;">
-                <span style="font-size:12.5px; font-weight:700; color:var(--corp-slate-800);">{% trans "Opiniones Recientes" %}</span>
-                <span style="font-size:11.5px; color:var(--corp-slate-500);">{% blocktrans with total=total_valoraciones count counter=total_valoraciones %}Últimas 3 de {{ total }} valoración{% plural %}Últimas 3 de {{ total }} valoraciones{% endblocktrans %}</span>
-              </div>
-              {% for valoracion in valoraciones_recibidas|slice:":3" %}
-                <div class="review-card-corp">
-                  <div class="review-card-header">
-                    <div class="review-author-wrap">
-                      <div class="review-avatar-circle">
-                        {% if valoracion.desarrollador.perfil_desarrollador.foto_perfil %}
-                          <img src="{{ valoracion.desarrollador.perfil_desarrollador.foto_perfil.url }}" alt="{{ valoracion.desarrollador.username }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
-                        {% else %}
-                          {{ valoracion.desarrollador.nombre|default:valoracion.desarrollador.username|slice:":1"|upper }}
-                        {% endif %}
-                      </div>
-                      <div>
-                        <div class="review-author">{{ valoracion.desarrollador.nombre|default:valoracion.desarrollador.username }}</div>
-                        <span class="badge-verified-hire">
-                          <i data-lucide="check-circle-2"></i> {% trans "Contratación Verificada" %}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div class="review-stars">
-                      <span class="review-stars-score">{{ valoracion.puntuacion }}.0</span>
-                      <span>{% with ''|center:valoracion.puntuacion as range %}{% for _ in range %}★{% endfor %}{% endwith %}</span>
-                    </div>
-                  </div>
-
-                  <div class="review-project">
-                    <i data-lucide="folder-kanban" style="color:var(--corp-slate-400);"></i>
-                    <span>{% trans "Proyecto:" %} <strong>{{ valoracion.proyecto.titulo }}</strong></span>
-                  </div>
-
-                  <div class="review-comment-box">
-                    "{% if valoracion.comentario %}{{ valoracion.comentario }}{% else %}{% trans "El desarrollador calificó con puntaje positivo sin comentario adicional." %}{% endif %}"
-                  </div>
-
-                  {% if valoracion.fecha %}
-                    <div class="review-date">
-                      <i data-lucide="calendar-check-2" style="margin-right:4px;"></i> {{ valoracion.fecha|date:"d M, Y" }}
-                    </div>
-                  {% endif %}
-                </div>
-              {% empty %}
-                <div class="activity-empty" style="background: var(--corp-surface); border: 1px solid var(--corp-border); border-radius: var(--corp-radius-lg);">
-                  <i data-lucide="star"></i>
-                  <p>{% trans "Tu empresa aún no ha recibido valoraciones de desarrolladores." %}</p>
-                  <span style="font-size:12.5px; color:var(--corp-slate-400); margin-top:4px;">{% trans "Las calificaciones se habilitan automáticamente al culminar exitosamente un proyecto." %}</span>
-                </div>
-              {% endfor %}
-
-              {% if total_valoraciones > 3 %}
-                <button type="button" class="btn-corp-action secondary" onclick="abrirModalTodasValoraciones()" style="width:100%; justify-content:center; padding:11px 16px; margin-top:4px;">
-                  <i data-lucide="message-square"></i>
-                  <span>{% blocktrans with total=total_valoraciones %}Ver todas las valoraciones ({{ total }}) →{% endblocktrans %}</span>
-                </button>
-              {% elif total_valoraciones > 0 %}
-                <button type="button" class="btn-corp-action secondary" onclick="abrirModalTodasValoraciones()" style="width:100%; justify-content:center; padding:9px 14px; margin-top:4px; font-size:12px;">
-                  <i data-lucide="folder-open"></i>
-                  <span>{% trans "Abrir expediente de reputación completo" %}</span>
-                </button>
-              {% endif %}
-            </div>
-          </div>
-        </div>
-      </section>
+      <!-- Inicio / Dashboard (Command Center) -->
+      {% include "empresa/partials/_tab_inicio.html" %}
 
       <!-- Chat -->
-      <section id="centro-chat" class="seccion-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">{% trans "Centro de Mensajería" %}</div>
-            <div class="page-subtitle">{% trans "Comunicaciones directas con tu equipo técnico y soporte institucional" %}</div>
-          </div>
-        </div>
-
-        <div class="jd-chat" data-chat-root data-send-url="{% url 'api_enviar' %}"
-             data-url-general="{% url 'api_conversacion' 987654321 %}"
-             data-url-proyecto="{% url 'api_conversacion_proyecto' 987654321 987654321 %}">
-          <aside class="jd-chat-list">
-            <div class="jd-chat-list-head">
-              <span>{% trans "Conversaciones" %}</span>
-              <span class="jd-chat-count">{% if admin_id %}{{ colaboradores_activos|length|add:"1" }}{% else %}{{ colaboradores_activos|length }}{% endif %}</span>
-            </div>
-            <div class="jd-chat-items" data-chat-list>
-              {% if admin_id %}
-              <button type="button" class="jd-chat-item"
-                      data-url="{% url 'api_conversacion' admin_id %}"
-                      data-receptor="{{ admin_id }}" data-proyecto="0">
-                <span class="jd-chat-avatar"><i data-lucide="shield" style="width:16px; height:16px;"></i></span>
-                <span class="jd-chat-item-body">
-                  <span class="jd-chat-item-top">
-                    <span class="jd-chat-name">{% trans "Soporte JobDevs" %}</span>
-                  </span>
-                  <span class="jd-chat-preview">{% trans "Asistencia técnica y administrativa" %}</span>
-                </span>
-              </button>
-              {% endif %}
-
-              {% for colaboracion in colaboradores_activos %}
-              <button type="button" class="jd-chat-item"
-                      data-url="{% url 'api_conversacion_proyecto' colaboracion.desarrollador.id colaboracion.proyecto.id %}"
-                      data-receptor="{{ colaboracion.desarrollador.id }}" data-proyecto="{{ colaboracion.proyecto.id }}">
-                <span class="jd-chat-avatar">
-                  {% if colaboracion.desarrollador.perfil_desarrollador.foto_perfil %}
-                    <img src="{{ colaboracion.desarrollador.perfil_desarrollador.foto_perfil.url }}" alt="{{ colaboracion.desarrollador.nombre|default:colaboracion.desarrollador.username }}" style="width:100%; height:100%; border-radius:50%; object-fit:cover;">
-                  {% else %}
-                    {{ colaboracion.desarrollador.nombre|default:colaboracion.desarrollador.username|slice:":1"|upper }}
-                  {% endif %}
-                </span>
-                <span class="jd-chat-item-body">
-                  <span class="jd-chat-item-top">
-                    <span class="jd-chat-name">{{ colaboracion.desarrollador.nombre|default:colaboracion.desarrollador.username }}</span>
-                  </span>
-                  <span class="jd-chat-preview">{{ colaboracion.proyecto.titulo }}</span>
-                  <span class="jd-chat-tag">{% trans "En desarrollo" %}</span>
-                </span>
-              </button>
-              {% empty %}
-                {% if not admin_id %}
-                <div class="jd-chat-list-empty">
-                  <i data-lucide="messages-square"></i>
-                  <span>{% trans "Sin conversaciones activas" %}</span>
-                </div>
-                {% endif %}
-              {% endfor %}
-            </div>
-          </aside>
-
-          <section class="jd-chat-panel">
-            <div class="jd-chat-empty" data-chat-empty>
-              <i data-lucide="message-square" style="width:36px; height:36px; margin-bottom:8px; opacity:0.5;"></i>
-              <p>{% trans "Selecciona una conversación" %}</p>
-              <span>{% trans "Elige un contacto de la lista para ver el historial y enviar mensajes" %}</span>
-            </div>
-
-            <div class="jd-chat-conv" data-chat-conv>
-              <header class="jd-chat-head">
-                <button type="button" class="jd-chat-back" data-chat-back aria-label="{% trans "Volver" %}">
-                  <i data-lucide="arrow-left" style="width:16px; height:16px;"></i>
-                </button>
-                <span class="jd-chat-avatar" data-chat-avatar>?</span>
-                <div class="jd-chat-head-info">
-                  <div class="jd-chat-head-name" data-chat-name>—</div>
-                  <div class="jd-chat-head-sub" data-chat-sub>—</div>
-                </div>
-              </header>
-
-              <div class="jd-chat-messages" data-chat-messages role="log" aria-live="polite"></div>
-              <div class="jd-chat-error" data-chat-error hidden></div>
-
-              <form class="jd-chat-form" data-chat-form>
-                {% csrf_token %}
-                <input type="text" class="jd-chat-input" name="contenido"
-                       placeholder="{% trans "Escribe un mensaje…" %}" autocomplete="off"
-                       maxlength="2000" data-chat-input>
-                <button type="submit" class="jd-chat-send" data-chat-send aria-label="{% trans "Enviar" %}">
-                  <i data-lucide="send" style="width:15px; height:15px;"></i>
-                </button>
-              </form>
-
-              <div class="jd-chat-readonly" data-chat-readonly hidden>
-                <i data-lucide="lock" style="width:14px; height:14px;"></i> {% trans "Este proyecto ha finalizado: el chat es de solo lectura." %}
-              </div>
-            </div>
-          </section>
-        </div>
-      </section>
+      {% include "empresa/partials/_tab_chat.html" %}
 
       <!-- Ofertas -->
-      <section id="ofertas" class="seccion-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">{% trans "Gestión de Convocatorias & Ofertas" %}</div>
-            <div class="page-subtitle">{% trans "Publicaciones activas buscando desarrolladores y postulaciones en revisión" %}</div>
-          </div>
-          <button class="btn-corp-primary" onclick="abrirModal()">
-            <i data-lucide="plus"></i>
-            <span>{% trans "Nueva Convocatoria" %}</span>
-          </button>
-        </div>
+      {% include "empresa/partials/_tab_ofertas.html" %}
 
-        <!-- Barra de métricas y búsqueda rápida de ofertas -->
-        <div class="offers-toolbar-corp">
-          <div class="offers-search-wrap">
-            <i data-lucide="search" style="color:var(--corp-slate-400);"></i>
-            <input type="text" class="form-input-corp" placeholder="{% trans "Buscar convocatoria por título..." %}" onkeyup="filtrarOfertasEnTiempoReal(this)" style="border:none; padding:6px 0; background:transparent;">
-          </div>
-          <div class="offers-filter-bar"><button type="button" class="offers-filter-pill is-active" onclick="filtrarOfertasPorModalidad('todas', this)">{% trans "Todas" %}</button><button type="button" class="offers-filter-pill" onclick="filtrarOfertasPorModalidad('remoto', this)">{% trans "Remoto" %}</button><button type="button" class="offers-filter-pill" onclick="filtrarOfertasPorModalidad('presencial', this)">{% trans "Presencial" %}</button><button type="button" class="offers-filter-pill" onclick="filtrarOfertasPorModalidad('hibrido', this)">{% trans "Híbrido" %}</button></div>
-          <div class="offers-stats-wrap">
-            <span class="offers-stat-pill">
-              <i data-lucide="megaphone" style="color:var(--corp-brand);"></i>
-              {% blocktrans with total=mis_ofertas|length count counter=mis_ofertas|length %}<strong>{{ total }}</strong> oferta activa{% plural %}<strong>{{ total }}</strong> ofertas activas{% endblocktrans %}
-            </span>
-            <span class="offers-stat-pill">
-              <i data-lucide="user-plus" style="color:var(--corp-warning);"></i>
-              {% blocktrans with total=total_vacantes_ofertas|default:0 count counter=total_vacantes_ofertas|default:0 %}<strong>{{ total }}</strong> vacante abierta{% plural %}<strong>{{ total }}</strong> vacantes abiertas{% endblocktrans %}
-            </span>
-            <span class="offers-stat-pill">
-              <i data-lucide="clock" style="color:var(--corp-info);"></i>
-              {% blocktrans with total=total_postulaciones count counter=total_postulaciones %}<strong>{{ total }}</strong> postulante pendiente{% plural %}<strong>{{ total }}</strong> postulantes pendientes{% endblocktrans %}
-            </span>
-          </div>
-        </div>
+      <!-- En Desarrollo -->
+      {% include "empresa/partials/_tab_desarrollo.html" %}
 
-        <div class="offers-grid-corp">
-          {% for proyecto in mis_ofertas %}
-            <div class="offer-card-corp" data-modalidad="{{ proyecto.modalidad|default:'remoto' }}">
-              <div class="offer-top">
-                <div class="offer-badges-row">
-                  <span class="offer-badge-category">
-                    <i data-lucide="layers"></i>
-                    {% if proyecto.categoria %}{{ proyecto.categoria.nombre }}{% elif proyecto.get_tipo_solucion_display %}{{ proyecto.get_tipo_solucion_display }}{% else %}{% trans "Tecnología" %}{% endif %}
-                  </span>
-                  {% if proyecto.cierra_pronto %}
-                    <span class="offer-badge-deadline" data-testid="badge-cierra-pronto"><i data-lucide="alert-circle"></i> {% trans "Cierra pronto" %}</span>
-                  {% endif %}
-                  {% if proyecto.modalidad %}
-                    <span class="offer-badge-vacancies" style="background:var(--corp-slate-100); color:var(--corp-slate-700);">
-                      <i data-lucide="map-pin"></i> {{ proyecto.get_modalidad_display|default:proyecto.modalidad|title }}
-                    </span>
-                  {% endif %}
-                  {% if proyecto.num_candidatos > 0 %}
-                    <span class="offer-badge-vacancies" style="background:var(--corp-brand-light); color:var(--corp-brand); font-weight:700;">
-                      <i data-lucide="clock"></i> {% blocktrans with total=proyecto.num_candidatos count counter=proyecto.num_candidatos %}{{ total }} postulante{% plural %}{{ total }} postulantes{% endblocktrans %}
-                    </span>
-                  {% endif %}
-                </div>
+      <!-- Contratos Digitales -->
+      {% include "empresa/partials/_tab_contratos.html" %}
 
-                <div class="offer-title">{{ proyecto.titulo }}</div>
-
-                <div class="offer-meta">
-                  <span><i data-lucide="calendar" style="margin-right:4px;"></i>{% if proyecto.fecha_publicacion %}{{ proyecto.fecha_publicacion|date:"d M, Y" }}{% else %}{% trans "Reciente" %}{% endif %}</span>
-                  <span>·</span>
-                  <span><i data-lucide="users" style="margin-right:4px;"></i>{% blocktrans with total=proyecto.vacantes count counter=proyecto.vacantes %}{{ total }} vacante{% plural %}{{ total }} vacantes{% endblocktrans %}</span>
-                  {% if proyecto.fecha_limite %}
-                    <span>·</span>
-                    <span><i data-lucide="clock" style="margin-right:4px;"></i>{% trans "Cierra:" %} {{ proyecto.fecha_limite|date:"d M, Y" }}</span>
-                  {% endif %}
-                </div>
-              </div>
-
-              <div class="offer-actions">
-                <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}"
-                   class="btn-corp-action primary"
-                   style="flex:1; justify-content:center;"
-                   onclick="abrirDrawerCandidatos(event, '{% url 'ver_postulaciones_empresa' proyecto.id %}', '{{ proyecto.titulo|escapejs }}'); return false;"
-                   title="{% trans "Revisar candidatos de esta convocatoria sin salir del panel" %}">
-                  <i data-lucide="users"></i>
-                  <span>{% trans "Ver Candidatos" %} {% if proyecto.num_candidatos > 0 %}({{ proyecto.num_candidatos }}){% endif %}</span>
-                </a>
-                <a href="{% url 'editar_proyecto' proyecto.id %}"
-                   class="btn-corp-action secondary"
-                   style="justify-content:center;"
-                   onclick="abrirModalEditarProyecto(event, '{{ proyecto.id }}', '{% url 'editar_proyecto' proyecto.id %}', '{{ proyecto.titulo|escapejs }}', '{{ proyecto.descripcion|escapejs }}', '{{ proyecto.tipo_solucion|escapejs }}', '{{ proyecto.prioridad|escapejs }}', '{{ proyecto.modalidad|escapejs }}', '{{ proyecto.ciudad|escapejs }}', '{{ proyecto.fecha_limite|date:'Y-m-d'|default:'' }}', '{{ proyecto.vacantes }}'); return false;"
-                   title="{% trans "Editar especificaciones de la oferta sin salir del panel" %}">
-                  <i data-lucide="square-pen"></i>
-                  <span>{% trans "Editar" %}</span>
-                </a>
-                <form method="post" action="{% url 'desactivar_proyecto' proyecto.id %}" style="margin:0;" onsubmit="confirmarRetiroOferta(event, this, '{{ proyecto.titulo|escapejs }}')">
-                  {% csrf_token %}
-                  <button type="submit" class="btn-corp-action danger-subtle" title="{% trans "Retirar publicación" %}">
-                    <i data-lucide="ban"></i>
-                  </button>
-                </form>
-              </div>
-            </div>
-          {% empty %}
-            <div class="activity-empty" style="grid-column: 1 / -1; background: var(--corp-surface); border: 1px solid var(--corp-border); border-radius: var(--corp-radius-lg);">
-              <i data-lucide="megaphone"></i>
-              <p>{% trans "No tienes ofertas publicadas actualmente." %}</p>
-              <button class="btn-corp-primary" onclick="abrirModal()" style="margin-top:14px;">
-                <i data-lucide="plus"></i> {% trans "Publicar primera convocatoria" %}
-              </button>
-            </div>
-          {% endfor %}
-          <div id="ofertasSinResultados" class="activity-empty" style="display:none; grid-column:1/-1;"><i data-lucide="search-x"></i><p>{% trans "No se encontraron convocatorias para los filtros seleccionados." %}</p></div>
-        </div>
-      </section>
-
-      <!-- EN Desarrollo -->
-      <section id="desarrollo" class="seccion-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">{% trans "Proyectos en Marcha" %}</div>
-            <div class="page-subtitle">{% trans "Control de entregas, avance de hitos y coordinación de equipos" %}</div>
-          </div>
-        </div>
-        <div class="dev-list-corp">
-          {% for proyecto in en_desarrollo_v %}
-            <div class="dev-card-corp">
-              <div class="dev-card-header">
-                <div>
-                  <div class="dev-card-title">{{ proyecto.titulo }}</div>
-                  <div class="dev-card-team">
-                    <span class="dev-chip-team">
-                      <i data-lucide="users"></i>
-                      <strong>{% trans "Equipo:" %}</strong> {% if proyecto.desarrolladores %}{{ proyecto.desarrolladores }}{% else %}{% trans "Asignando..." %}{% endif %}
-                    </span>
-                    {% if proyecto.vacantes_disponibles > 0 %}
-                      <span class="dev-chip-vacancies">
-                        <i data-lucide="user-plus"></i>
-                        {% blocktrans with vac=proyecto.vacantes_disponibles count counter=proyecto.vacantes_disponibles %}{{ vac }} vacante disponible{% plural %}{{ vac }} vacantes disponibles{% endblocktrans %}
-                      </span>
-                    {% endif %}
-                  </div>
-                </div>
-                <div class="dev-badge-deadline">
-                  <i data-lucide="calendar-check-2"></i>
-                  <span>{% if proyecto.fecha_fin %}{{ proyecto.fecha_fin|date:"d M, Y" }}{% else %}{% trans "Sin fecha límite" %}{% endif %}</span>
-                </div>
-              </div>
-
-              <!-- Barra de progreso hitos -->
-              {% if proyecto.hitos_totales > 0 %}
-                <div class="milestone-progress-box">
-                  <div class="milestone-progress-header">
-                    <span><i data-lucide="flag" style="margin-right:6px; color:var(--corp-brand);"></i>{% trans "Progreso de Hitos y Entregables" %}</span>
-                    <span>{% blocktrans with done=proyecto.hitos_completados total=proyecto.hitos_totales %}<strong>{{ done }}</strong> de {{ total }} completados{% endblocktrans %} ({% widthratio proyecto.hitos_completados proyecto.hitos_totales 100 %}%)</span>
-                  </div>
-                  <div class="milestone-track">
-                    <div class="milestone-fill" style="width:{% widthratio proyecto.hitos_completados proyecto.hitos_totales 100 %}%;"></div>
-                  </div>
-                </div>
-              {% endif %}
-
-              <div class="dev-card-actions">
-                {% if proyecto.vacantes_disponibles > 0 %}
-                  <a href="{% url 'ver_postulaciones_empresa' proyecto.proyecto_id %}"
-                     class="btn-corp-action primary"
-                     onclick="abrirDrawerCandidatos(event, '{% url 'ver_postulaciones_empresa' proyecto.proyecto_id %}', '{{ proyecto.titulo|escapejs }}'); return false;"
-                     title="{% blocktrans with vac=proyecto.vacantes_disponibles count counter=proyecto.vacantes_disponibles %}{{ vac }} vacante disponible{% plural %}{{ vac }} vacantes disponibles{% endblocktrans %}">
-                    <i data-lucide="user-plus"></i>
-                    <span>{% trans "Ver Candidatos" %} ({{ proyecto.vacantes_disponibles }})</span>
-                  </a>
-                {% endif %}
-
-                <a href="{% url 'gestionar_hitos' proyecto.proyecto_id %}" class="btn-corp-action secondary">
-                  <i data-lucide="list-checks"></i>
-                  <span>{% trans "Gestionar Hitos" %}</span>
-                </a>
-
-                {% if proyecto.hitos_completados == proyecto.hitos_totales and proyecto.hitos_totales > 0 %}
-                  <a href="{% url 'finalizar_proyecto' proyecto.proyecto_id %}" class="btn-corp-action success">
-                    <i data-lucide="check-check"></i>
-                    <span>{% trans "Finalizar Proyecto" %}</span>
-                  </a>
-                {% else %}
-                  <button disabled class="btn-corp-action disabled" title="{% trans "Requiere completar todos los hitos" %}">
-                    <i data-lucide="check-check"></i>
-                    <span>{% trans "Finalizar" %}</span>
-                  </button>
-                {% endif %}
-
-                {% if proyecto.num_desarrolladores >= 2 %}
-                  <a href="{% url 'gestionar_equipos' proyecto.proyecto_id %}" class="btn-corp-action secondary">
-                    <i data-lucide="users"></i>
-                    <span>{% trans "Grupos" %}</span>
-                  </a>
-                  <a href="{% url 'sala_chat_grupal' proyecto.proyecto_id %}" class="btn-corp-action secondary">
-                    <i data-lucide="messages-square"></i>
-                    <span>{% trans "Chat Grupal" %}</span>
-                  </a>
-                {% endif %}
-
-                <a href="{% url 'disputas:abrir_disputa' proyecto.proyecto_id %}" class="btn-corp-action danger-subtle" style="margin-left:auto;" title="{% trans "Iniciar mediación por conflicto formal" %}">
-                  <i data-lucide="gavel"></i>
-                  <span>{% trans "Reportar Disputa" %}</span>
-                </a>
-              </div>
-            </div>
-          {% empty %}
-            <div class="activity-empty" style="background: var(--corp-surface); border: 1px solid var(--corp-border); border-radius: var(--corp-radius-lg);">
-              <i data-lucide="folder-kanban"></i>
-              <p>{% trans "No hay proyectos en desarrollo actualmente." %}</p>
-            </div>
-          {% endfor %}
-        </div>
-      </section>
-
-      <!-- Contratos Digitales (gestión 100% in-situ) -->
-      <section id="contratos" class="seccion-v" data-contrato-endpoint="{% url 'ver_contrato_digital' 0 %}">
-        <div class="page-header">
-          <div>
-            <div class="page-title">{% trans "Contratos Digitales & Acuerdos" %}</div>
-            <div class="page-subtitle">{% trans "Acuerdos con validez jurídica y firma electrónica: revisa, firma y audita sin salir del panel" %}</div>
-          </div>
-          <div class="contracts-header-meta">
-            <span class="offers-stat-pill">
-              <i data-lucide="file-signature" style="color:var(--corp-brand);"></i>
-              {% blocktrans with total=mis_contratos_digitales|length count counter=mis_contratos_digitales|length %}<strong>{{ total }}</strong> contrato digital{% plural %}<strong>{{ total }}</strong> contratos digitales{% endblocktrans %}
-            </span>
-            {% if contratos_pendientes_firma_count > 0 %}
-              <span class="offers-stat-pill is-warning">
-                <i data-lucide="pen-tool" style="color:var(--corp-warning);"></i>
-                {% blocktrans with total=contratos_pendientes_firma_count count counter=contratos_pendientes_firma_count %}<strong>{{ total }}</strong> pendiente de tu firma{% plural %}<strong>{{ total }}</strong> pendientes de tu firma{% endblocktrans %}
-              </span>
-            {% endif %}
-          </div>
-        </div>
-
-        <div class="table-shell-corp">
-          <table class="data-table-corp">
-            <thead>
-              <tr>
-                <th>{% trans "Expediente / ID" %}</th>
-                <th>{% trans "Proyecto" %}</th>
-                <th>{% trans "Desarrollador" %}</th>
-                <th>{% trans "Términos" %}</th>
-                <th>{% trans "Estado de Firmas (Empresa / Dev)" %}</th>
-                <th>{% trans "Estado del Contrato" %}</th>
-                <th>{% trans "Sello Hash" %}</th>
-                <th style="text-align:right;">{% trans "Acciones" %}</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for contrato in mis_contratos_digitales %}
-                <tr data-contrato-row="{{ contrato.id }}">
-                  <td>
-                    <span class="hash-pill">CD-{{ contrato.id|stringformat:"04d" }}</span>
-                    <div class="contrato-row-sub">{% trans "Creado" %} {{ contrato.fecha_creacion|date:"d M, Y" }}</div>
-                  </td>
-                  <td>
-                    <div class="contrato-row-title">{{ contrato.postulacion.proyecto.titulo }}</div>
-                    <div class="contrato-row-sub">{% if contrato.postulacion.proyecto.get_tipo_solucion_display %}{{ contrato.postulacion.proyecto.get_tipo_solucion_display }}{% else %}{% trans "Proyecto de software" %}{% endif %}</div>
-                  </td>
-                  <td>
-                    <div class="contrato-row-title">{{ contrato.postulacion.desarrollador.nombre|default:contrato.postulacion.desarrollador.username }}</div>
-                    <div class="contrato-row-sub">{{ contrato.postulacion.desarrollador.email|truncatechars:28 }}</div>
-                  </td>
-                  <td>
-                    <div class="contrato-monto">{{ contrato.monto_formateado }}</div>
-                    <div class="contrato-row-sub">{{ contrato.get_forma_pago_display }}</div>
-                    <div class="contrato-row-sub" style="color:var(--corp-brand); font-weight:600;">
-                      <i data-lucide="wallet" style="width:11px; height:11px; vertical-align:middle;"></i> {% if contrato.get_medio_pago_display %}{{ contrato.get_medio_pago_display }}{% else %}{% trans "Transferencia bancaria" %}{% endif %}
-                    </div>
-                  </td>
-                  <td>
-                    <div class="contrato-firmas-cell">
-                      <span class="signature-badge-corp {% if contrato.firmado_empresa %}is-signed{% else %}is-pending{% endif %}" data-role="firma-empresa">
-                        <i data-lucide="{% if contrato.firmado_empresa %}check-circle-2{% else %}clock{% endif %}"></i>
-                        <span>{% trans "Empresa:" %} {% if contrato.firmado_empresa %}{% trans "Firmado" %}{% else %}{% trans "Pendiente" %}{% endif %}</span>
-                      </span>
-                      <span class="signature-badge-corp {% if contrato.firmado_desarrollador %}is-signed{% else %}is-pending{% endif %}" data-role="firma-dev">
-                        <i data-lucide="{% if contrato.firmado_desarrollador %}check-circle-2{% else %}clock{% endif %}"></i>
-                        <span>{% trans "Dev:" %} {% if contrato.firmado_desarrollador %}{% trans "Firmado" %}{% else %}{% trans "Pendiente" %}{% endif %}</span>
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <span class="contract-estado-badge estado-{{ contrato.estado }}" data-role="estado-contrato">{{ contrato.get_estado_display }}</span>
-                  </td>
-                  <td>
-                    <span class="hash-pill" data-role="hash-contrato" title="{% if contrato.hash_contrato %}{% trans "SHA-256 del contrato firmado" %}{% else %}{% trans "El sello se genera con la primera firma electrónica" %}{% endif %}">
-                      {% if contrato.hash_contrato %}{{ contrato.hash_contrato|slice:":12" }}…{% else %}{% trans "Sin sello" %}{% endif %}
-                    </span>
-                  </td>
-                  <td style="text-align:right;">
-                    <div class="contrato-acciones-cell">
-                      <a href="{% url 'ver_contrato_digital' contrato.id %}"
-                         class="btn-corp-action {% if contrato.firmado_empresa %}secondary{% else %}primary{% endif %}"
-                         onclick="abrirModalContrato(event, {{ contrato.id }}); return false;"
-                         title="{% trans "Revisar y firmar el contrato sin salir del panel" %}">
-                        <i data-lucide="file-signature"></i>
-                        <span>{% trans "Ver / Firmar Contrato" %}</span>
-                      </a>
-                      <a href="{% url 'sala_chat' contrato.postulacion.desarrollador_id contrato.postulacion.proyecto.id %}"
-                         class="btn-corp-action secondary"
-                         title="{% trans "Chatear con el desarrollador" %}">
-                        <i data-lucide="message-square"></i>
-                      </a>
-                    </div>
-                  </td>
-                </tr>
-              {% empty %}
-                <tr>
-                  <td colspan="8">
-                    <div class="activity-empty" style="padding:48px 20px;">
-                      <i data-lucide="file-signature"></i>
-                      <p style="font-weight:600;">{% trans "Aún no tienes contratos digitales" %}</p>
-                      <p style="font-size:12.5px; color:var(--corp-slate-500);">{% trans "Cuando inicies una negociación con un candidato, el contrato aparecerá aquí listo para revisión y firma electrónica." %}</p>
-                    </div>
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
+      <!-- Cancelaciones de contrato (acuerdo mutuo) -->
+      <section id="cancelaciones" class="seccion-v">
+        {% include 'empresa/partials/_tab_cancelaciones.html' %}
       </section>
 
       <!-- Disputas -->
       <section id="disputas" class="seccion-v">
-        {% include 'disputas/_seccion_disputas.html' with ocultar_historial=True %}
+        {% include 'disputas/_seccion_disputas.html' %}
       </section>
 
       <!-- Historial -->
-      <section id="historial" class="seccion-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">{% trans "Historial Completo & Auditoría" %}</div>
-            <div class="page-subtitle">{% trans "Registro histórico consolidado de proyectos convocados y expedientes de disputas cerradas" %}</div>
-          </div>
-        </div>
+      {% include "empresa/partials/_tab_historial.html" %}
 
-        <!-- Sub-navegación organizada de Historial -->
-        <div class="history-subnav">
-          <button type="button" class="history-tab-btn active" id="btn-historial-proyectos" onclick="switchHistorialSubTab('proyectos', this)">
-            <i data-lucide="layers"></i>
-            <span>{% trans "Proyectos (Historial Completo)" %}</span>
-            <span class="subnav-counter">{{ historial_por_estado.finalizado|add:historial_por_estado.rechazado|add:historial_por_estado.inactivo|add:historial_por_estado.en_disputa }}</span>
-          </button>
-          <button type="button" class="history-tab-btn" id="btn-historial-disputas" onclick="switchHistorialSubTab('disputas', this)">
-            <i data-lucide="scale"></i>
-            <span>{% trans "Disputas (Historial Completo)" %}</span>
-            <span class="subnav-counter">{{ disputas_resueltas|length }}</span>
-          </button>
-        </div>
-
-        <!-- Sub-pestaña 1: Historial de Proyectos -->
-        <div id="pane-historial-proyectos" class="history-tab-pane active">
-          <!-- SCRUM-228: filtros por estado del historial -->
-          <div class="segmented-filters-corp">
-            <a href="?section=historial"
-               class="segmented-pill {% if not historial_estado_actual %}is-active{% endif %}"
-               onclick="filtrarHistorialEnTiempoReal(event, 'todos', this); return false;">
-              <span>{% trans "Todos" %}</span>
-              <span class="pill-counter">{{ historial_por_estado.finalizado|add:historial_por_estado.rechazado|add:historial_por_estado.inactivo|add:historial_por_estado.en_disputa }}</span>
-            </a>
-            <a href="?section=historial&amp;historial_estado=finalizado"
-               class="segmented-pill {% if historial_estado_actual == 'finalizado' %}is-active{% endif %}"
-               onclick="filtrarHistorialEnTiempoReal(event, 'finalizado', this); return false;">
-              <span>{% trans "Finalizados" %}</span>
-              <span class="pill-counter">{{ historial_por_estado.finalizado }}</span>
-            </a>
-            <a href="?section=historial&amp;historial_estado=rechazado"
-               class="segmented-pill {% if historial_estado_actual == 'rechazado' %}is-active{% endif %}"
-               onclick="filtrarHistorialEnTiempoReal(event, 'rechazado', this); return false;">
-              <span>{% trans "Rechazados" %}</span>
-              <span class="pill-counter">{{ historial_por_estado.rechazado }}</span>
-            </a>
-            <a href="?section=historial&amp;historial_estado=inactivo"
-               class="segmented-pill {% if historial_estado_actual == 'inactivo' %}is-active{% endif %}"
-               onclick="filtrarHistorialEnTiempoReal(event, 'inactivo', this); return false;">
-              <span>{% trans "Inactivos" %}</span>
-              <span class="pill-counter">{{ historial_por_estado.inactivo }}</span>
-            </a>
-            <a href="?section=historial&amp;historial_estado=en_disputa"
-               class="segmented-pill {% if historial_estado_actual == 'en_disputa' %}is-active{% endif %}"
-               onclick="filtrarHistorialEnTiempoReal(event, 'en_disputa', this); return false;">
-              <span>{% trans "En disputa" %}</span>
-              <span class="pill-counter">{{ historial_por_estado.en_disputa }}</span>
-            </a>
-          </div>
-
-          <div class="history-grid-corp" data-testid="historial-inactivos">
-            {% for proyecto in historial_inactivos %}
-              <div class="history-card-corp" data-testid="card-historial-{{ proyecto.estado }}" data-historial-estado="{{ proyecto.estado }}">
-                <div>
-                  <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; gap:8px;">
-                    <span class="history-status-badge {{ proyecto.estado }}" style="margin-bottom:0;">
-                      {% if proyecto.estado == 'finalizado' %}
-                        <i data-lucide="check"></i>
-                      {% elif proyecto.estado == 'rechazado' %}
-                        <i data-lucide="x-circle"></i>
-                      {% elif proyecto.estado == 'en_disputa' %}
-                        <i data-lucide="scale"></i>
-                      {% else %}
-                        <i data-lucide="pause-circle"></i>
-                      {% endif %}
-                      <span>{{ proyecto.get_estado_display }}</span>
-                    </span>
-                    <span style="font-size:11.5px; color:var(--corp-slate-400);">
-                      <i data-lucide="calendar" style="margin-right:3px;"></i>{% if proyecto.fecha_publicacion %}{{ proyecto.fecha_publicacion|date:"d M, Y" }}{% else %}{% trans "Histórico" %}{% endif %}
-                    </span>
-                  </div>
-
-                  <div class="history-card-title">{{ proyecto.titulo }}</div>
-
-                  <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:16px;">
-                    {% if proyecto.get_tipo_solucion_display or proyecto.categoria %}
-                      <span class="offer-badge-category">
-                        <i data-lucide="layers"></i> {% if proyecto.categoria %}{{ proyecto.categoria.nombre }}{% elif proyecto.get_tipo_solucion_display %}{{ proyecto.get_tipo_solucion_display }}{% else %}{% trans "Proyecto de software" %}{% endif %}
-                      </span>
-                    {% endif %}
-                    {% if proyecto.hitos_totales > 0 %}
-                      <span class="dev-chip-team">
-                        <i data-lucide="flag"></i> {{ proyecto.hitos_completados }}/{{ proyecto.hitos_totales }} {% trans "hitos" %}
-                      </span>
-                    {% endif %}
-                    {% if proyecto.num_desarrolladores > 0 %}
-                      <span class="dev-chip-team">
-                        <i data-lucide="users"></i> {% blocktrans with count=proyecto.num_desarrolladores count counter=proyecto.num_desarrolladores %}{{ count }} dev{% plural %}{{ count }} devs{% endblocktrans %}
-                      </span>
-                    {% endif %}
-                  </div>
-                </div>
-
-                <div class="history-actions-col">
-                  <a href="{% url 'ver_avances' proyecto.id %}" class="btn-corp-action secondary" style="justify-content:center;">
-                    <i data-lucide="eye"></i>
-                    <span>{% trans "Ver Avances y Detalles" %}</span>
-                  </a>
-                  {% if proyecto.num_desarrolladores >= 2 %}
-                    <a href="{% url 'sala_chat_grupal' proyecto.id %}" class="btn-corp-action secondary" style="justify-content:center;">
-                      <i data-lucide="users"></i>
-                      <span>{% trans "Chat Grupal" %}</span>
-                    </a>
-                  {% endif %}
-                  {% if proyecto.contrataciones.all %}
-                    <div class="history-collaborators-grid">
-                      {% for contratacion in proyecto.contrataciones.all %}
-                        <a href="{% url 'sala_chat' contratacion.desarrollador.id proyecto.id %}" class="btn-history-dev" title="{% blocktrans with user=contratacion.desarrollador.username %}Chatear con {{ user }}{% endblocktrans %}">
-                          <i data-lucide="message-square"></i>
-                          <span>{{ contratacion.desarrollador.username }}</span>
-                        </a>
-                      {% endfor %}
-                    </div>
-                  {% endif %}
-                </div>
-              </div>
-            {% empty %}
-              <div class="activity-empty" style="grid-column: 1 / -1; background: var(--corp-surface); border: 1px solid var(--corp-border); border-radius: var(--corp-radius-lg);">
-                <i data-lucide="history"></i>
-                <p>{% trans "No hay proyectos en este estado del historial." %}</p>
-              </div>
-            {% endfor %}
-            <div id="historialSinResultados" class="activity-empty" style="display:none; grid-column: 1 / -1; background: var(--corp-surface); border: 1px solid var(--corp-border); border-radius: var(--corp-radius-lg);">
-              <i data-lucide="history"></i>
-              <p>{% trans "No hay proyectos en este estado del historial." %}</p>
-            </div>
-          </div>
-        </div>
-
-        <!-- Sub-pestaña 2: Historial de Disputas & Expedientes Cerrados -->
-        <div id="pane-historial-disputas" class="history-tab-pane">
-          <div class="disputas-card" style="box-shadow:none; border: 1px solid var(--corp-border);">
-            <div class="disputas-card-header">
-              <div class="disputas-card-title">
-                <i data-lucide="archive" style="color:var(--corp-slate-500);"></i>
-                <span>{% trans "Historial de Disputas y Expedientes Cerrados" %}</span>
-              </div>
-              <span class="disp-badge-id">{% blocktrans with count=disputas_resueltas|length count counter=disputas_resueltas|length %}{{ count }} expediente{% plural %}{{ count }} expedientes{% endblocktrans %}</span>
-            </div>
-            <div style="overflow-x:auto;">
-              <table class="data-table-corp data-table">
-                <thead>
-                  <tr>
-                    <th>{% trans "Expediente" %}</th>
-                    <th>{% trans "Proyecto" %}</th>
-                    <th>{% trans "Resolución" %}</th>
-                    <th>{% trans "Dictamen / Notas" %}</th>
-                    <th>{% trans "Fecha Resolución" %}</th>
-                    <th style="text-align:right;">{% trans "Acción" %}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for d in disputas_resueltas %}
-                  <tr>
-                    <td><span class="disp-badge-id">#{{ d.pk }}</span></td>
-                    <td><strong>{{ d.proyecto.titulo }}</strong></td>
-                    <td>
-                      <span class="disp-status-badge {% if d.estado == 'resuelta' %}resuelta{% else %}cancelada{% endif %}">
-                        {% if d.resolucion %}{{ d.get_resolucion_display }}{% else %}{{ d.get_estado_display }}{% endif %}
-                      </span>
-                    </td>
-                    <td style="color:var(--corp-slate-600); font-size:12.5px;">{% if d.notas_resolucion %}{{ d.notas_resolucion|truncatechars:70 }}{% else %}{% trans "Sin notas adicionales." %}{% endif %}</td>
-                    <td style="color:var(--corp-slate-500); font-size:12.5px;">{% if d.fecha_resolucion %}{{ d.fecha_resolucion|date:"d/m/Y H:i" }}{% else %}—{% endif %}</td>
-                    <td style="text-align:right;">
-                      <a href="{% url 'disputas:detalle_disputa' d.pk %}" class="btn-corp-action secondary">
-                        <i data-lucide="eye"></i> {% trans "Ver Expediente" %}
-                      </a>
-                    </td>
-                  </tr>
-                  {% empty %}
-                  <tr>
-                    <td colspan="6">
-                      <div class="activity-empty">
-                        <i data-lucide="archive"></i>
-                        <p>{% trans "Aún no hay disputas registradas en el historial." %}</p>
-                      </div>
-                    </td>
-                  </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <!-- Perfil (LinkedIn Style) -->
-      <section id="perfil" class="seccion-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">{% trans "Perfil Corporativo" %}</div>
-            <div class="page-subtitle">{% trans "Presencia institucional, información tributaria y reputación en JobDevs" %}</div>
-          </div>
-        </div>
-
-        <!-- Tarjeta Principal Hero / LinkedIn Style -->
-        <div class="linkedin-profile-card">
-          <div class="linkedin-profile-header">
-            <div class="linkedin-avatar-row">
-              <div class="linkedin-avatar">
-                {% if perfil.logo %}
-                  <img src="{{ perfil.logo.url }}" alt="{{ perfil.nombre_empresa|default:request.user.username }}">
-                {% else %}
-                  {{ request.user.nombre|default:request.user.username|slice:":1"|upper }}
-                {% endif %}
-              </div>
-
-              <div class="linkedin-header-actions">
-                <button type="button" class="btn-linkedin-edit" onclick="abrirModalPerfil()" title="{% trans "Editar información del perfil" %}">
-                  <i data-lucide="pencil"></i>
-                  <span>{% trans "Editar página" %}</span>
-                </button>
-                <a href="{% url 'solicitar_verificacion_empresa' %}" onclick="abrirModalVerificacion(event); return false;" class="btn-linkedin-verify {% if perfil.es_verificada %}is-verified{% endif %}" title="{% if perfil.es_verificada %}{% trans "Empresa Verificada" %}{% else %}{% trans "Verificar personería jurídica" %}{% endif %}">
-                  <i data-lucide="{% if perfil.es_verificada %}check-circle-2{% elif perfil.estado_verificacion == 'rechazada' %}x-circle{% else %}shield-alert{% endif %}"></i>
-                  <span>{% if perfil.es_verificada %}{% trans "Verificado" %}{% else %}{% trans "Sin verificar" %}{% endif %}</span>
-                </a>
-              </div>
-            </div>
-
-            <div class="linkedin-company-name">
-              <span>{{ perfil.razon_social|default:perfil.nombre_empresa|default:request.user.username }}</span>
-              {% with badge=perfil.badge_info %}
-              <span class="badge-verification-corp {{ perfil.estado_verificacion|default:'sin_verificar' }}" title="{% trans "Insignia oficial" %}">
-                <i data-lucide="{% if perfil.estado_verificacion == 'verificada' %}check-circle-2{% elif perfil.estado_verificacion == 'rechazada' %}x-circle{% else %}alert-triangle{% endif %}"></i>
-                <span>{% trans badge.label %}</span>
-              </span>
-              {% endwith %}
-            </div>
-
-            <div class="linkedin-headline">
-              {% if perfil.sector %}{{ perfil.sector }}{% else %}{% trans "Empresa Empleadora en Tecnología" %}{% endif %}
-              {% if perfil.ciudad %} &nbsp;·&nbsp; {{ perfil.ciudad }}, Colombia{% endif %}
-            </div>
-
-            <div class="linkedin-meta-row">
-              <span class="meta-item"><i data-lucide="building-2"></i> {% if perfil.get_tipo_persona_display %}{{ perfil.get_tipo_persona_display }}{% else %}{% trans "Persona Jurídica" %}{% endif %}</span>
-              <span class="meta-sep">·</span>
-              <span class="meta-item"><i data-lucide="id-card"></i> {{ perfil.tipo_documento|default:"NIT" }}: {% if perfil.documento_completo %}{{ perfil.documento_completo }}{% elif request.user.identificacion %}{{ request.user.identificacion }}{% else %}{% trans "Sin registrar" %}{% endif %}</span>
-              <span class="meta-sep">·</span>
-              <span class="meta-item"><i data-lucide="users"></i> {% blocktrans with count=total_contratados count counter=total_contratados %}{{ count }} desarrollador contratado{% plural %}{{ count }} desarrolladores contratados{% endblocktrans %}</span>
-              {% if promedio_empresa > 0 %}
-                <span class="meta-sep">·</span>
-                <span class="meta-item" style="color:var(--corp-gold); font-weight:600;"><i data-lucide="star"></i> {% blocktrans with score=promedio_empresa %}{{ score }} / 5.0 reputación{% endblocktrans %}</span>
-              {% endif %}
-            </div>
-          </div>
-        </div>
-
-        <!-- Sub-navegación estilo LinkedIn -->
-        <div class="linkedin-subnav">
-          <button type="button" class="linkedin-tab-btn active" onclick="switchPerfilSubTab('info', this)">
-            <i data-lucide="building-2"></i>
-            <span>{% trans "Información General" %}</span>
-          </button>
-          <button type="button" class="linkedin-tab-btn" onclick="switchPerfilSubTab('jobs', this)">
-            <i data-lucide="briefcase"></i>
-            <span>{% blocktrans with total=mis_ofertas|length %}Convocatorias Abiertas ({{ total }}){% endblocktrans %}</span>
-          </button>
-          <button type="button" class="linkedin-tab-btn" onclick="switchPerfilSubTab('reviews', this)">
-            <i data-lucide="star"></i>
-            <span>{% blocktrans with total=valoraciones_recibidas|length %}Opiniones & Reputación ({{ total }}){% endblocktrans %}</span>
-          </button>
-        </div>
-
-        <!-- Pane 1: Información General -->
-        <div id="pane-info" class="linkedin-tab-pane active">
-          <div style="display: grid; grid-template-columns: 2fr 1fr; gap: 20px; align-items: start;">
-            <div>
-              <!-- Acerca de (About) -->
-              <div class="linkedin-content-card">
-                <div class="linkedin-card-title">
-                  <i data-lucide="align-left" style="color:var(--corp-brand);"></i>
-                  <span>{% trans "Acerca de la Empresa" %}</span>
-                </div>
-                <p class="linkedin-about-text">
-                  {% if perfil.descripcion %}{{ perfil.descripcion }}{% else %}{% trans "Tu empresa aún no cuenta con una descripción corporativa. Un perfil completo y detallado genera hasta un 60% más de confianza y atrae a los mejores desarrolladores de la plataforma." %}{% endif %}
-                </p>
-              </div>
-
-              <!-- Información General / Overview -->
-              <div class="linkedin-content-card">
-                <div class="linkedin-card-title">
-                  <i data-lucide="info" style="color:var(--corp-brand);"></i>
-                  <span>{% trans "Información Corporativa & Contacto" %}</span>
-                </div>
-                <div class="linkedin-info-grid">
-                  <div class="linkedin-info-item">
-                    <div class="info-label">{% trans "Razón Social" %}</div>
-                    <div class="info-value">{{ perfil.razon_social|default:perfil.nombre_empresa|default:request.user.username }}</div>
-                  </div>
-                  <div class="linkedin-info-item">
-                    <div class="info-label">{% trans "Documento Tributario" %}</div>
-                    <div class="info-value">{{ perfil.tipo_documento|default:"NIT" }} {{ perfil.documento_completo|default:request.user.identificacion|default:"—" }}</div>
-                  </div>
-                  <div class="linkedin-info-item">
-                    <div class="info-label">{% trans "Sector Económico" %}</div>
-                    <div class="info-value">{% if perfil.sector %}{{ perfil.sector }}{% else %}{% trans "Tecnología" %}{% endif %}</div>
-                  </div>
-                  <div class="linkedin-info-item">
-                    <div class="info-label">{% trans "Sede / Ubicación" %}</div>
-                    <div class="info-value">{{ perfil.ciudad|default:"Colombia" }}</div>
-                  </div>
-                  <div class="linkedin-info-item">
-                    <div class="info-label">{% trans "Teléfono Corporativo" %}</div>
-                    <div class="info-value">{% if perfil.telefono %}{{ perfil.telefono }}{% else %}{% trans "No registrado" %}{% endif %}</div>
-                  </div>
-                  <div class="linkedin-info-item">
-                    <div class="info-label">{% trans "Correo de Contacto" %}</div>
-                    <div class="info-value">{{ request.user.email }}</div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Stack Tech / Especialidades -->
-              <div class="linkedin-content-card">
-                <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:12px;">
-                  <div class="linkedin-card-title" style="margin-bottom:0;">
-                    <i data-lucide="cpu" style="color:var(--corp-brand);"></i>
-                    <span>{% trans "Especialidades y Stack Tecnológico de Interés" %}</span>
-                  </div>
-                  <button type="button" class="btn-corp-action secondary btn-sm" onclick="abrirModalPerfil()" style="font-size:11.5px; padding:3px 10px;" title="{% trans "Editar tecnologías de interés" %}">
-                    <i data-lucide="pencil"></i> {% trans "Editar" %}
-                  </button>
-                </div>
-                <p style="font-size:12.5px; color:var(--corp-slate-500); margin-bottom:8px;">{% trans "Áreas tecnológicas donde tu empresa contrata talento activamente:" %}</p>
-                {% if perfil.lista_stack_interes %}
-                  <div class="tech-stack-wrap">
-                    {% for tech in perfil.lista_stack_interes %}
-                      <span class="tech-chip"><i data-lucide="tag" style="color:var(--corp-brand); font-size:10px;"></i> {{ tech }}</span>
-                    {% endfor %}
-                  </div>
-                {% else %}
-                  <div class="tech-stack-wrap">
-                    <span class="tech-chip"><i data-lucide="tag" style="color:var(--corp-brand);"></i> Python</span>
-                    <span class="tech-chip"><i data-lucide="tag" style="color:var(--corp-brand);"></i> Django</span>
-                    <span class="tech-chip"><i data-lucide="tag" style="color:var(--corp-brand);"></i> JavaScript</span>
-                    <span class="tech-chip"><i data-lucide="tag" style="color:var(--corp-brand);"></i> React</span>
-                    <span class="tech-chip"><i data-lucide="tag" style="color:var(--corp-brand);"></i> PostgreSQL</span>
-                    <span class="tech-chip"><i data-lucide="tag" style="color:var(--corp-brand);"></i> Docker</span>
-                  </div>
-                  <div style="font-size:11.5px; color:var(--corp-slate-400); margin-top:8px;">
-                    <i data-lucide="info" style="margin-right:4px;"></i> {% trans 'Mostrando stack sugerido por defecto. Podés personalizar tus tecnologías desde "Editar página".' %}
-                  </div>
-                {% endif %}
-              </div>
-            </div>
-
-            <!-- Métricas de Presencia / Sidebar del Perfil -->
-            <div>
-              <div class="linkedin-content-card" style="margin-bottom:0;">
-                <div class="linkedin-card-title">
-                  <i data-lucide="bar-chart-2" style="color:var(--corp-brand);"></i>
-                  <span>{% trans "Métricas en JobDevs" %}</span>
-                </div>
-                <div style="display:flex; flex-direction:column; gap:12px;">
-                  <div class="analytics-stat-box">
-                    <div class="stat-number">{{ total_proyectos }}</div>
-                    <div class="stat-label">{% trans "Convocatorias Publicadas" %}</div>
-                  </div>
-                  <div class="analytics-stat-box">
-                    <div class="stat-number">{{ proyectos_activos }}</div>
-                    <div class="stat-label">{% trans "Proyectos en Desarrollo" %}</div>
-                  </div>
-                  <div class="analytics-stat-box">
-                    <div class="stat-number">{{ total_contratados }}</div>
-                    <div class="stat-label">{% trans "Contrataciones Realizadas" %}</div>
-                  </div>
-                  <div class="analytics-stat-box">
-                    <div class="stat-number" style="color:var(--corp-gold);">{{ promedio_empresa }} ★</div>
-                    <div class="stat-label">{% trans "Calificación de Talento" %}</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
-
-        <!-- Pane 2: Convocatorias Activas -->
-        <div id="pane-jobs" class="linkedin-tab-pane">
-          <div class="linkedin-content-card">
-            <div style="display:flex; align-items:center; justify-content:space-between; margin-bottom:18px;">
-              <div class="linkedin-card-title" style="margin-bottom:0;">
-                <i data-lucide="briefcase" style="color:var(--corp-brand);"></i>
-                <span>{% trans "Convocatorias Abiertas para Desarrolladores" %}</span>
-              </div>
-              <button class="btn-corp-primary btn-sm" onclick="abrirModal()">
-                <i data-lucide="plus"></i> {% trans "Nueva Convocatoria" %}
-              </button>
-            </div>
-
-            <div class="linkedin-jobs-list">
-              {% for proyecto in mis_ofertas %}
-                <div class="linkedin-job-card">
-                  <div>
-                    <div class="linkedin-job-title">{{ proyecto.titulo }}</div>
-                    <div class="linkedin-job-meta">
-                      <span><i data-lucide="layers" style="margin-right:4px;"></i>{{ proyecto.get_tipo_solucion_display }}</span>
-                      <span>·</span>
-                      <span><i data-lucide="users" style="margin-right:4px;"></i>{% blocktrans with total=proyecto.vacantes count counter=proyecto.vacantes %}{{ total }} vacante{% plural %}{{ total }} vacantes{% endblocktrans %}</span>
-                      <span>·</span>
-                      <span><i data-lucide="calendar" style="margin-right:4px;"></i>{{ proyecto.fecha_publicacion|date:"d M, Y" }}</span>
-                    </div>
-                  </div>
-                  <div style="display:flex; gap:8px;">
-                    <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}"
-                       class="btn-corp-action primary"
-                       onclick="abrirDrawerCandidatos(event, '{% url 'ver_postulaciones_empresa' proyecto.id %}', '{{ proyecto.titulo|escapejs }}'); return false;">
-                      <i data-lucide="users"></i>
-                      <span>{% trans "Ver Candidatos" %}</span>
-                    </a>
-                    <a href="{% url 'editar_proyecto' proyecto.id %}"
-                       class="btn-corp-action secondary"
-                       onclick="abrirModalEditarProyecto(event, '{{ proyecto.id }}', '{% url 'editar_proyecto' proyecto.id %}', '{{ proyecto.titulo|escapejs }}', '{{ proyecto.descripcion|escapejs }}', '{{ proyecto.tipo_solucion|escapejs }}', '{{ proyecto.prioridad|escapejs }}', '{{ proyecto.modalidad|escapejs }}', '{{ proyecto.ciudad|escapejs }}', '{{ proyecto.fecha_limite|date:'Y-m-d'|default:'' }}', '{{ proyecto.vacantes }}'); return false;"
-                       title="{% trans "Editar especificaciones" %}">
-                      <i data-lucide="square-pen"></i>
-                      <span>{% trans "Editar" %}</span>
-                    </a>
-                  </div>
-                </div>
-              {% empty %}
-                <div class="activity-empty">
-                  <i data-lucide="briefcase"></i>
-                  <p>{% trans "Tu empresa no tiene convocatorias abiertas actualmente." %}</p>
-                  <button class="btn-corp-primary" onclick="abrirModal()" style="margin-top:12px;">
-                    <i data-lucide="plus"></i> {% trans "Publicar oferta" %}
-                  </button>
-                </div>
-              {% endfor %}
-            </div>
-          </div>
-        </div>
-
-        <!-- Pane 3: Reputación y Reseñas -->
-        <div id="pane-reviews" class="linkedin-tab-pane">
-          <div class="reputation-layout-corp">
-            <div class="reputation-summary-card">
-              <div class="rep-summary-label">{% trans "Calificación Global" %}</div>
-              <div class="rep-score-value">{{ promedio_empresa }}</div>
-              <div class="rep-stars-row">
-                {% if promedio_empresa >= 1 %}★{% else %}☆{% endif %}
-                {% if promedio_empresa >= 2 %}★{% else %}☆{% endif %}
-                {% if promedio_empresa >= 3 %}★{% else %}☆{% endif %}
-                {% if promedio_empresa >= 4 %}★{% else %}☆{% endif %}
-                {% if promedio_empresa >= 5 %}★{% else %}☆{% endif %}
-              </div>
-              <div class="rep-summary-sub">{% blocktrans with count=valoraciones_recibidas|length count counter=valoraciones_recibidas|length %}Promedio sobre 5.0 ({{ count }} reseña){% plural %}Promedio sobre 5.0 ({{ count }} reseñas){% endblocktrans %}</div>
-            </div>
-
-            <div class="reviews-list-corp">
-              {% for valoracion in valoraciones_recibidas %}
-                <div class="review-card-corp">
-                  <div class="review-card-header">
-                    <div class="review-author">
-                      <i data-lucide="user" style="margin-right:6px; color:var(--corp-slate-400);"></i>
-                      {{ valoracion.desarrollador.username }}
-                    </div>
-                    <div class="review-stars">
-                      {% with ''|center:valoracion.puntuacion as range %}{% for _ in range %}★{% endfor %}{% endwith %}
-                    </div>
-                  </div>
-                  <div class="review-project">{% trans "Proyecto evaluado:" %} <strong>{{ valoracion.proyecto.titulo }}</strong></div>
-                  <div class="review-comment-box">
-                    "{% if valoracion.comentario %}{{ valoracion.comentario }}{% else %}{% trans "Sin comentarios adicionales." %}{% endif %}"
-                  </div>
-                </div>
-              {% empty %}
-                <div class="activity-empty" style="background: var(--corp-surface); border: 1px solid var(--corp-border); border-radius: var(--corp-radius-lg);">
-                  <i data-lucide="star"></i>
-                  <p>{% trans "Aún no se han recibido valoraciones de desarrolladores para esta empresa." %}</p>
-                </div>
-              {% endfor %}
-            </div>
-          </div>
-        </div>
-      </section>
+      <!-- Perfil -->
+      {% include "empresa/partials/_tab_perfil.html" %}
 
     </main>
   </div><!-- fin main-wrapper -->
 </div><!-- fin app-layout -->
 
-<!-- Modal nuevo proyecto -->
-<div id="modalProyecto" class="modal-overlay">
-  <div class="modal-box-corp">
-    <div class="modal-header-corp">
-      <h2 class="modal-title-corp">{% trans "Nueva Convocatoria de Proyecto" %}</h2>
-      <button onclick="cerrarModal()" class="modal-close-btn" aria-label="{% trans "Cerrar modal" %}">
-        <i data-lucide="x"></i>
-      </button>
-    </div>
-    <form method="post" action="{% url 'crear_proyecto' %}" style="display:flex;flex-direction:column;gap:0;">
-      {% csrf_token %}
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans "Título del Proyecto" %}</label>
-        <input type="text" name="titulo" class="form-input-corp" placeholder="{% trans "Ej: Plataforma SaaS de Gestión de Inventario" %}" required>
-      </div>
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans "Descripción y Alcance" %}</label>
-        <textarea name="descripcion" class="form-input-corp" placeholder="{% trans "Describe los requerimientos y entregables esperados..." %}" required style="min-height:90px; resize:vertical;"></textarea>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Tipo de Solución" %}</label>
-          <select name="tipo_solucion" class="form-input-corp">
-            {% for c in categorias_solucion %}
-            <option value="{{ c.slug }}">{{ c.nombre }}</option>
-            {% empty %}
-            <option value="sitio_web">{% trans "Sitio Web" %}</option>
-            <option value="aplicacion_movil">{% trans "Aplicación Móvil" %}</option>
-            <option value="automatizacion">{% trans "Automatización" %}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Prioridad" %}</label>
-          <select name="prioridad" class="form-input-corp">
-            <option value="alta">{% trans "Alta" %}</option>
-            <option value="media" selected>{% trans "Media" %}</option>
-            <option value="baja">{% trans "Baja" %}</option>
-          </select>
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-        <div class="form-group-corp">
-          <label class="form-label-corp" for="modalidad_select_crear">{% trans "Modalidad de Trabajo" %}</label>
-          <select name="modalidad" id="modalidad_select_crear" class="form-input-corp" onchange="toggleCiudadProyecto(this, 'ciudad_group_crear')">
-            <option value="remoto" selected>{% trans "Remoto (Nivel Nacional)" %}</option>
-            <option value="presencial">{% trans "Presencial" %}</option>
-            <option value="hibrido">{% trans "Híbrido" %}</option>
-          </select>
-        </div>
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Vacantes" %}</label>
-          <input type="number" name="vacantes" class="form-input-corp" value="1" min="1" max="10">
-        </div>
-      </div>
-      <div class="form-group-corp" id="ciudad_group_crear" style="display:none;">
-        <label class="form-label-corp" for="ciudad_input_crear">{% trans "Ciudad o Sede del Proyecto" %}</label>
-        <input type="text" name="ciudad" id="ciudad_input_crear" class="form-input-corp" placeholder="{% trans "Ej: Bogotá, D.C. / Medellín" %}">
-      </div>
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans "Fecha Límite de Entrega" %}</label>
-        <div class="corp-datepicker" id="datepicker-crear">
-          <div class="datepicker-input-wrap">
-            <i data-lucide="calendar" class="datepicker-icon"></i>
-            <input type="text"
-                   class="form-input-corp datepicker-display"
-                   id="crear_fecha_limite_display"
-                   placeholder="{% trans "Seleccionar fecha límite..." %}"
-                   readonly
-                   onclick="toggleCorpDatepicker('datepicker-crear')">
-            <input type="hidden"
-                   name="fecha_limite"
-                   id="crear_fecha_limite"
-                   required>
-            <button type="button" class="datepicker-trigger-btn" onclick="toggleCorpDatepicker('datepicker-crear')" aria-label="{% trans "Abrir calendario" %}">
-              <i data-lucide="calendar-days"></i>
-            </button>
-          </div>
+<!-- Modales de Empresa (Bienvenida, Perfil, Valoraciones, Verificación) -->
+{% include "empresa/partials/_modales_empresa.html" %}
 
-          <div class="datepicker-popover" id="datepicker-crear-popover">
-            <div class="datepicker-presets">
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-crear', 14)">{% trans "+2 Semanas" %}</button>
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-crear', 30)">{% trans "+1 Mes" %}</button>
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-crear', 60)">{% trans "+2 Meses" %}</button>
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-crear', 90)">{% trans "+3 Meses" %}</button>
-            </div>
-            <div class="datepicker-header">
-              <button type="button" class="datepicker-nav-btn" onclick="navegarMesDatepicker('datepicker-crear', -1)" aria-label="{% trans "Mes anterior" %}">
-                <i data-lucide="chevron-left"></i>
-              </button>
-              <div class="datepicker-month-year" id="datepicker-crear-monthyear">{% trans "Mes Año" %}</div>
-              <button type="button" class="datepicker-nav-btn" onclick="navegarMesDatepicker('datepicker-crear', 1)" aria-label="{% trans "Mes siguiente" %}">
-                <i data-lucide="chevron-right"></i>
-              </button>
-            </div>
-            <div class="datepicker-weekdays">
-              <span>{% trans "Lu" %}</span><span>{% trans "Ma" %}</span><span>{% trans "Mi" %}</span><span>{% trans "Ju" %}</span><span>{% trans "Vi" %}</span><span>{% trans "Sá" %}</span><span>{% trans "Do" %}</span>
-            </div>
-            <div class="datepicker-days" id="datepicker-crear-days"></div>
-            <div class="datepicker-footer">
-              <button type="button" class="btn-corp-action secondary btn-sm" onclick="cerrarCorpDatepicker('datepicker-crear')">{% trans "Cerrar" %}</button>
-              <button type="button" class="btn-corp-action primary btn-sm" onclick="seleccionarHoyDatepicker('datepicker-crear')">{% trans "Hoy" %}</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer-corp">
-        <button type="button" onclick="cerrarModal()" class="btn-corp-action secondary">{% trans "Cancelar" %}</button>
-        <button type="submit" class="btn-corp-primary">
-          <i data-lucide="send"></i> {% trans "Publicar Convocatoria" %}
-        </button>
-      </div>
-    </form>
+<!-- Modales de Proyectos (Crear/Editar Proyecto, Contrato Digital, Candidatos, Calificar, Retiro, Disputa) -->
+{% include "empresa/partials/_modales_proyectos.html" %}
+
+<script type="application/json" id="empresa-ledger-datasets">{{ chart_datasets_json|default:"{}"|safe }}</script>
+<script type="application/json" id="empresa-i18n">{
+  "temaClaroActivo": "{% trans "Tema claro activo"|escapejs %}",
+  "temaOscuroActivo": "{% trans "Tema oscuro activo"|escapejs %}",
+  "cambiarTemaOscuro": "{% trans "Cambiar a tema oscuro"|escapejs %}",
+  "cambiarTemaClaro": "{% trans "Cambiar a tema claro"|escapejs %}",
+  "vistaPrevia": "{% trans "Vista previa"|escapejs %}",
+  "candidatosPostulados": "{% trans "Candidatos Postulados"|escapejs %}",
+  "cargandoPostulaciones": "{% trans "Cargando postulaciones y perfiles de candidatos..."|escapejs %}",
+  "errorConsultarCandidatos": "{% trans "Error al consultar candidatos"|escapejs %}",
+  "sinCandidatos": "{% trans "No se encontraron candidatos postulados para este proyecto."|escapejs %}",
+  "errorVistaPrevia": "{% trans "No se pudo cargar la vista previa in-situ."|escapejs %}",
+  "definicionTerminos": "{% trans "Definición de Términos Contractuales (Editable por la Empresa)"|escapejs %}",
+  "faseNegociacion": "{% trans "Fase de Negociación"|escapejs %}",
+  "firmado": "{% trans "Firmado"|escapejs %}",
+  "pendiente": "{% trans "Pendiente"|escapejs %}",
+  "sinSello": "{% trans "Sin sello"|escapejs %}",
+  "cargandoContrato": "{% trans "Cargando expediente contractual..."|escapejs %}",
+  "errorContrato": "{% trans "No se pudo cargar el expediente contractual. Intenta de nuevo."|escapejs %}",
+  "estaConvocatoria": "{% trans "esta convocatoria"|escapejs %}",
+  "limpiando": "{% trans "Limpiando..."|escapejs %}",
+  "sinNotificaciones": "{% trans "No hay notificaciones"|escapejs %}",
+  "notifEliminadas": "{% trans "Notificaciones eliminadas"|escapejs %}",
+  "errorLimpiarNotif": "{% trans "Error al limpiar las notificaciones."|escapejs %}",
+  "expandirSidebar": "{% trans "Expandir menú lateral"|escapejs %}",
+  "colapsarSidebar": "{% trans "Colapsar menú (solo iconos)"|escapejs %}",
+  "guardandoTerminos": "{% trans "Guardando términos..."|escapejs %}",
+  "errorActualizarTerminos": "{% trans "Error al actualizar los términos."|escapejs %}",
+  "terminosActualizados": "{% trans "Términos del contrato actualizados exitosamente"|escapejs %}",
+  "errorConexionTerminos": "{% trans "Error de conexión al guardar los términos del contrato."|escapejs %}",
+  "firmando": "{% trans "Firmando..."|escapejs %}",
+  "errorFirmarContrato": "{% trans "No se pudo firmar el contrato."|escapejs %}",
+  "contratoFirmado": "{% trans "Contrato firmado electrónicamente."|escapejs %}",
+  "errorRedFirmar": "{% trans "Error de red al firmar el contrato. Intenta de nuevo."|escapejs %}",
+  "errorRedFirmarCorto": "{% trans "Error de red al firmar el contrato."|escapejs %}",
+  "procesando": "{% trans "Procesando..."|escapejs %}",
+  "accionProcesada": "{% trans "Acción procesada exitosamente"|escapejs %}",
+  "errorProcesarSolicitud": "{% trans "Error al procesar la solicitud"|escapejs %}",
+  "errorProcesarAccion": "{% trans "Error al procesar la acción."|escapejs %}",
+  "errorProcesarReintentar": "{% trans "Error al procesar la acción. Intenta de nuevo."|escapejs %}",
+  "pendienteFirma": "{% trans "Pendiente de firma"|escapejs %}",
+  "firmadoDigitalmente": "{% trans "Firmado digitalmente"|escapejs %}",
+  "contratoFirmadoAmbasPartes": "{% trans "Contrato firmado por ambas partes. La contratación quedó formalizada."|escapejs %}",
+  "contratoYaFirmo": "{% trans "Ya firmaste este contrato. Queda pendiente la firma de la otra parte."|escapejs %}",
+  "contratoNoDisponible": "{% trans "Este contrato ya no está disponible para firma electrónica."|escapejs %}",
+  "contratoAceptoTerminos": "{% trans "Acepto los términos, las condiciones y el perfil profesional mostrado, y firmo electrónicamente este contrato."|escapejs %}",
+  "firmarElectronicamente": "{% trans "Firmar Electrónicamente"|escapejs %}",
+  "hashPrimeraFirma": "{% trans "Se generará con la primera firma electrónica"|escapejs %}",
+  "sinSelloDefinitivo": "{% trans "Sin sello definitivo"|escapejs %}",
+  "comentariosAdicionales": "{% trans "Comentarios adicionales"|escapejs %}",
+  "perfilPostulacionPrefix": "{% trans "Perfil profesional de la postulación #"|escapejs %}",
+  "datosConservadosFirma": "{% trans "Datos conservados en la primera firma."|escapejs %}",
+  "vistaPreviaFirma": "{% trans "Vista previa: se conservará en la primera firma."|escapejs %}",
+  "etiquetaNombre": "{% trans "Nombre:"|escapejs %}",
+  "etiquetaSena": "{% trans "SENA:"|escapejs %}",
+  "etiquetaPrograma": "{% trans "Programa:"|escapejs %}",
+  "noRegistrado": "{% trans "No registrado"|escapejs %}",
+  "etiquetaFicha": "{% trans "Ficha:"|escapejs %}",
+  "noRegistrada": "{% trans "No registrada"|escapejs %}",
+  "etiquetaHabilidades": "{% trans "Habilidades:"|escapejs %}",
+  "noRegistradas": "{% trans "No registradas"|escapejs %}",
+  "etiquetaPortafolio": "{% trans "Portafolio:"|escapejs %}",
+  "etiquetaMensajePresentacion": "{% trans "Mensaje de presentación:"|escapejs %}",
+  "sinMensaje": "{% trans "Sin mensaje"|escapejs %}",
+  "contratoSinEvidenciaPerfil": "{% trans "Contrato anterior sin evidencia de perfil conservada."|escapejs %}",
+  "montoContrato": "{% trans "Monto del Contrato"|escapejs %}",
+  "ejMontoContrato": "{% trans "Ej: 2500000"|escapejs %}",
+  "monedaLabel": "{% trans "Moneda"|escapejs %}",
+  "formaPagoCronograma": "{% trans "Forma de Pago (Cronograma)"|escapejs %}",
+  "medioPagoLabel": "{% trans "Medio de Pago"|escapejs %}",
+  "comentariosCondicionesLabel": "{% trans "Comentarios adicionales o condiciones de entrega (Opcional)"|escapejs %}",
+  "comentariosCondicionesPlaceholder": "{% trans "Notas sobre desembolsos, cuentas o entregas intermedias..."|escapejs %}",
+  "guardarTerminosContractuales": "{% trans "Guardar Términos Contractuales"|escapejs %}",
+  "terminosSellados": "{% trans "Términos sellados: Este contrato ya cuenta con firmas electrónicas o la negociación concluyó; los términos económicos no pueden alterarse."|escapejs %}",
+  "montoAcordado": "{% trans "Monto acordado"|escapejs %}",
+  "monedaPrefix": "{% trans "Moneda:"|escapejs %}",
+  "formaPagoLabel": "{% trans "Forma de pago"|escapejs %}",
+  "cronogramaLiquidacion": "{% trans "Cronograma de liquidación"|escapejs %}",
+  "medioPagoLowerLabel": "{% trans "Medio de pago"|escapejs %}",
+  "canalAcordado": "{% trans "Canal acordado"|escapejs %}",
+  "expedienteDigitalPrefix": "{% trans "Expediente digital CD-"|escapejs %}",
+  "acuerdoServiciosProfesionales": "{% trans "Acuerdo Digital de Servicios Profesionales"|escapejs %}",
+  "hashDocTooltip": "{% trans "SHA-256 del contenido contractual congelado en la primera firma"|escapejs %}",
+  "hashContratoTooltip": "{% trans "SHA-256 del contrato firmado"|escapejs %}",
+  "empresaContratante": "{% trans "Empresa contratante"|escapejs %}",
+  "desarrolladorContratado": "{% trans "Desarrollador contratado"|escapejs %}",
+  "proyectoLabel": "{% trans "Proyecto"|escapejs %}",
+  "clausulasContractuales": "{% trans "Cláusulas contractuales"|escapejs %}",
+  "firmaEmpresa": "{% trans "Firma de la empresa"|escapejs %}",
+  "firmaDesarrollador": "{% trans "Firma del desarrollador"|escapejs %}",
+  "etiquetaEmpresa": "{% trans "Empresa"|escapejs %}",
+  "etiquetaDev": "{% trans "Dev"|escapejs %}",
+  "hitoSingular": "{% trans " hito"|escapejs %}",
+  "hitosPlural": "{% trans " hitos"|escapejs %}",
+  "subContratado12m": "{% trans "Contratos digitales creados en los últimos 12 meses"|escapejs %}",
+  "subContratado6m": "{% trans "Contratos digitales creados en los últimos 6 meses"|escapejs %}",
+  "subLiquidado12m": "{% trans "Liquidaciones devengadas por hitos en los últimos 12 meses"|escapejs %}",
+  "subLiquidado6m": "{% trans "Liquidaciones devengadas por hitos en los últimos 6 meses"|escapejs %}",
+  "subHitos12m": "{% trans "Entregables técnicos aprobados en los últimos 12 meses"|escapejs %}",
+  "subHitos6m": "{% trans "Entregables técnicos aprobados en los últimos 6 meses"|escapejs %}",
+  "totalPrefijo": "{% trans "Total: "|escapejs %}",
+  "tooltipContratado": "{% trans "Presupuesto contratado"|escapejs %}",
+  "tooltipLiquidado": "{% trans "Liquidado por hitos aprobados"|escapejs %}",
+  "tooltipHitos": "{% trans "Hitos técnicos aprobados"|escapejs %}",
+  "mesesLista": "{% trans "Enero,Febrero,Marzo,Abril,Mayo,Junio,Julio,Agosto,Septiembre,Octubre,Noviembre,Diciembre"|escapejs %}",
+  "errorGuardarTerminos": "{% trans "No se pudo guardar los términos."|escapejs %}",
+  "errorProcesarFirma": "{% trans "No se pudo procesar la firma."|escapejs %}"
+}</script>
+<div id="logoutSpinnerOverlay" class="logout-spinner-overlay" aria-hidden="true" style="display:none;">
+  <div class="logout-spinner-box">
+    <div class="spinner" aria-hidden="true">
+      <div></div><div></div><div></div><div></div><div></div>
+      <div></div><div></div><div></div><div></div><div></div>
+    </div>
+    <span class="logout-spinner-label">{% trans "Cerrando sesión..." %}</span>
   </div>
 </div>
 
-<!-- Modal Editar Perfil In-Situ (LinkedIn Style) -->
-<div id="modalEditarPerfil" class="modal-overlay">
-  <div class="modal-box-corp" style="max-width: 580px;">
-    <div class="modal-header-corp">
-      <div>
-        <h2 class="modal-title-corp" style="margin-bottom:2px;">{% trans "Editar Página de Empresa" %}</h2>
-        <span style="font-size:12px; color:var(--corp-slate-500);">{% trans "Actualiza la presencia institucional y de contacto" %}</span>
-      </div>
-      <button onclick="cerrarModalPerfil()" class="modal-close-btn" aria-label="{% trans "Cerrar modal" %}">
-        <i data-lucide="x"></i>
-      </button>
-    </div>
-    <form method="post" action="{% url 'editar_perfil' %}" enctype="multipart/form-data" style="display:flex; flex-direction:column; gap:0;">
-      {% csrf_token %}
-      
-      <!-- Preview y carga de logo -->
-      <div class="logo-upload-preview">
-        <div id="logoPreviewBox" class="logo-preview-box">
-          {% if perfil.logo %}
-            <img src="{{ perfil.logo.url }}" alt="{% trans "Logo" %}">
-          {% else %}
-            <i data-lucide="building-2"></i>
-          {% endif %}
-        </div>
-        <div style="flex:1;">
-          <label class="form-label-corp" style="margin-bottom:3px;">{% trans "Logo de la Empresa" %}</label>
-          <input type="file" name="logo" class="form-input-corp" accept="image/*" onchange="previewLogo(this)" style="padding:5px 8px; font-size:12px;">
-          <div style="font-size:11px; color:var(--corp-slate-500); margin-top:3px;">{% trans "Formatos recomendados: PNG, JPG o WebP cuadrado (400x400)." %}</div>
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Nombre Comercial" %}</label>
-          <input type="text" name="nombre_empresa" class="form-input-corp" value="{{ perfil.nombre_empresa|default:'' }}" placeholder="{% trans "Ej: TechCorp SAS" %}" required>
-        </div>
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Sector o Industria" %}</label>
-          <input type="text" name="sector" class="form-input-corp" value="{{ perfil.sector|default:'' }}" placeholder="{% trans "Ej: Software y Cloud" %}">
-        </div>
-      </div>
-
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Ciudad Sede" %}</label>
-          <input type="text" name="ciudad" class="form-input-corp" value="{{ perfil.ciudad|default:'' }}" placeholder="{% trans "Ej: Bogotá, D.C." %}">
-        </div>
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Teléfono de Contacto" %}</label>
-          <input type="text" name="telefono" class="form-input-corp" value="{{ perfil.telefono|default:'' }}" placeholder="{% trans "Ej: +57 300 123 4567" %}">
-        </div>
-      </div>
-
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans "Especialidades y Stack de Interés (Opcional)" %}</label>
-        <input type="text" name="stack_interes" class="form-input-corp" value="{{ perfil.stack_interes|default:'' }}" placeholder="{% trans "Ej: Python, Django, React, PostgreSQL, Docker, AWS, APIs REST" %}">
-        <div style="font-size:11px; color:var(--corp-slate-500); margin-top:3px;">{% trans "Indica las tecnologías o áreas clave separadas por comas. No es obligatorio." %}</div>
-      </div>
-
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans 'Descripción Corporativa ("Acerca de")' %}</label>
-        <textarea name="descripcion" class="form-input-corp" rows="4" placeholder="{% trans "Describe a qué se dedica la empresa, qué tecnologías utiliza y qué beneficios ofrece al talento..." %}" style="min-height:90px; resize:vertical;">{{ perfil.descripcion|default:'' }}</textarea>
-      </div>
-
-      <div class="modal-footer-corp">
-        <button type="button" onclick="cerrarModalPerfil()" class="btn-corp-action secondary">{% trans "Cancelar" %}</button>
-        <button type="submit" class="btn-corp-primary">
-          <i data-lucide="save"></i>
-          <span>{% trans "Guardar Cambios" %}</span>
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Modal In-Situ de Contrato Digital (DocuSign Corporativo) -->
-<div id="modalContratoDigital" class="modal-overlay" aria-labelledby="contratoModalTitulo" role="dialog" aria-modal="true">
-  <div class="modal-box-corp contract-modal-box">
-    <div class="modal-header-corp contract-modal-header">
-      <div>
-        <h2 class="modal-title-corp" id="contratoModalTitulo">
-          <i data-lucide="file-signature"></i>
-          <span>{% trans "Contrato Digital" %}</span>
-        </h2>
-        <span class="contract-modal-subtitle">{% trans "Documento con validez jurídica y firma electrónica verificable" %}</span>
-      </div>
-      <button type="button" onclick="cerrarModalContrato()" class="modal-close-btn" aria-label="{% trans "Cerrar contrato digital" %}">
-        <i data-lucide="x"></i>
-      </button>
-    </div>
-    <div id="contratoModalBody" class="contract-modal-body">
-      <div class="drawer-loading">
-        <i data-lucide="loader-circle" class="corp-spin"></i>
-        <p>{% trans "Cargando expediente contractual..." %}</p>
-      </div>
-    </div>
-  </div>
-</div>
-
-<!-- Modal Editar Proyecto In-Situ (Mis Ofertas) -->
-<div id="modalEditarProyecto" class="modal-overlay">
-  <div class="modal-box-corp">
-    <div class="modal-header-corp">
-      <div>
-        <h2 class="modal-title-corp">{% trans "Editar Oferta de Proyecto" %}</h2>
-        <span style="font-size:12px; color:var(--corp-slate-500);">{% trans "Modifica las especificaciones de tu convocatoria" %}</span>
-      </div>
-      <button onclick="cerrarModalEditarProyecto()" class="modal-close-btn" aria-label="{% trans "Cerrar modal" %}">
-        <i data-lucide="x"></i>
-      </button>
-    </div>
-    <form id="formEditarProyecto" method="post" action="" style="display:flex; flex-direction:column; gap:0;">
-      {% csrf_token %}
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans "Título del Proyecto" %}</label>
-        <input type="text" id="edit_titulo" name="titulo" class="form-input-corp" required>
-      </div>
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans "Descripción y Alcance" %}</label>
-        <textarea id="edit_descripcion" name="descripcion" class="form-input-corp" rows="4" required style="min-height:90px; resize:vertical;"></textarea>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Tipo de Solución" %}</label>
-          <select id="edit_tipo_solucion" name="tipo_solucion" class="form-input-corp">
-            {% for c in categorias_solucion %}
-            <option value="{{ c.slug }}">{{ c.nombre }}</option>
-            {% empty %}
-            <option value="sitio_web">{% trans "Sitio Web" %}</option>
-            <option value="aplicacion_movil">{% trans "Aplicación Móvil" %}</option>
-            <option value="automatizacion">{% trans "Automatización" %}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Prioridad" %}</label>
-          <select id="edit_prioridad" name="prioridad" class="form-input-corp">
-            <option value="alta">{% trans "Alta" %}</option>
-            <option value="media">{% trans "Media" %}</option>
-            <option value="baja">{% trans "Baja" %}</option>
-          </select>
-        </div>
-      </div>
-      <div style="display:grid; grid-template-columns: 1fr 1fr; gap: 14px;">
-        <div class="form-group-corp">
-          <label class="form-label-corp" for="edit_modalidad">{% trans "Modalidad de Trabajo" %}</label>
-          <select id="edit_modalidad" name="modalidad" class="form-input-corp" onchange="toggleCiudadProyecto(this, 'edit_ciudad_group')">
-            <option value="remoto">{% trans "Remoto (Nivel Nacional)" %}</option>
-            <option value="presencial">{% trans "Presencial" %}</option>
-            <option value="hibrido">{% trans "Híbrido" %}</option>
-          </select>
-        </div>
-        <div class="form-group-corp">
-          <label class="form-label-corp">{% trans "Vacantes" %}</label>
-          <input type="number" id="edit_vacantes" name="vacantes" class="form-input-corp" min="1" max="10" required>
-        </div>
-      </div>
-      <div class="form-group-corp" id="edit_ciudad_group" style="display:none;">
-        <label class="form-label-corp" for="edit_ciudad">{% trans "Ciudad o Sede Presencial" %}</label>
-        <input type="text" id="edit_ciudad" name="ciudad" class="form-input-corp" placeholder="{% trans "Ej: Bogotá, D.C. / Medellín" %}">
-      </div>
-      <div class="form-group-corp">
-        <label class="form-label-corp">{% trans "Fecha Límite de Entrega" %}</label>
-        <div class="corp-datepicker" id="datepicker-editar">
-          <div class="datepicker-input-wrap">
-            <i data-lucide="calendar" class="datepicker-icon"></i>
-            <input type="text"
-                   class="form-input-corp datepicker-display"
-                   id="edit_fecha_limite_display"
-                   placeholder="{% trans "Seleccionar fecha límite..." %}"
-                   readonly
-                   onclick="toggleCorpDatepicker('datepicker-editar')">
-            <input type="hidden"
-                   name="fecha_limite"
-                   id="edit_fecha_limite">
-            <button type="button" class="datepicker-trigger-btn" onclick="toggleCorpDatepicker('datepicker-editar')" aria-label="{% trans "Abrir calendario" %}">
-              <i data-lucide="calendar-days"></i>
-            </button>
-          </div>
-
-          <div class="datepicker-popover" id="datepicker-editar-popover">
-            <div class="datepicker-presets">
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-editar', 14)">{% trans "+2 Semanas" %}</button>
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-editar', 30)">{% trans "+1 Mes" %}</button>
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-editar', 60)">{% trans "+2 Meses" %}</button>
-              <button type="button" class="datepicker-preset-pill" onclick="aplicarPresetFecha('datepicker-editar', 90)">{% trans "+3 Meses" %}</button>
-            </div>
-            <div class="datepicker-header">
-              <button type="button" class="datepicker-nav-btn" onclick="navegarMesDatepicker('datepicker-editar', -1)" aria-label="{% trans "Mes anterior" %}">
-                <i data-lucide="chevron-left"></i>
-              </button>
-              <div class="datepicker-month-year" id="datepicker-editar-monthyear">{% trans "Mes Año" %}</div>
-              <button type="button" class="datepicker-nav-btn" onclick="navegarMesDatepicker('datepicker-editar', 1)" aria-label="{% trans "Mes siguiente" %}">
-                <i data-lucide="chevron-right"></i>
-              </button>
-            </div>
-            <div class="datepicker-weekdays">
-              <span>{% trans "Lu" %}</span><span>{% trans "Ma" %}</span><span>{% trans "Mi" %}</span><span>{% trans "Ju" %}</span><span>{% trans "Vi" %}</span><span>{% trans "Sá" %}</span><span>{% trans "Do" %}</span>
-            </div>
-            <div class="datepicker-days" id="datepicker-editar-days"></div>
-            <div class="datepicker-footer">
-              <button type="button" class="btn-corp-action secondary btn-sm" onclick="cerrarCorpDatepicker('datepicker-editar')">{% trans "Cerrar" %}</button>
-              <button type="button" class="btn-corp-action primary btn-sm" onclick="seleccionarHoyDatepicker('datepicker-editar')">{% trans "Hoy" %}</button>
-            </div>
-          </div>
-        </div>
-      </div>
-      <div class="modal-footer-corp">
-        <button type="button" onclick="cerrarModalEditarProyecto()" class="btn-corp-action secondary">{% trans "Cancelar" %}</button>
-        <button type="submit" class="btn-corp-primary">
-          <i data-lucide="save"></i>
-          <span>{% trans "Guardar Cambios" %}</span>
-        </button>
-      </div>
-    </form>
-  </div>
-</div>
-
-<!-- Toast flotante corporativo -->
-<div id="corpToast" class="corp-toast">
-  <i data-lucide="check-circle-2" style="color:var(--corp-success);"></i>
-  <span>{% trans "Enlace del perfil público copiado al portapapeles" %}</span>
-</div>
-
-<!-- Drawer / Slide-Over de Candidatos In-Situ -->
-<div id="drawerCandidatos" class="drawer-overlay">
-  <div class="drawer-panel">
-    <div class="drawer-header">
-      <div>
-        <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; letter-spacing:0.06em; color:var(--corp-brand);">
-          <i data-lucide="users"></i> {% trans "Panel de Selección & Candidatos" %}
-        </div>
-        <h2 id="drawerProjectTitle" class="drawer-title">{% trans "Candidatos Postulados" %}</h2>
-      </div>
-      <div>
-        <button type="button" onclick="cerrarDrawerCandidatos()" class="modal-close-btn" aria-label="{% trans "Cerrar panel" %}">
-          <i data-lucide="x"></i>
-        </button>
-      </div>
-    </div>
-
-    <!-- Contenido dinámico del Drawer -->
-    <div id="drawerContent" class="drawer-body">
-      <!-- Se inyecta con JavaScript -->
-    </div>
-  </div>
-</div>
-
-<!-- Modal de Confirmación Bonito para Retirar Oferta -->
-<div id="modalConfirmarRetiro" class="modal-overlay">
-  <div class="modal-confirm-box">
-    <div class="modal-confirm-icon">
-      <i data-lucide="alert-triangle"></i>
-    </div>
-    <h3 class="modal-confirm-title">{% trans "¿Deseas retirar esta convocatoria?" %}</h3>
-    <p class="modal-confirm-desc">
-      {% trans "La oferta" %} <strong id="nombreOfertaRetirar">{% trans "este proyecto" %}</strong> {% trans "dejará de estar visible para postulaciones de desarrolladores y se moverá a tu historial de proyectos inactivos." %}
-    </p>
-    <div style="display:flex; justify-content:flex-end; gap:10px;">
-      <button type="button" onclick="cerrarModalConfirmarRetiro()" class="btn-corp-action secondary">
-        {% trans "Cancelar" %}
-      </button>
-      <button type="button" onclick="ejecutarRetiroConfirmado()" class="btn-corp-danger">
-        <i data-lucide="ban"></i>
-        <span>{% trans "Sí, retirar oferta" %}</span>
-      </button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal Todas las Valoraciones y Reseñas -->
-<div id="modalTodasValoraciones" class="modal-overlay">
-  <div class="modal-box-corp" style="max-width: 760px; max-height: 88vh; display: flex; flex-direction: column; padding: 0; overflow: hidden;">
-    <div class="modal-header-corp" style="padding: 20px 24px; margin-bottom: 0;">
-      <div>
-        <h2 class="modal-title-corp" style="margin-bottom: 3px;">{% trans "Expediente de Reputación y Valoraciones" %}</h2>
-        <span style="font-size: 12px; color: var(--corp-slate-500);">{% blocktrans with total=total_valoraciones count counter=total_valoraciones %}Registro completo de {{ total }} evaluación recibida de desarrolladores contratados{% plural %}Registro completo de {{ total }} evaluaciones recibidas de desarrolladores contratados{% endblocktrans %}</span>
-      </div>
-      <button onclick="cerrarModalTodasValoraciones()" class="modal-close-btn" aria-label="{% trans "Cerrar modal" %}">
-        <i data-lucide="x"></i>
-      </button>
-    </div>
-
-    <!-- Barra de Búsqueda y Filtros de Estrellas dentro del Modal -->
-    <div style="padding: 14px 24px; background: var(--corp-slate-50); border-bottom: 1px solid var(--corp-border); display: flex; flex-wrap: wrap; gap: 12px; align-items: center; justify-content: space-between;">
-      <div style="flex: 1; min-width: 220px; position: relative;">
-        <input type="text"
-               class="form-input-corp"
-               placeholder="{% trans "Buscar por desarrollador o proyecto..." %}"
-               onkeyup="filtrarResenasModal(this)"
-               style="padding-left: 32px; background: #ffffff;">
-        <i data-lucide="search" style="position: absolute; left: 10px; top: 50%; transform: translateY(-50%); width: 14px; height: 14px; color: var(--corp-slate-400);"></i>
-      </div>
-
-      <div style="display: flex; gap: 6px; flex-wrap: wrap;">
-        <button type="button" class="datepicker-preset-pill active" onclick="filtrarPorEstrellasModal(0, this)">{% blocktrans with total=total_valoraciones %}Todas ({{ total }}){% endblocktrans %}</button>
-        <button type="button" class="datepicker-preset-pill" onclick="filtrarPorEstrellasModal(5, this)">{% blocktrans with count=conteo_estrellas.5 %}5 ★ ({{ count }}){% endblocktrans %}</button>
-        <button type="button" class="datepicker-preset-pill" onclick="filtrarPorEstrellasModal(4, this)">{% blocktrans with count=conteo_estrellas.4 %}4 ★ ({{ count }}){% endblocktrans %}</button>
-        <button type="button" class="datepicker-preset-pill" onclick="filtrarPorEstrellasModal(3, this)">{% blocktrans with count=conteo_estrellas.3 %}3 ★ ({{ count }}){% endblocktrans %}</button>
-        <button type="button" class="datepicker-preset-pill" onclick="filtrarPorEstrellasModal(1, this)">{% blocktrans with count=conteo_estrellas.1|add:conteo_estrellas.2 %}1-2 ★ ({{ count }}){% endblocktrans %}</button>
-      </div>
-    </div>
-
-    <!-- Lista scrolleable de todas las reseñas -->
-    <div id="modalResenasFeed" style="flex: 1; overflow-y: auto; padding: 24px; display: flex; flex-direction: column; gap: 14px;">
-      {% for valoracion in valoraciones_recibidas %}
-        <div class="review-card-corp modal-review-item" data-stars="{{ valoracion.puntuacion }}">
-          <div class="review-card-header">
-            <div class="review-author-wrap">
-              <div class="review-avatar-circle">
-                {% if valoracion.desarrollador.perfil_desarrollador.foto_perfil %}
-                  <img src="{{ valoracion.desarrollador.perfil_desarrollador.foto_perfil.url }}" alt="{{ valoracion.desarrollador.username }}" style="width:100%;height:100%;border-radius:50%;object-fit:cover;">
-                {% else %}
-                  {{ valoracion.desarrollador.nombre|default:valoracion.desarrollador.username|slice:":1"|upper }}
-                {% endif %}
-              </div>
-              <div>
-                <div class="review-author">{{ valoracion.desarrollador.nombre|default:valoracion.desarrollador.username }}</div>
-                <span class="badge-verified-hire">
-                  <i data-lucide="check-circle-2"></i> {% trans "Contratación Verificada" %}
-                </span>
-              </div>
-            </div>
-
-            <div class="review-stars">
-              <span class="review-stars-score">{{ valoracion.puntuacion }}.0</span>
-              <span>{% with ''|center:valoracion.puntuacion as range %}{% for _ in range %}★{% endfor %}{% endwith %}</span>
-            </div>
-          </div>
-
-          <div class="review-project">
-            <i data-lucide="folder-kanban" style="color:var(--corp-slate-400);"></i>
-            <span>{% trans "Proyecto:" %} <strong>{{ valoracion.proyecto.titulo }}</strong></span>
-          </div>
-
-          <div class="review-comment-box">
-            "{% if valoracion.comentario %}{{ valoracion.comentario }}{% else %}{% trans "El desarrollador calificó con puntaje positivo sin comentario adicional." %}{% endif %}"
-          </div>
-
-          {% if valoracion.fecha %}
-            <div class="review-date">
-              <i data-lucide="calendar-check-2" style="margin-right:4px;"></i> {{ valoracion.fecha|date:"d M, Y H:i" }}
-            </div>
-          {% endif %}
-        </div>
-      {% empty %}
-        <div class="activity-empty">
-          <i data-lucide="star"></i>
-          <p>{% trans "No hay valoraciones registradas en la plataforma." %}</p>
-        </div>
-      {% endfor %}
-      <div id="noMatchResenas" class="activity-empty" style="display:none; padding:40px 10px;">
-        <i data-lucide="filter"></i>
-        <p>{% trans "No se encontraron valoraciones con los filtros aplicados." %}</p>
-      </div>
-    </div>
-
-    <!-- Footer modal -->
-    <div style="padding: 14px 24px; border-top: 1px solid var(--corp-border); display: flex; justify-content: flex-end; background: var(--corp-surface);">
-      <button type="button" class="btn-corp-action secondary" onclick="cerrarModalTodasValoraciones()">{% trans "Cerrar" %}</button>
-    </div>
-  </div>
-</div>
-
-<!-- Modal In-Situ de Verificación de Identidad Empresarial -->
-<div id="modalVerificacionEmpresa" class="modal-overlay">
-  <div class="modal-box-corp" style="max-width: 680px; max-height: 90vh; overflow-y: auto;">
-    <div class="modal-header-corp">
-      <div style="display:flex; align-items:center; gap:10px;">
-        <div style="width:36px; height:36px; border-radius:10px; background:#e6faf0; color:#007c34; display:flex; align-items:center; justify-content:center;">
-          <i data-lucide="shield-check" style="width:20px; height:20px;"></i>
-        </div>
-        <div>
-          <h2 class="modal-title-corp" style="margin-bottom:2px;">{% trans "Verificación de Identidad Empresarial" %}</h2>
-          <span style="font-size:12px; color:var(--corp-slate-500);">{% trans "Validación oficial de persona jurídica o natural con personería comercial" %}</span>
-        </div>
-      </div>
-      <button onclick="cerrarModalVerificacion()" class="modal-close-btn" aria-label="{% trans "Cerrar modal" %}">
-        <i data-lucide="x"></i>
-      </button>
-    </div>
-
-    <!-- Estado Actual de Verificación -->
-    {% if perfil.estado_verificacion == 'verificada' %}
-      <div style="background:#e6faf0; border:1px solid rgba(0,200,83,0.3); border-radius:12px; padding:18px 20px; margin-bottom:20px; display:flex; gap:14px; align-items:flex-start;">
-        <i data-lucide="check-circle-2" style="color:#007c34; width:24px; height:24px; flex-shrink:0; margin-top:2px;"></i>
-        <div>
-          <strong style="display:block; font-size:15px; color:#007c34; margin-bottom:4px;">{% trans "¡Empresa Verificada con Éxito!" %}</strong>
-          <p style="margin:0 0 6px 0; font-size:13.5px; color:#064e3b;">{% trans "Tu empresa" %} <strong>{{ perfil.razon_social|default:perfil.nombre_empresa }}</strong> {% trans "cuenta con la insignia de confianza oficial." %}</p>
-          <span style="font-size:12px; color:#047857; font-weight:600;">{% trans "Documento acreditado:" %} {{ perfil.tipo_documento }} {{ perfil.documento_completo }}</span>
-        </div>
-      </div>
-    {% elif perfil.estado_verificacion == 'en_revision' %}
-      <div style="background:#fef9c3; border:1px solid #fde047; border-radius:12px; padding:18px 20px; margin-bottom:20px; display:flex; gap:14px; align-items:flex-start;">
-        <i data-lucide="clock" style="color:#a16207; width:24px; height:24px; flex-shrink:0; margin-top:2px;"></i>
-        <div>
-          <strong style="display:block; font-size:15px; color:#854d0e; margin-bottom:4px;">{% trans "Solicitud en Proceso de Revisión" %}</strong>
-          <p style="margin:0 0 8px 0; font-size:13.5px; color:#713f12;">{% trans "Tu documentación ya fue radicada y está siendo auditada por el equipo administrativo. Te notificaremos cuando se apruebe el dictamen." %}</p>
-          <div style="font-size:12px; color:#854d0e;">{% trans "Documento radicado:" %} <strong>{{ perfil.tipo_documento }} {{ perfil.documento_completo }}</strong></div>
-          {% if perfil.documento_soporte %}
-            <div style="margin-top:8px;">
-              <a href="{% url 'descargar_documento_soporte_empresa' perfil.id %}" target="_blank" rel="noopener" class="btn-corp-action secondary btn-sm" style="font-size:11.5px; padding:3px 10px;">
-                <i data-lucide="file-text"></i> {% trans "Ver documento enviado" %}
-              </a>
-            </div>
-          {% endif %}
-        </div>
-      </div>
-    {% else %}
-      {% if perfil.estado_verificacion == 'rechazada' %}
-        <div style="background:#fff1f2; border:1px solid #fecdd3; border-radius:12px; padding:16px 18px; margin-bottom:20px; color:#9f1239; font-size:13px;">
-          <strong style="display:flex; align-items:center; gap:6px; margin-bottom:4px;">
-            <i data-lucide="alert-circle" style="width:16px; height:16px;"></i> {% trans "Tu solicitud anterior fue rechazada" %}
-          </strong>
-          {% if perfil.notas_auditoria %}<div><strong>{% trans "Motivo del mediador:" %}</strong> {{ perfil.notas_auditoria }}</div>{% endif %}
-          <div style="margin-top:4px;">{% trans "Por favor corrige la información y vuelve a adjuntar el documento de soporte." %}</div>
-        </div>
-      {% else %}
-        <div style="background:#f8fafc; border:1px solid var(--corp-border); border-radius:12px; padding:16px 18px; margin-bottom:20px; font-size:13px; color:var(--corp-slate-600); display:flex; gap:10px; align-items:center;">
-          <i data-lucide="info" style="color:var(--corp-brand); width:18px; height:18px; flex-shrink:0;"></i>
-          <span>{% trans "Adjunta tu certificado de Cámara de Comercio o RUT actualizado en formato PDF (máx. 5 MB) para validar la personería jurídica de tu empresa." %}</span>
-        </div>
-      {% endif %}
-
-      <form method="post" action="{% url 'solicitar_verificacion_empresa' %}" enctype="multipart/form-data" novalidate>
-        {% csrf_token %}
-        <input type="hidden" name="next" value="{% url 'dashboard_empresa' %}#perfil">
-
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:14px;">
-          <div class="form-group-corp" style="margin-bottom:0;">
-            <label class="form-label-corp" for="modal_tipo_persona">{% trans "Tipo de persona" %}</label>
-            <select id="modal_tipo_persona" name="tipo_persona" class="form-input-corp" required>
-              {% for value, label in tipos_persona %}
-                <option value="{{ value }}" {% if perfil.tipo_persona == value %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-          <div class="form-group-corp" style="margin-bottom:0;">
-            <label class="form-label-corp" for="modal_tipo_documento">{% trans "Tipo de documento" %}</label>
-            <select id="modal_tipo_documento" name="tipo_documento" class="form-input-corp" required>
-              {% for value, label in tipos_documento %}
-                <option value="{{ value }}" {% if perfil.tipo_documento == value %}selected{% endif %}>{{ label }}</option>
-              {% endfor %}
-            </select>
-          </div>
-        </div>
-
-        <div style="display:grid; grid-template-columns: 1fr 1fr; gap:14px; margin-bottom:14px;">
-          <div class="form-group-corp" style="margin-bottom:0;">
-            <label class="form-label-corp" for="modal_numero_documento">{% trans "Número de documento (sin DV)" %}</label>
-            <input type="text" id="modal_numero_documento" name="numero_documento" class="form-input-corp"
-                   value="{{ perfil.numero_documento|default:'' }}" placeholder="{% trans "Ej: 900123456" %}" required>
-            <span style="font-size:11px; color:var(--corp-slate-400); margin-top:3px; display:block;">{% trans "El dígito de verificación se calcula automáticamente." %}</span>
-          </div>
-          <div class="form-group-corp" style="margin-bottom:0;">
-            <label class="form-label-corp" for="modal_razon_social">{% trans "Razón social oficial" %}</label>
-            <input type="text" id="modal_razon_social" name="razon_social" class="form-input-corp"
-                   value="{{ perfil.razon_social|default:perfil.nombre_empresa }}" placeholder="{% trans "Ej: Tech Solutions S.A.S." %}" required>
-          </div>
-        </div>
-
-        <div class="form-group-corp" style="margin-bottom:20px;">
-          <label class="form-label-corp" for="modal_documento_soporte">{% trans "Documento de soporte (Cámara de Comercio o RUT, PDF)" %}</label>
-          <input type="file" id="modal_documento_soporte" name="documento_soporte" accept="application/pdf,.pdf" class="form-input-corp" required>
-          {% if perfil.documento_soporte %}
-            <span style="font-size:11.5px; color:var(--corp-brand); margin-top:4px; display:block;">
-              <i data-lucide="check" style="width:12px; height:12px; vertical-align:middle;"></i> {% trans "Ya cuentas con un documento cargado previamente. Adjunta uno nuevo solo para actualizarlo." %}
-            </span>
-          {% endif %}
-        </div>
-
-        <div style="display:flex; justify-content:flex-end; gap:12px; border-top:1px solid var(--corp-border); padding-top:16px;">
-          <button type="button" onclick="cerrarModalVerificacion()" class="btn-corp-action secondary">{% trans "Cancelar" %}</button>
-          <button type="submit" class="btn-corp-primary">
-            <i data-lucide="upload-cloud"></i>
-            <span>{% trans "Radicar Solicitud de Verificación" %}</span>
-          </button>
-        </div>
-      </form>
-    {% endif %}
-  </div>
-</div>
-<script>
-function toggleCiudadProyecto(selectEl, groupTargetId) {
-  var grp = document.getElementById(groupTargetId);
-  var inp = grp ? grp.querySelector('input') : null;
-  if (!grp) return;
-  if (selectEl.value === 'presencial' || selectEl.value === 'hibrido') {
-    grp.style.display = 'block';
-    if (inp) inp.required = true;
-  } else {
-    grp.style.display = 'none';
-    if (inp) { inp.required = false; inp.value = ''; }
-  }
-}
-</script>
-<script src="{% static 'empresa/script/empresa.js' %}?v=20261107_v4"></script>
-<script src="{% static 'mensajes/script/chat_inline.js' %}?v=20261107_v1"></script>
-<script src="{% static 'dashboard/script/file_validator_async.js' %}"></script>
-<script src="{% static 'dashboard/script/notificaciones_sse.js' %}"></script>
-<script src="{% static 'dashboard/script/dashboard_modals.js' %}?v=1"></script>
+<script type="module" src="{% static 'empresa/script/empresa.js' %}?v=20261126_mod1"></script>
+<script type="module" src="{% static 'mensajes/script/chat_inline.js' %}?v=20261121_v10"></script>
+<script type="module" src="{% static 'dashboard/script/file_validator_async.js' %}"></script>
+<script type="module" src="{% static 'dashboard/script/notificaciones_sse.js' %}?v=2"></script>
+<script type="module" src="{% static 'dashboard/script/dashboard_modals.js' %}?v=20261126_mod1"></script>
+<script type="module" src="{% static 'dashboard/script/action_delegate.js' %}"></script>
 </body>
 </html>

@@ -1,0 +1,285 @@
+<div id="postulacionesSplitWrap">
+  <!-- Barra de Embudo de Selección (Funnel Bar) -->
+  <div class="funnel-tabs-grid" aria-label="Etapas del embudo de candidatos">
+    <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}" class="funnel-tab-card {% if not filtros.estado %}is-active{% endif %}" title="Ver todos los postulantes">
+      <div>
+        <div class="funnel-tab-label">1. Total Postulados</div>
+        <div class="funnel-tab-sub">Recepciones globales</div>
+      </div>
+      <span class="funnel-tab-count">{{ conteos_funnel.total }}</span>
+    </a>
+
+    <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}?estado=pendiente" class="funnel-tab-card {% if filtros.estado == 'pendiente' %}is-active{% endif %}" title="Filtrar por evaluar">
+      <div>
+        <div class="funnel-tab-label funnel-tone-warning">2. Por Evaluar</div>
+        <div class="funnel-tab-sub">Acción requerida</div>
+      </div>
+      <span class="funnel-tab-count funnel-tone-warning">{{ conteos_funnel.pendientes }}</span>
+    </a>
+
+    <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}?estado=en_negociacion" class="funnel-tab-card {% if filtros.estado == 'en_negociacion' %}is-active{% endif %}" title="Filtrar en negociación">
+      <div>
+        <div class="funnel-tab-label funnel-tone-info">3. En Negociación</div>
+        <div class="funnel-tab-sub">Términos y acuerdos</div>
+      </div>
+      <span class="funnel-tab-count funnel-tone-info">{{ conteos_funnel.en_negociacion }}</span>
+    </a>
+
+    <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}?estado=aceptada" class="funnel-tab-card {% if filtros.estado == 'aceptada' %}is-active{% endif %}" title="Filtrar contratados">
+      <div>
+        <div class="funnel-tab-label funnel-tone-brand">4. Contratados</div>
+        <div class="funnel-tab-sub">Cierres exitosos</div>
+      </div>
+      <span class="funnel-tab-count funnel-tone-brand">{{ conteos_funnel.aceptadas }}</span>
+    </a>
+  </div>
+
+  <!-- Filtros Rápidos -->
+  <form method="get" action="{% url 'ver_postulaciones_empresa' proyecto.id %}" class="card postulaciones-filter-bar">
+    {% if filtros.estado %}
+      <input type="hidden" name="estado" value="{{ filtros.estado }}">
+    {% endif %}
+    <div class="form-group postulaciones-filter-field postulaciones-filter-field--wide">
+      <label class="form-label postulaciones-filter-label" for="filtro-habilidad">Habilidades técnicas</label>
+      <input type="text" id="filtro-habilidad" name="habilidad" class="form-input postulaciones-filter-control" value="{{ filtros.habilidad }}" placeholder="Ej: Python, React, PostgreSQL...">
+    </div>
+    <div class="form-group postulaciones-filter-field postulaciones-filter-field--med">
+      <label class="form-label postulaciones-filter-label" for="filtro-programa">Programa de formación</label>
+      <select id="filtro-programa" name="programa" class="form-select postulaciones-filter-control">
+        <option value="">Todos los programas</option>
+        {% for prog in programas_disponibles %}
+          <option value="{{ prog }}" {% if filtros.programa == prog %}selected{% endif %}>{{ prog }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="form-group postulaciones-filter-field postulaciones-filter-field--narrow">
+      <label class="form-label postulaciones-filter-label" for="filtro-ficha">Ficha SENA</label>
+      <input type="text" id="filtro-ficha" name="ficha" class="form-input postulaciones-filter-control" value="{{ filtros.ficha }}" placeholder="Ej: 2558104">
+    </div>
+    <div class="postulaciones-filter-actions">
+      <button type="submit" class="btn btn-primary postulaciones-filter-btn"><i data-lucide="search"></i> Filtrar</button>
+      {% if filtros.programa or filtros.ficha or filtros.habilidad or filtros.estado %}
+        <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}" class="btn btn-secondary postulaciones-filter-btn--clear" title="Limpiar"><i data-lucide="x"></i></a>
+      {% endif %}
+    </div>
+  </form>
+
+  <!-- Layout Split-View: Lista a la Izquierda / Inspector a la Derecha -->
+  {% if postulaciones %}
+    <div class="comparador-toolbar">
+      <button type="button" id="btnCompararCandidatos" class="btn btn-secondary" disabled>Comparar seleccionados (0)</button>
+      <span id="comparadorAyuda" class="comparador-help">Selecciona entre 2 y 4 candidatos.</span>
+    </div>
+    <section data-testid="comparador-candidatos" hidden aria-labelledby="tituloComparador">
+      <h2 id="tituloComparador" class="comparador-title">Comparación simultánea</h2>
+      <div class="comparador-grid">
+        {% for post in postulaciones %}
+          <article class="comparacion-candidato" data-comparacion-candidato data-id="{{ post.id }}" hidden>
+            <h3>{{ post.desarrollador.nombre }}</h3>
+            <dl>
+              <div><dt>Verificación</dt><dd>{{ post.desarrollador.badge_info.label|default:"Sin verificar" }}</dd></div>
+              <div><dt>Programa / ficha</dt><dd>{{ post.desarrollador.programa_formacion|default:"No informado" }}{% if post.desarrollador.ficha %} · {{ post.desarrollador.ficha }}{% endif %}</dd></div>
+              <div><dt>Habilidades</dt><dd>{{ post.habilidades|default:"No informadas" }}</dd></div>
+              <div><dt>Reputación</dt><dd>★ {{ post.calificacion_promedio|default:"0.0" }} · {{ post.proyectos_completados }} completados</dd></div>
+              <div><dt>Carta</dt><dd>{{ post.mensaje|default:"Sin carta" }}</dd></div>
+              <div><dt>Estado</dt><dd>{{ post.estado }}</dd></div>
+            </dl>
+          </article>
+        {% endfor %}
+      </div>
+    </section>
+    <div class="candidatos-split-layout">
+      <!-- Columna Izquierda: Lista de Candidatos -->
+      <div class="candidatos-list-col">
+        {% for post in postulaciones %}
+          <div class="candidate-row-corp {% if forloop.first %}is-selected{% endif %}"
+               id="cand-card-{{ post.id }}"
+               data-call="seleccionarCandidato" data-arg-0="{{ post.id }}" data-arg-1="$el"
+
+               role="button"
+               tabindex="0"
+               aria-label="Ver detalles de {{ post.desarrollador.nombre }}">
+            <input type="checkbox" data-comparar-id="{{ post.id }}"
+                   aria-label="Seleccionar {{ post.desarrollador.nombre }} para comparar"
+                   data-call="__noop" data-stop="true" class="cand-row-check">
+            <div class="cand-row-main">
+              <a href="{% url 'detalle_desarrollador' post.desarrollador.id %}" data-abrir-desarrollador data-url="{% url 'detalle_desarrollador' post.desarrollador.id %}" data-call="__noop" data-stop="true" title="Ver perfil público" class="cand-row-avatar-link">
+                <div class="user-avatar cand-row-avatar">
+                  {% if post.desarrollador.foto_perfil %}
+                    <img src="{{ post.desarrollador.foto_perfil }}" alt="{{ post.desarrollador.nombre }}" class="cand-row-avatar-img">
+                  {% else %}
+                    {{ post.desarrollador.nombre|slice:":1"|upper }}
+                  {% endif %}
+                </div>
+              </a>
+              <div class="cand-row-body">
+                <div class="cand-row-title-line">
+                  <strong class="cand-row-name">{{ post.desarrollador.nombre }}</strong>
+                  {% if post.desarrollador.badge_info %}
+                    <span class="badge cand-row-sena-badge {% if post.desarrollador.es_verificado_sena %}badge-success{% elif 'Revisión' in post.desarrollador.badge_info.label %}badge-warning{% else %}badge-secondary{% endif %}"
+                          data-testid="badge-sena-postulante"
+                          title="{% if post.desarrollador.fecha_verificacion %}Verificado el {{ post.desarrollador.fecha_verificacion|date:'d/m/Y' }}{% else %}{{ post.desarrollador.badge_info.label }}{% endif %}">
+                      {{ post.desarrollador.badge_info.label }}
+                    </span>
+                  {% endif %}
+                </div>
+                <div class="cand-row-meta">
+                  ★ {{ post.calificacion_promedio|default:"0.0" }} · {{ post.proyectos_completados }} completados · {{ post.habilidades|default:"Habilidades generales"|truncatechars:35 }}
+                </div>
+              </div>
+            </div>
+
+            <div class="cand-row-aside">
+              {% if post.estado == 'en_negociacion' %}
+                <span class="badge badge-info cand-row-status-badge">En Negociación</span>
+              {% elif post.estado == 'aceptada' %}
+                <span class="badge badge-success cand-row-status-badge">Contratado</span>
+              {% elif post.estado == 'rechazada' %}
+                <span class="badge badge-danger cand-row-status-badge">Rechazado</span>
+              {% else %}
+                <span class="badge badge-warning cand-row-status-badge">Por Evaluar</span>
+              {% endif %}
+              <div class="cand-row-date">{{ post.fecha|date:"d M" }}</div>
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+
+      <!-- Columna Derecha: Inspector Detallado Fijo -->
+      <div class="candidato-inspector-panel">
+        {% for post in postulaciones %}
+          <div id="inspector-{{ post.id }}" class="inspector-detail" style="display: {% if forloop.first %}block{% else %}none{% endif %};">
+            <div class="inspector-header">
+              <div>
+                <h3 class="inspector-name">
+                  <a href="{% url 'detalle_desarrollador' post.desarrollador.id %}" data-abrir-desarrollador data-url="{% url 'detalle_desarrollador' post.desarrollador.id %}" class="inspector-name-link" title="Ver perfil institucional">
+                    {{ post.desarrollador.nombre }} &rarr;
+                  </a>
+                </h3>
+                <div class="inspector-subtitle">
+                  {% if post.desarrollador.programa_formacion %}
+                    {{ post.desarrollador.programa_formacion }} {% if post.desarrollador.ficha %}· Ficha {{ post.desarrollador.ficha }}{% endif %}
+                  {% else %}
+                    Desarrollador de software
+                  {% endif %}
+                </div>
+              </div>
+              <div class="inspector-rating-col">
+                <div class="inspector-rating-val">★ {{ post.calificacion_promedio|default:"0.0" }}</div>
+                <div class="inspector-rating-sub">{{ post.proyectos_completados }} proyectos</div>
+              </div>
+            </div>
+
+            <div class="inspector-block">
+              <div class="inspector-label">
+                Habilidades Técnicas
+              </div>
+              <div class="inspector-text">
+                {{ post.habilidades|default:"No se registraron habilidades específicas" }}
+              </div>
+            </div>
+
+            {% if post.portafolio_url %}
+            <div class="inspector-block">
+              <div class="inspector-label">
+                Portafolio / Enlaces
+              </div>
+              <a href="{{ post.portafolio_url }}" target="_blank" rel="noopener" class="inspector-portfolio-link">
+                <i data-lucide="external-link" class="inspector-inline-icon"></i> {{ post.portafolio_url }}
+              </a>
+            </div>
+            {% endif %}
+
+            <div class="inspector-block--letter">
+              <div class="inspector-label inspector-label--spaced">
+                Carta de Presentación
+              </div>
+              <div class="inspector-letter-box">
+                {{ post.mensaje|linebreaksbr|default:"El candidato no incluyó mensaje adicional." }}
+              </div>
+              <div class="inspector-date">
+                Postuló el {{ post.fecha|date:"d M Y, H:i" }}
+              </div>
+            </div>
+
+            <!-- Acciones Rápidas -->
+            <div class="inspector-actions">
+              {% if post.estado == 'en_negociacion' %}
+                <div class="inspector-neg-note">
+                  <i data-lucide="handshake" class="inspector-inline-icon--md"></i> En Negociación Activa
+                  {% if post.fecha_limite_negociacion %} · Vence el {{ post.fecha_limite_negociacion|date:"d M Y" }}{% endif %}
+                </div>
+                {% if post.contrato_id %}
+                  <a href="{% url 'ver_contrato_digital' post.contrato_id %}" class="btn btn-primary inspector-btn-center">
+                    <i data-lucide="file-signature"></i> Ver Contrato Digital
+                  </a>
+                {% endif %}
+                <form method="post"
+                      action="{% url 'rechazar_postulacion' post.id %}"
+                      hx-post="{% url 'rechazar_postulacion' post.id %}"
+                      hx-target="#postulacionesSplitWrap"
+                      hx-swap="outerHTML"
+                      hx-disabled-elt="find button[type='submit']"
+                      data-confirm-title="Cancelar negociación"
+                      data-confirm="¿Seguro que deseas cancelar esta negociación?"
+                      class="inspector-action-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="estado_filtro" value="{{ filtros.estado }}">
+                  <button type="submit" class="btn btn-danger inspector-btn-full">
+                    <i data-lucide="x"></i> Cancelar y Descartar
+                  </button>
+                </form>
+              {% elif proyecto.estado == 'publicado' %}
+                <form method="post"
+                      action="{% url 'iniciar_negociacion' post.id %}"
+                      hx-post="{% url 'iniciar_negociacion' post.id %}"
+                      hx-target="#postulacionesSplitWrap"
+                      hx-swap="outerHTML"
+                      hx-disabled-elt="find button[type='submit']"
+                      class="inspector-action-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="estado_filtro" value="{{ filtros.estado }}">
+                  <button type="submit" class="btn btn-primary inspector-btn-full--primary">
+                    <i data-lucide="handshake"></i> Iniciar Negociación
+                  </button>
+                </form>
+                <a href="{% url 'dashboard_empresa' %}?section=centro-chat&chat_receptor={{ post.desarrollador.id }}&chat_proyecto={{ proyecto.id }}#centro-chat" class="btn btn-secondary inspector-btn-center">
+                  <i data-lucide="message-square"></i> Mensaje Privado
+                </a>
+                <form method="post"
+                      action="{% url 'rechazar_postulacion' post.id %}"
+                      hx-post="{% url 'rechazar_postulacion' post.id %}"
+                      hx-target="#postulacionesSplitWrap"
+                      hx-swap="outerHTML"
+                      hx-disabled-elt="find button[type='submit']"
+                      data-confirm-title="Rechazar postulación"
+                      data-confirm="¿Seguro que deseas rechazar esta postulación?"
+                      class="inspector-action-form">
+                  {% csrf_token %}
+                  <input type="hidden" name="estado_filtro" value="{{ filtros.estado }}">
+                  <button type="submit" class="btn btn-danger inspector-btn-full">
+                    <i data-lucide="x"></i> Rechazar Candidato
+                  </button>
+                </form>
+              {% else %}
+                <span class="badge badge-gray inspector-btn-center">Proyecto cerrado / fuera de convocatoria</span>
+              {% endif %}
+            </div>
+          </div>
+        {% endfor %}
+      </div>
+    </div>
+  {% else %}
+    <div class="empty-state postulaciones-empty">
+      <i data-lucide="users" class="postulaciones-empty-icon"></i>
+      {% if filtros.programa or filtros.ficha or filtros.habilidad or filtros.estado %}
+        <p class="postulaciones-empty-title">No hay postulaciones con los filtros seleccionados.</p>
+        <p class="postulaciones-empty-sub">Prueba restablecer los filtros para ver todos los candidatos de esta convocatoria.</p>
+        <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}" class="btn btn-secondary postulaciones-empty-btn"><i data-lucide="rotate-ccw"></i> Restablecer filtros</a>
+      {% else %}
+        <p class="postulaciones-empty-title">Aún no has recibido postulaciones para esta convocatoria.</p>
+        <p class="postulaciones-empty-sub">Te notificaremos cuando los desarrolladores apliquen.</p>
+      {% endif %}
+    </div>
+  {% endif %}
+</div>

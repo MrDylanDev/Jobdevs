@@ -3,30 +3,28 @@ import logging
 
 from asgiref.sync import async_to_sync
 from channels.layers import get_channel_layer
-
-
-from django.shortcuts import render, redirect, get_object_or_404
-from django.contrib.auth.decorators import login_required
 from django.contrib import messages
-from django.db import transaction
-from django.db.models import Q
-from django.core.paginator import Paginator
+from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.http import JsonResponse, HttpResponse, HttpResponseForbidden
+from django.core.paginator import Paginator
+from django.db.models import Q
+from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
+from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.html import format_html, format_html_join
 from django.views.decorators.http import require_POST
-from logs.models import LogAuditoria
-from .models import Mensaje
+
+from config.http import es_htmx
+from proyectos.models import Proyecto
 from usuarios.models import Usuario
 from usuarios.utils import get_admin_ids
-from proyectos.models import Proyecto
-from contrataciones.models import Contratacion
-from notificaciones.models import Notificacion
+
 from . import services
+from .models import Mensaje
 from .policies import (
     obtener_destinatarios_disponibles,
+    proyecto_requiere_comunicacion_grupal,
     puede_comunicarse,
     puede_participar_en_chat_grupal,
     puede_ver_mensaje,
@@ -57,8 +55,9 @@ def sala_chat_grupal(request, proyecto_id):
             messages.error(request, str(exc))
         except ValidationError as exc:
             messages.error(request, ' '.join(exc.messages))
-        except Exception as e:
-            messages.error(request, f"Error al enviar: {e}")
+        except Exception:
+            logger.exception("Error inesperado enviando mensaje grupal en proyecto %s", proyecto_id)
+            messages.error(request, "Ocurrió un error interno al enviar el mensaje.")
 
     # Lista de compañeros (Optimizado con JOIN inverso)
     companeros = Usuario.objects.filter(
@@ -70,7 +69,8 @@ def sala_chat_grupal(request, proyecto_id):
         'proyecto': proyecto,
         'mensajes_chat': mensajes_chat,
         'es_grupal': True,
-        'companeros': companeros
+        'companeros': companeros,
+        'requiere_comunicacion_grupal': proyecto_requiere_comunicacion_grupal(proyecto),
     })
 
 @login_required
@@ -95,7 +95,7 @@ def sala_chat(request, receptor_id, proyecto_id=None):
 
     # Filtro de participantes: Remitente -> Receptor O Receptor -> Remitente
     mensajes_chat = Mensaje.objects.filter(
-        (Q(remitente=request.user, receptor=receptor) | Q(remitente=receptor, receptor=request.user))
+        Q(remitente=request.user, receptor=receptor) | Q(remitente=receptor, receptor=request.user)
     )
 
     # Aislamiento estricto por proyecto (SCRUM-221 / RF 6.1.3)
@@ -123,8 +123,9 @@ def sala_chat(request, receptor_id, proyecto_id=None):
             messages.error(request, str(exc))
         except ValidationError as exc:
             messages.error(request, ' '.join(exc.messages))
-        except Exception as e:
-            messages.error(request, f"Error al enviar: {e}")
+        except Exception:
+            logger.exception("Error inesperado enviando mensaje directo a receptor %s", receptor_id)
+            messages.error(request, "Ocurrió un error interno al enviar el mensaje.")
 
         return redirect('sala_chat', receptor_id=receptor_id, proyecto_id=proyecto_id if proyecto_id else 0)
     return render(request, 'mensajes/sala_chat.html', {
@@ -222,8 +223,9 @@ def mensajeria_redactar(request):
                 messages.error(request, str(exc))
             except ValidationError as exc:
                 messages.error(request, ' '.join(exc.messages))
-            except Exception as e:
-                messages.error(request, f'Error al enviar el mensaje: {e}')
+            except Exception:
+                logger.exception("Error inesperado enviando mensaje formal a receptor %s", receptor_id)
+                messages.error(request, "Ocurrió un error interno al enviar el mensaje.")
 
     def _safe_int(val, default=0):
         try:
@@ -314,7 +316,9 @@ def admin_auditar_mensajes(request):
 
     detalle_filtros = ', '.join(f'{k}={v}' for k, v in filtros.items() if v) or 'sin filtros'
     accion = f"Auditoría de mensajes: consultó conversaciones con filtros [{detalle_filtros}]"
-    LogAuditoria.objects.create(
+    from logs.services import registrar_auditoria
+
+    registrar_auditoria(
         usuario=request.user,
         accion=accion[:300],
         tabla_afectada='mensajes',
@@ -334,6 +338,14 @@ def admin_auditar_mensajes(request):
                 'fecha_envio': m.fecha_envio.isoformat(),
                 'es_grupal': m.receptor_id is None,
             } for m in page_obj],
+            'pagina': page_obj.number,
+            'total_paginas': paginator.num_pages,
+            'total': paginator.count,
+        })
+
+    if es_htmx(request):
+        return render(request, 'administrador/partials/_tabla_auditoria_chats.html', {
+            'mensajes': page_obj,
             'pagina': page_obj.number,
             'total_paginas': paginator.num_pages,
             'total': paginator.count,
@@ -367,6 +379,30 @@ def _nombre_usuario(usuario):
     if usuario is None:
         return 'Usuario eliminado'
     return usuario.nombre or usuario.username
+
+
+def _foto_usuario(usuario):
+    """Devuelve la URL del logo (empresa) o foto de perfil (desarrollador), o None."""
+    if usuario is None:
+        return None
+    try:
+        if getattr(usuario, 'rol', None) == 'empresa':
+            perfil = getattr(usuario, 'perfil_empresa', None)
+            if perfil and getattr(perfil, 'logo', None):
+                return perfil.logo.url
+        elif getattr(usuario, 'rol', None) == 'desarrollador':
+            perfil = getattr(usuario, 'perfil_desarrollador', None)
+            if perfil:
+                if getattr(perfil, 'foto_perfil', None):
+                    return perfil.foto_perfil.url
+                if getattr(perfil, 'foto', None):
+                    return perfil.foto.url
+        elif getattr(usuario, 'rol', None) == 'administrador' or getattr(usuario, 'is_superuser', False):
+            from django.templatetags.static import static
+            return static('IMG/admin_soporte.svg')
+    except (ValueError, AttributeError):
+        return None
+    return None
 
 
 def _serializar_mensaje(mensaje, usuario):
@@ -462,7 +498,7 @@ def api_conversacion(request, receptor_id, proyecto_id=0):
 
     proyecto = None
     if proyecto_id:
-        proyecto = Proyecto.objects.filter(id=proyecto_id).first()
+        proyecto = Proyecto.objects.select_related('empresa').filter(id=proyecto_id).first()
         if proyecto is None:
             return _json_error('El proyecto no existe.', 404)
 
@@ -478,20 +514,35 @@ def api_conversacion(request, receptor_id, proyecto_id=0):
 
     # Marcar como leídos solo los mensajes de este contexto
     mensajes_qs.filter(receptor=request.user, leido=False).update(leido=True)
+    if request.user.rol == 'administrador':
+        mensajes_no_leidos = Mensaje.objects.filter(
+            receptor_id__in=get_admin_ids(), leido=False
+        ).count()
+    else:
+        mensajes_no_leidos = Mensaje.objects.filter(
+            receptor=request.user, leido=False
+        ).count()
 
     return JsonResponse({
         'yo_id': request.user.id,
+        'mensajes_no_leidos': mensajes_no_leidos,
         'receptor': {
             'id': receptor.id,
             'nombre': _nombre_usuario(receptor),
             'username': receptor.username,
             'rol': receptor.get_rol_display(),
             'inicial': _nombre_usuario(receptor)[:1].upper(),
+            'foto_url': _foto_usuario(receptor),
         },
         'proyecto': {
             'id': proyecto.id,
             'titulo': proyecto.titulo,
+            'descripcion': proyecto.descripcion or '',
             'estado': proyecto.estado,
+            'estado_label': proyecto.get_estado_display(),
+            'empresa_nombre': _nombre_usuario(proyecto.empresa),
+            'modalidad': proyecto.get_modalidad_display() if hasattr(proyecto, 'get_modalidad_display') else '',
+            'tipo_solucion': proyecto.get_tipo_solucion_display() if hasattr(proyecto, 'get_tipo_solucion_display') else '',
         } if proyecto else None,
         'puede_escribir': not (proyecto is not None and proyecto.estado == 'finalizado'),
         'mensajes': [_serializar_mensaje(m, request.user) for m in mensajes_qs],

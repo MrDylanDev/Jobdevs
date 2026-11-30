@@ -3,33 +3,10 @@ from urllib.parse import urlparse
 
 import pytest
 from django.contrib.auth import get_user_model
-from django.db import connections
-from django.db.backends.signals import connection_created
 from django.test import Client
 from playwright.sync_api import sync_playwright
 
 User = get_user_model()
-
-
-@pytest.fixture(autouse=True)
-def allow_db_thread_sharing():
-    """Habilita thread sharing en conexiones BD durante pruebas E2E concurrentes."""
-    shared_conns = []
-    for conn in connections.all():
-        conn.inc_thread_sharing()
-        shared_conns.append(conn)
-
-    def _on_connection_created(sender, connection, **kwargs):
-        connection.inc_thread_sharing()
-        shared_conns.append(connection)
-
-    connection_created.connect(_on_connection_created, weak=False)
-    try:
-        yield
-    finally:
-        connection_created.disconnect(_on_connection_created)
-        for conn in reversed(shared_conns):
-            conn.dec_thread_sharing()
 
 # RNF-12 (compatibilidad multi-navegador): navegadores soportados por los tests E2E.
 #   clave -> (motor de Playwright, canal del navegador instalado en el sistema)

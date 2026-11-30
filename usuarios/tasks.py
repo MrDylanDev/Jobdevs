@@ -6,8 +6,8 @@ Procesamiento 100% local sin bloqueo de la interfaz web.
 
 import logging
 import os
+
 from celery import shared_task
-from django.conf import settings
 from django.db import transaction
 
 logger = logging.getLogger(__name__)
@@ -18,16 +18,20 @@ logger = logging.getLogger(__name__)
     name='usuarios.analizar_documento_soporte',
     max_retries=2,
     default_retry_delay=10,
+    acks_late=True,
+    reject_on_worker_lost=True,
+    soft_time_limit=120,
+    time_limit=150,
 )
 def analizar_documento_soporte_task(self, perfil_id: int, tipo_perfil: str) -> dict:
     """
     Tarea Celery asíncrona que ejecuta el análisis heurístico y OCR local
     del documento de soporte de una empresa o talento SENA.
     """
-    from .models import PerfilEmpresa, PerfilDesarrollador, Usuario
-    from .services_ia_docs import analizar_documento_soporte
+
+    from .ia_docs import analizar_documento_soporte
+    from .models import PerfilDesarrollador, PerfilEmpresa
     from .utils import get_admin_ids
-    from notificaciones.models import Notificacion
 
     logger.info("Iniciando análisis documental para perfil_id=%s, tipo=%s", perfil_id, tipo_perfil)
 
@@ -116,15 +120,13 @@ def analizar_documento_soporte_task(self, perfil_id: int, tipo_perfil: str) -> d
                     f"Análisis documental completado para {tipo_humano} '{nombre_sujeto}'. "
                     f"Score: {resultado.score_confianza}/100 ({resultado.estado_triaje})."
                 )
-                notificaciones = [
-                    Notificacion(
-                        usuario_id=admin_id,
-                        tipo='alerta',
-                        mensaje=mensaje_notif,
-                    )
-                    for admin_id in admin_ids
-                ]
-                Notificacion.objects.bulk_create(notificaciones)
+                from notificaciones.services import notificar_usuarios
+
+                notificar_usuarios(
+                    usuario_ids=admin_ids,
+                    tipo='alerta',
+                    mensaje=mensaje_notif,
+                )
 
         logger.info(
             "Análisis documental completado exitosamente para perfil_id=%s. Score=%s",
@@ -149,3 +151,18 @@ def analizar_documento_soporte_task(self, perfil_id: int, tipo_perfil: str) -> d
         except self.MaxRetriesExceededError:
             logger.critical("Se agotaron los reintentos de análisis documental para perfil_id=%s", perfil_id)
             raise
+
+
+@shared_task(
+    name='usuarios.depurar_cuentas_sin_verificar',
+    acks_late=True,
+    soft_time_limit=120,
+    time_limit=150,
+)
+def depurar_cuentas_sin_verificar_task(dias_limite=None) -> dict:
+    """Depura cuentas sin verificar tras el plazo configurado (solo en Modo Piloto)."""
+    from .services_sena import depurar_cuentas_sin_verificar
+
+    resultado = depurar_cuentas_sin_verificar(dias_limite=dias_limite)
+    logger.info("Resultado depuración de cuentas sin verificar: %s", resultado)
+    return resultado

@@ -1,14 +1,16 @@
 import io
 import zipfile
+
 import pytest
-from PIL import Image
-from django.urls import reverse
 from django.contrib.auth import get_user_model
 from django.core.files.uploadedfile import SimpleUploadedFile
-from proyectos.models import Proyecto, Entregable
-from contrataciones.models import Contratacion
+from django.urls import reverse
+from PIL import Image
+
 from avances.models import Avance
+from contrataciones.models import Contratacion
 from notificaciones.models import Notificacion
+from proyectos.models import Entregable, Proyecto
 
 User = get_user_model()
 
@@ -111,7 +113,7 @@ class TestVerAvances:
             proyecto=proyecto, titulo='Hito Evidencia', descripcion='H',
         )
         archivo = SimpleUploadedFile("evidencia_doc.pdf", b"%PDF-1.4 contenido", content_type="application/pdf")
-        avance = Avance.objects.create(
+        Avance.objects.create(
             proyecto=proyecto, entregable=entregable,
             desarrollador=desarrollador_user, descripcion='Avance con archivo',
             archivo_adjunto=archivo,
@@ -157,7 +159,36 @@ class TestRegistrarAvance:
         assert Avance.objects.filter(proyecto=proyecto, entregable=entregable).exists()
         avance = Avance.objects.get(proyecto=proyecto, entregable=entregable)
         assert bool(avance.archivo_adjunto) is True
-        assert avance.archivo_url in (None, '')
+
+    def test_desarrollador_no_contratado_no_puede_mutar_estado_proyecto_en_revision(self, client, empresa_user, escenario_avance):
+        """SCRUM-459 (AUD-001): Un desarrollador no contratado jamás debe mutar el estado de un proyecto en revisión."""
+        proyecto, _, _ = escenario_avance
+        proyecto.estado = 'en_revision'
+        proyecto.save(update_fields=['estado'])
+
+        User.objects.create_user(
+            username='otro_dev_ajeno', email='otro@dev.jobdevs', password='Password123!', rol='desarrollador'
+        )
+        client.login(username='otro_dev_ajeno', password='Password123!')
+
+        response = client.get(reverse('registrar_avance', args=[proyecto.id]))
+        assert response.status_code == 302
+        assert any("No tienes un contrato activo" in m.message for m in list(response.wsgi_request._messages))
+
+        proyecto.refresh_from_db()
+        assert proyecto.estado == 'en_revision', "El proyecto no debe mutar a en_desarrollo por petición de usuario no autorizado"
+
+    def test_get_en_proyecto_en_revision_no_muta_estado_en_base_de_datos(self, dev_client, escenario_avance):
+        """SCRUM-459 (AUD-001): Una petición GET para ver el formulario no debe mutar el estado en DB a en_desarrollo."""
+        proyecto, _, _ = escenario_avance
+        proyecto.estado = 'en_revision'
+        proyecto.save(update_fields=['estado'])
+
+        response = dev_client.get(reverse('registrar_avance', args=[proyecto.id]))
+        assert response.status_code == 200
+
+        proyecto.refresh_from_db()
+        assert proyecto.estado == 'en_revision', "Una petición GET no debe persistir cambios de estado en la base de datos"
 
     def test_registrar_avance_con_url_sin_archivo(self, dev_client, desarrollador_user, escenario_avance):
         """Desarrollador puede registrar avance solo con URL de repositorio."""
@@ -172,18 +203,21 @@ class TestRegistrarAvance:
         avance = Avance.objects.get(proyecto=proyecto, entregable=entregable)
         assert avance.archivo_url == 'https://github.com/mrdylan/jobdevs'
 
-    def test_registrar_avance_sin_url_ni_archivo_muestra_error(self, dev_client, desarrollador_user, escenario_avance):
-        """Si no se ingresa ni URL ni archivo adjunto, se rechaza la solicitud."""
+    def test_registrar_avance_acepta_descripcion_como_evidencia(self, dev_client, desarrollador_user, escenario_avance):
+        """RF 4.2.1 oficial: la descripción puede ser la evidencia del hito."""
         proyecto, entregable, _ = escenario_avance
         response = dev_client.post(reverse('registrar_avance', args=[proyecto.id]), {
             'entregable_id': entregable.id,
-            'descripcion': 'Sin evidencia alguna',
+            'descripcion': 'Se completó la integración y se describen aquí las pruebas realizadas.',
             'archivo_url': '',
         }, follow=True)
         assert response.status_code == 200
-        assert not Avance.objects.filter(proyecto=proyecto, entregable=entregable).exists()
-        content = response.content.decode('utf-8')
-        assert 'Debes proporcionar una URL o adjuntar un archivo de evidencia' in content
+        avance = Avance.objects.get(proyecto=proyecto, entregable=entregable)
+        assert avance.archivo_url is None
+        assert not avance.archivo_adjunto
+        assert avance.fecha_hora is not None
+        proyecto.refresh_from_db()
+        assert proyecto.estado == 'en_revision'
 
     def test_registrar_avance_rechaza_extension_no_permitida(self, dev_client, desarrollador_user, escenario_avance):
         """SCRUM-168: Se rechazan archivos con extensiones no permitidas (.html, .sh, .exe)."""
@@ -276,31 +310,31 @@ class TestRegistrarAvance:
         assert 'no admite nuevos avances' in content or 'ya han sido entregados' in content
 
     def test_registrar_avance_preserva_datos_en_error_sin_redireccion(self, dev_client, desarrollador_user, escenario_avance):
-        """SCRUM-206: Al fallar validación (sin URL ni archivo), no redirige (200) y preserva la descripción y el hito."""
+        """SCRUM-206: una URL inválida preserva la descripción y el hito."""
         proyecto, entregable, _ = escenario_avance
         texto_largo = "Implementé toda la capa de autenticación JWT y pruebas de integración completas."
 
         response = dev_client.post(reverse('registrar_avance', args=[proyecto.id]), {
             'entregable_id': str(entregable.id),
             'descripcion': texto_largo,
-            'archivo_url': '',
+            'archivo_url': 'repositorio-sin-esquema',
         })
         assert response.status_code == 200  # Render directo, NO redirect 302
         content = response.content.decode('utf-8')
         assert texto_largo in content
-        assert 'Debes proporcionar una URL o adjuntar un archivo de evidencia' in content
+        assert 'La URL de evidencia debe ser una dirección web válida' in content
         assert response.context['form_data']['descripcion'] == texto_largo
         assert response.context['form_data']['entregable_id'] == str(entregable.id)
 
     def test_registrar_avance_ajax_retorna_json_error_sin_recarga(self, dev_client, desarrollador_user, escenario_avance):
-        """SCRUM-206: Petición AJAX/Fetch sin URL ni archivo retorna JSON 400 con detalle del error."""
+        """SCRUM-206: petición AJAX con URL inválida retorna JSON 400."""
         proyecto, entregable, _ = escenario_avance
         response = dev_client.post(
             reverse('registrar_avance', args=[proyecto.id]),
             {
                 'entregable_id': entregable.id,
                 'descripcion': 'Avance por Fetch',
-                'archivo_url': '',
+                'archivo_url': 'repositorio-sin-esquema',
             },
             headers={'Accept': 'application/json'}
         )
@@ -308,7 +342,7 @@ class TestRegistrarAvance:
         assert response.headers['Content-Type'] == 'application/json'
         data = response.json()
         assert data['status'] == 'error'
-        assert 'Debes proporcionar una URL o adjuntar un archivo de evidencia' in data['error']
+        assert 'La URL de evidencia debe ser una dirección web válida' in data['error']
 
     def test_registrar_avance_ajax_exitoso_retorna_json_redirect(self, dev_client, desarrollador_user, escenario_avance):
         """SCRUM-206: Petición AJAX/Fetch válida crea el avance y retorna JSON 200 con redirect_url."""
@@ -368,13 +402,17 @@ class TestRevisarAvance:
         assert response.status_code == 200
         avance.refresh_from_db()
         entregable.refresh_from_db()
+        proyecto.refresh_from_db()
         assert avance.estado == 'aceptado'
         assert avance.comentario_revision == 'Excelente trabajo'
         assert entregable.estado == 'completado'
+        assert proyecto.estado == 'finalizado'
 
     def test_empresa_rechaza_avance_pendiente_con_comentario(self, auth_client, escenario_revision):
         """Empresa puede rechazar un avance pendiente proporcionando justificación."""
         proyecto, entregable, avance = escenario_revision
+        proyecto.estado = 'en_revision'
+        proyecto.save(update_fields=['estado'])
         response = auth_client.post(
             reverse('revisar_avance', args=[avance.id]),
             {'accion': 'rechazar', 'comentario': 'Falta documentación de la API'},
@@ -386,6 +424,14 @@ class TestRevisarAvance:
         assert avance.estado == 'rechazado'
         assert avance.comentario_revision == 'Falta documentación de la API'
         assert entregable.estado == 'pendiente'
+        proyecto.refresh_from_db()
+        assert proyecto.estado == 'en_desarrollo'
+        assert Notificacion.objects.filter(
+            usuario=avance.desarrollador,
+            proyecto=proyecto,
+            tipo='alerta',
+            mensaje__contains='RECHAZADO',
+        ).exists()
 
     def test_revisar_avance_bloquea_si_avance_ya_fue_aceptado(self, auth_client, escenario_revision):
         """SCRUM-308: Un avance ya aceptado no puede ser modificado ni rechazado posteriormente."""
@@ -455,7 +501,7 @@ class TestRevisarAvance:
     def test_otra_empresa_no_puede_revisar_avance_ajeno(self, client, escenario_revision):
         """Una empresa no puede revisar avances de proyectos que no le pertenecen (404)."""
         _, _, avance = escenario_revision
-        otra_empresa = User.objects.create_user(
+        User.objects.create_user(
             username='otra_empresa',
             email='otra@test.jobdevs',
             nombre='Otra Empresa',
@@ -691,6 +737,7 @@ class TestGuardasHitosIndividuales:
     ):
         """Un dev que no pertenece al equipo del hito es rechazado al enviar avance."""
         from django.test import Client
+
         from proyectos.models import Equipo
         proyecto, _, hito_general, otro_dev = escenario_individual
         dev_miembro = User.objects.create_user(
@@ -726,3 +773,389 @@ class TestGuardasHitosIndividuales:
             proyecto=proyecto, entregable=hito_equipo
         ).exists()
         assert 'No eres miembro del equipo' in response.content.decode('utf-8')
+
+
+class TestAvancesAjaxJsonErrors:
+    """Regresión: endpoints AJAX de avances deben devolver JSON y no redirects HTML."""
+
+    def test_ver_avances_ajax_sin_permiso_devuelve_json(
+        self, db, empresa_user, dev_client
+    ):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proyecto Ajeno',
+            descripcion='Desc',
+            estado='en_desarrollo',
+        )
+
+        response = dev_client.get(
+            reverse('ver_avances', args=[proyecto.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            HTTP_ACCEPT='application/json',
+        )
+
+        assert response.status_code == 403
+        data = response.json()
+        assert data['ok'] is False
+        assert data.get('error')
+
+    def test_ver_avances_ajax_proyecto_inexistente_devuelve_json(
+        self, db, dev_client
+    ):
+        response = dev_client.get(
+            reverse('ver_avances', args=[999999]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            HTTP_ACCEPT='application/json',
+        )
+
+        assert response.status_code == 404
+        data = response.json()
+        assert data['ok'] is False
+        assert data.get('error')
+
+    def test_registrar_avance_ajax_sin_hitos_pendientes_devuelve_json(
+        self, db, empresa_user, desarrollador_user, dev_client
+    ):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proyecto Sin Hitos Pendientes',
+            descripcion='Desc',
+            estado='en_desarrollo',
+        )
+        Contratacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador_user,
+            empresa=empresa_user,
+            estado='activa',
+        )
+        Entregable.objects.create(
+            proyecto=proyecto,
+            titulo='Hito Completado',
+            descripcion='Done',
+            estado='completado',
+            desarrollador=desarrollador_user,
+        )
+
+        response = dev_client.get(
+            reverse('registrar_avance', args=[proyecto.id]),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            HTTP_ACCEPT='application/json',
+        )
+
+        assert response.status_code == 400
+        data = response.json()
+        assert data['ok'] is False
+        assert data.get('error')
+
+
+class TestAvancesHtmxPartials:
+    """S6: Partials HTMX para ver_avances y registrar_avance en #jdmModal."""
+
+    @pytest.fixture
+    def escenario_htmx(self, empresa_user, desarrollador_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proyecto <script>alert("xss")</script>',
+            descripcion='Desc',
+            tipo_solucion='sitio_web',
+            estado='en_desarrollo',
+        )
+        hito = Entregable.objects.create(
+            proyecto=proyecto,
+            titulo='Hito <b>Uno</b>',
+            descripcion='Desc hito',
+            estado='pendiente',
+        )
+        Contratacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador_user,
+            empresa=empresa_user,
+            estado='activa',
+        )
+        avance = Avance.objects.create(
+            proyecto=proyecto,
+            entregable=hito,
+            desarrollador=desarrollador_user,
+            descripcion='Avance <img src=x onerror=alert(1)>',
+            archivo_url='https://github.com/org/repo',
+            estado='pendiente',
+        )
+        return proyecto, hito, avance
+
+    def test_ver_avances_htmx_retorna_partial_con_progreso_y_xss_escapado(
+        self, dev_client, escenario_htmx
+    ):
+        proyecto, _, _ = escenario_htmx
+        response = dev_client.get(
+            reverse('ver_avances', args=[proyecto.id]),
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'jdm-progress-header' in html
+        assert 'jdm-advance-card' in html
+        assert 'data-modal-title=' in html
+        assert 'data-puede-registrar="true"' in html
+        assert '<script>alert("xss")</script>' not in html
+        assert '&lt;script&gt;alert(&quot;xss&quot;)&lt;/script&gt;' in html
+        assert '<img src=x onerror=alert(1)>' not in html
+        assert '&lt;img src=x onerror=alert(1)&gt;' in html
+
+    def test_ver_avances_htmx_sin_permiso_retorna_403_html(
+        self, db, empresa_user, dev_client
+    ):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proyecto Privado HTMX',
+            descripcion='Desc',
+            estado='en_desarrollo',
+        )
+        response = dev_client.get(
+            reverse('ver_avances', args=[proyecto.id]),
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 403
+        html = response.content.decode('utf-8')
+        assert 'jdm-error' in html
+        assert 'No tienes permisos' in html
+
+    def test_ver_avances_htmx_con_accept_json_preserva_json(
+        self, dev_client, escenario_htmx
+    ):
+        proyecto, _, _ = escenario_htmx
+        response = dev_client.get(
+            reverse('ver_avances', args=[proyecto.id]),
+            HTTP_HX_REQUEST='true',
+            HTTP_ACCEPT='application/json',
+        )
+        assert response.status_code == 200
+        assert response['Content-Type'].startswith('application/json')
+        data = response.json()
+        assert data['ok'] is True
+        assert data['proyecto']['id'] == proyecto.id
+
+    def test_registrar_avance_htmx_get_retorna_partial_formulario(
+        self, dev_client, escenario_htmx
+    ):
+        proyecto, hito, _ = escenario_htmx
+        response = dev_client.get(
+            reverse('registrar_avance', args=[proyecto.id]),
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'id="jdmFormAvance"' in html
+        assert 'hx-post=' in html
+        assert 'hx-target="#jdmBody"' in html
+        assert f'value="{hito.id}"' in html
+        assert '&lt;b&gt;Uno&lt;/b&gt;' in html
+
+    def test_registrar_avance_htmx_post_error_rerenderiza_partial(
+        self, dev_client, escenario_htmx
+    ):
+        proyecto, hito, _ = escenario_htmx
+        avances_antes = Avance.objects.filter(proyecto=proyecto).count()
+        response = dev_client.post(
+            reverse('registrar_avance', args=[proyecto.id]),
+            {
+                'entregable_id': str(hito.id),
+                'descripcion': '',
+                'archivo_url': '',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'id="jdmFormAvance"' in html
+        assert 'Debes ingresar una descripción detallada' in html
+        assert Avance.objects.filter(proyecto=proyecto).count() == avances_antes
+
+    def test_registrar_avance_htmx_post_exito_emite_hx_trigger(
+        self, dev_client, escenario_htmx
+    ):
+        import json
+        proyecto, hito, avance_previo = escenario_htmx
+        avance_previo.delete()
+        response = dev_client.post(
+            reverse('registrar_avance', args=[proyecto.id]),
+            {
+                'entregable_id': str(hito.id),
+                'descripcion': 'Implementación completa vía HTMX',
+                'archivo_url': 'https://github.com/org/repo/pull/42',
+            },
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 200
+        assert 'HX-Trigger' in response
+        triggers = json.loads(response['HX-Trigger'])
+        assert triggers['jobdevs:toast']['tipo'] == 'success'
+        assert 'jobdevs:avance-registrado' in triggers
+        assert Avance.objects.filter(
+            proyecto=proyecto, descripcion='Implementación completa vía HTMX'
+        ).exists()
+
+    def test_registrar_avance_htmx_con_accept_json_preserva_json(
+        self, dev_client, escenario_htmx
+    ):
+        proyecto, _, _ = escenario_htmx
+        response = dev_client.get(
+            reverse('registrar_avance', args=[proyecto.id]),
+            HTTP_HX_REQUEST='true',
+            HTTP_ACCEPT='application/json',
+        )
+        assert response.status_code == 200
+        assert response['Content-Type'].startswith('application/json')
+        data = response.json()
+        assert data['ok'] is True
+        assert 'hitos_pendientes' in data
+
+
+class TestRevisarAvanceHTMX:
+    """S3: Revisión de avances vía HTMX (lista y tarjeta inline) preservando redirects."""
+
+    @pytest.fixture
+    def escenario_revisar_htmx(self, db, empresa_user, desarrollador_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user,
+            titulo='Proyecto Revisión HTMX',
+            descripcion='Desc',
+            tipo_solucion='sitio_web',
+            estado='en_desarrollo',
+        )
+        Contratacion.objects.create(
+            proyecto=proyecto,
+            desarrollador=desarrollador_user,
+            empresa=empresa_user,
+            estado='activa',
+        )
+        hito1 = Entregable.objects.create(
+            proyecto=proyecto,
+            titulo='Hito Revisión 1',
+            descripcion='Primero',
+            estado='en_revision',
+        )
+        Entregable.objects.create(
+            proyecto=proyecto,
+            titulo='Hito Revisión 2',
+            descripcion='Segundo',
+            estado='pendiente',
+        )
+        avance = Avance.objects.create(
+            proyecto=proyecto,
+            entregable=hito1,
+            desarrollador=desarrollador_user,
+            descripcion='Entrega lista para revisión HTMX',
+            estado='pendiente',
+        )
+        return proyecto, hito1, avance
+
+    def test_revisar_avance_htmx_aceptar_lista_retorna_partial_y_toast(
+        self, auth_client, escenario_revisar_htmx
+    ):
+        import json
+
+        proyecto, hito1, avance = escenario_revisar_htmx
+        response = auth_client.post(
+            reverse('revisar_avance', args=[avance.id]),
+            {'accion': 'aceptar', 'comentario': 'Excelente trabajo'},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET='avancesRevisionWrap',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'id="avancesRevisionWrap"' in html
+        assert 'Excelente trabajo' in html
+        assert 'HX-Trigger' in response
+        triggers = json.loads(response['HX-Trigger'])
+        assert triggers['jobdevs:toast']['tipo'] == 'success'
+        avance.refresh_from_db()
+        hito1.refresh_from_db()
+        assert avance.estado == 'aceptado'
+        assert hito1.estado == 'completado'
+
+    def test_revisar_avance_htmx_rechazar_sin_comentario_retorna_toast_error(
+        self, auth_client, escenario_revisar_htmx
+    ):
+        import json
+
+        _, _, avance = escenario_revisar_htmx
+        response = auth_client.post(
+            reverse('revisar_avance', args=[avance.id]),
+            {'accion': 'rechazar', 'comentario': ''},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET='avancesRevisionWrap',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert 'id="avancesRevisionWrap"' in html
+        assert 'HX-Trigger' in response
+        triggers = json.loads(response['HX-Trigger'])
+        assert triggers['jobdevs:toast']['tipo'] == 'error'
+        avance.refresh_from_db()
+        assert avance.estado == 'pendiente'
+
+    def test_revisar_avance_htmx_inline_aceptar_retorna_tarjeta_estado_y_toast(
+        self, auth_client, escenario_revisar_htmx
+    ):
+        import json
+
+        _, hito1, avance = escenario_revisar_htmx
+        target_id = f'avance-inline-inicio-{avance.id}'
+        response = auth_client.post(
+            reverse('revisar_avance', args=[avance.id]),
+            {'accion': 'aceptar', 'comentario': 'Aprobado inline'},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET=target_id,
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!DOCTYPE html>' not in html
+        assert f'id="{target_id}"' in html
+        assert '<form' not in html
+        assert hito1.titulo in html
+        assert 'HX-Trigger' in response
+        triggers = json.loads(response['HX-Trigger'])
+        assert triggers['jobdevs:toast']['tipo'] == 'success'
+        avance.refresh_from_db()
+        assert avance.estado == 'aceptado'
+
+    def test_revisar_avance_htmx_inline_rechazar_sin_comentario_no_reemplaza_tarjeta(
+        self, auth_client, escenario_revisar_htmx
+    ):
+        import json
+
+        _, _, avance = escenario_revisar_htmx
+        target_id = f'avance-inline-desarrollo-{avance.id}'
+        response = auth_client.post(
+            reverse('revisar_avance', args=[avance.id]),
+            {'accion': 'rechazar', 'comentario': '   '},
+            HTTP_HX_REQUEST='true',
+            HTTP_HX_TARGET=target_id,
+        )
+        assert response.status_code == 200
+        assert response.get('HX-Reswap') == 'none'
+        assert 'HX-Trigger' in response
+        triggers = json.loads(response['HX-Trigger'])
+        assert triggers['jobdevs:toast']['tipo'] == 'error'
+        avance.refresh_from_db()
+        assert avance.estado == 'pendiente'
+
+    def test_revisar_avance_sin_htmx_preserva_redirect(
+        self, auth_client, escenario_revisar_htmx
+    ):
+        _, _, avance = escenario_revisar_htmx
+        response = auth_client.post(
+            reverse('revisar_avance', args=[avance.id]),
+            {'accion': 'aceptar', 'comentario': 'OK sin HTMX'},
+        )
+        assert response.status_code == 302
+        avance.refresh_from_db()
+        assert avance.estado == 'aceptado'
+
+
+

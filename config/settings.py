@@ -1,9 +1,11 @@
 
 
+import importlib.util
 import os
 from pathlib import Path
-from dotenv import load_dotenv
+
 from django.core.management.utils import get_random_secret_key
+from dotenv import load_dotenv
 
 load_dotenv()
 
@@ -18,6 +20,23 @@ if not SECRET_KEY:
         SECRET_KEY = get_random_secret_key()
     else:
         raise ValueError("DJANGO_SECRET_KEY es obligatorio en producción. Verifica tu archivo .env")
+elif not DEBUG and (
+    len(SECRET_KEY) <= 50
+    or SECRET_KEY.startswith('django-insecure-')
+    or len(set(SECRET_KEY)) < 10
+):
+    raise ValueError(
+        "DJANGO_SECRET_KEY en producción debe ser una clave criptográfica fuerte (> 50 caracteres, >= 10 caracteres únicos y sin prefijo 'django-insecure-')."
+    )
+
+# Control de auto-registro público (modo piloto=True, modo institucional SENA=False)
+ALLOW_PUBLIC_REGISTRATION = os.environ.get('ALLOW_PUBLIC_REGISTRATION', 'True').lower() in (
+    '1', 'true', 'yes', 'on',
+)
+DIAS_LIMITE_VERIFICACION_PILOTO = max(
+    1,
+    int(os.environ.get('DIAS_LIMITE_VERIFICACION_PILOTO', '3')),
+)
 
 INSTALLED_APPS = [
     'django.contrib.admin',
@@ -56,13 +75,9 @@ MIDDLEWARE = [
 
 
 # Recarga automática del navegador solo en desarrollo si está instalado
-if DEBUG:
-    try:
-        import django_browser_reload
-        INSTALLED_APPS += ['django_browser_reload']
-        MIDDLEWARE += ['django_browser_reload.middleware.BrowserReloadMiddleware']
-    except ImportError:
-        pass
+if DEBUG and importlib.util.find_spec('django_browser_reload') is not None:
+    INSTALLED_APPS += ['django_browser_reload']
+    MIDDLEWARE += ['django_browser_reload.middleware.BrowserReloadMiddleware']
 
 ROOT_URLCONF = 'config.urls'
 ASGI_APPLICATION = 'config.asgi.application'
@@ -126,7 +141,10 @@ AUTHENTICATION_BACKENDS = [
 ]
 
 REDIS_URL = os.environ.get('REDIS_URL', 'redis://127.0.0.1:6379/0')
-_cache_backend = os.environ.get('DJANGO_CACHE_BACKEND', 'redis' if _db_engine == 'django.db.backends.postgresql' else 'locmem')
+_cache_backend = os.environ.get(
+    'DJANGO_CACHE_BACKEND',
+    'redis' if (not DEBUG or _db_engine == 'django.db.backends.postgresql') else 'locmem',
+)
 
 if _cache_backend == 'redis':
     CACHES = {
@@ -147,6 +165,13 @@ elif _cache_backend == 'db':
         }
     }
 else:
+    if not DEBUG:
+        import warnings
+        warnings.warn(
+            'LocMemCache activo con DEBUG=False: el rate limit y la caché no se comparten entre workers.',
+            RuntimeWarning,
+            stacklevel=2,
+        )
     CACHES = {
         'default': {
             'BACKEND': 'django.core.cache.backends.locmem.LocMemCache',
@@ -271,6 +296,9 @@ AUTH_USER_MODEL = 'usuarios.Usuario'
 SESSION_COOKIE_AGE = 3600  # 1 hora
 SESSION_SAVE_EVERY_REQUEST = True
 SESSION_EXPIRE_AT_BROWSER_CLOSE = True  # Expira al cerrar navegador
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = 'Lax'
+CSRF_COOKIE_SAMESITE = 'Lax'
 _csrf_origins = os.environ.get('DJANGO_CSRF_TRUSTED_ORIGINS')
 if _csrf_origins:
     CSRF_TRUSTED_ORIGINS = [o.strip() for o in _csrf_origins.split(',') if o.strip()]
@@ -284,18 +312,37 @@ elif DEBUG:
 else:
     CSRF_TRUSTED_ORIGINS = []
 
-# Configuraciones de transporte seguro y cookies (activadas vía env en producción)
-SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', 'False') == 'True'
-SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', 'False') == 'True'
-CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', 'False') == 'True'
-if os.environ.get('DJANGO_SECURE_HSTS_SECONDS'):
-    SECURE_HSTS_SECONDS = int(os.environ['DJANGO_SECURE_HSTS_SECONDS'])
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
-if os.environ.get('DJANGO_SECURE_PROXY_SSL_HEADER', 'False') == 'True':
+# ==============================================================================
+# Hardening de Seguridad HTTP, SSL/TLS, Cookies y Cargas (SCRUM-475)
+# ==============================================================================
+# Capa 1: Transporte y Red (SSL/TLS & HSTS) — seguros por defecto cuando DEBUG=False (override por env)
+_prod_default = 'False' if DEBUG else 'True'
+SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', _prod_default) == 'True'
+if os.environ.get('DJANGO_SECURE_PROXY_SSL_HEADER', _prod_default) == 'True':
     SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_PROTO', 'https')
+_hsts_raw = os.environ.get('DJANGO_SECURE_HSTS_SECONDS')
+SECURE_HSTS_SECONDS = int(_hsts_raw) if _hsts_raw not in (None, '') else (0 if DEBUG else 31536000)
+SECURE_HSTS_INCLUDE_SUBDOMAINS = os.environ.get('DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS', _prod_default) == 'True'
+SECURE_HSTS_PRELOAD = os.environ.get('DJANGO_SECURE_HSTS_PRELOAD', 'False') == 'True'
+
+# Capa 2: Cabeceras HTTP del Navegador
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = 'DENY'
+SECURE_REFERRER_POLICY = 'strict-origin-when-cross-origin'
+SECURE_CROSS_ORIGIN_OPENER_POLICY = 'same-origin'
+
+# Capa 3: Cookies seguras en HTTPS — activas por defecto cuando DEBUG=False (override por env)
+SESSION_COOKIE_SECURE = os.environ.get('DJANGO_SESSION_COOKIE_SECURE', _prod_default) == 'True'
+CSRF_COOKIE_SECURE = os.environ.get('DJANGO_CSRF_COOKIE_SECURE', _prod_default) == 'True'
+
+# Capa 7: Cuotas de memoria y permisos seguros de archivos subidos
+DATA_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024  # 10 MB
+FILE_UPLOAD_MAX_MEMORY_SIZE = 2621440  # 2.5 MB (default de Django)
+FILE_UPLOAD_PERMISSIONS = 0o644
+FILE_UPLOAD_DIRECTORY_PERMISSIONS = 0o755
 
 from django.contrib.messages import constants as messages
+
 MESSAGE_TAGS = {
     messages.DEBUG: 'secondary',
     messages.INFO: 'info',
@@ -344,6 +391,7 @@ CELERY_TASK_TIME_LIMIT = 30 * 60
 
 # Celery Beat Periodic Tasks (SCRUM-200)
 from celery.schedules import crontab
+
 CELERY_BEAT_SCHEDULE = {
     'purgar-notificaciones-medianoche': {
         'task': 'notificaciones.purgar_notificaciones_antiguas',
@@ -353,6 +401,14 @@ CELERY_BEAT_SCHEDULE = {
     'expirar-negociaciones-vencidas': {
         'task': 'postulaciones.expirar_negociaciones_vencidas',
         'schedule': crontab(minute='*/30'),
+    },
+    'avisos-cumplimiento-diario': {
+        'task': 'notificaciones.enviar_avisos_cumplimiento',
+        'schedule': crontab(hour=0, minute=0),
+    },
+    'depurar-cuentas-sin-verificar-diario': {
+        'task': 'usuarios.depurar_cuentas_sin_verificar',
+        'schedule': crontab(hour=3, minute=0),
     },
 }
 

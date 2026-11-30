@@ -5,1835 +5,244 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>JobDevs | Panel Administrador</title>
-  <link rel="shortcut icon" href="{% static 'IMG/Logo.jpg' %}" type="image/x-icon">
+  <link rel="shortcut icon" href="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" type="image/svg+xml">
     <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Space+Grotesk:wght@300;400;500;600;700&family=Inter+Tight:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard.css' %}?v=2">
-  <link rel="stylesheet" href="{% static 'administrador/css/admin.css' %}?v=1">
-  <link rel="stylesheet" href="{% static 'mensajes/css/chat_inline.css' %}?v=2">
-  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard_modals.css' %}?v=1">
+  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard.css' %}?v=20261126_v35">
+  <link rel="stylesheet" href="{% static 'dashboard/css/modules/dashboard_chat.css' %}?v=20261126_v35">
+  <link rel="stylesheet" href="{% static 'administrador/css/admin.css' %}?v=20261126_v37">
+  <link rel="stylesheet" href="{% static 'administrador/css/modules/admin_stats_bento.css' %}?v=20261126_v37">
+  <link rel="stylesheet" href="{% static 'administrador/css/modules/admin_users_pro.css' %}?v=20261126_v37">
+  <link rel="stylesheet" href="{% static 'administrador/css/modules/admin_light_theme.css' %}?v=20261126_v37">
+  <script>
+    (function () {
+      try {
+        var t = localStorage.getItem('admin_theme');
+        if (t === 'light' || t === 'dark') {
+          document.documentElement.setAttribute('data-theme', t);
+        }
+      } catch (e) {}
+    })();
+  </script>
+  <link rel="stylesheet" href="{% static 'mensajes/css/chat_inline.css' %}?v=20261126_v33">
+  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard_modals.css' %}?v=20261126_v33">
+  <link rel="stylesheet" href="{% static 'dashboard/css/modules/modals_content.css' %}?v=20261126_v33">
+  <link rel="stylesheet" href="{% static 'dashboard/css/notificaciones_popover.css' %}?v=4">
 </head>
 <body>
 
 <!-- Texturas Cyber Tech (Estilo Landing Page) -->
 <div class="grain" id="grain"></div>
-<div class="scan-line"></div>
 <div class="tech-bg"></div>
 
 <div class="app-layout">
 
   <!-- Sidebar -->
-  <aside class="sidebar">
+  <aside class="sidebar" id="adminSidebar">
     <div class="sidebar-brand">
       <div class="brand-tech-wrap">
-        <div class="brand-square blink"></div>
-        <div>
-          <div class="sidebar-brand-text">JobDevs<span class="brand-dot"></span></div>
-          <div class="sidebar-brand-sub">[ PANEL MAESTRO ]</div>
-        </div>
+        <img src="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" alt="JobDevs" class="sidebar-brand-logo">
+        <div class="sidebar-brand-sub">[ PANEL MAESTRO ]</div>
       </div>
+      <button type="button" class="sidebar-brand-collapse-btn" id="sidebarCollapseBtn" data-call="toggleSidebarCollapse" title="Colapsar menú (solo iconos)" aria-label="Colapsar menú lateral">
+        <i data-lucide="panel-left-close"></i>
+      </button>
     </div>
 
     <div class="sidebar-group">
-      <div class="sidebar-group-label">Visión General</div>
-      <button class="nav-item active" onclick="showSection('statsSection', this)">
+      <div class="sidebar-group-label">Resumen</div>
+      <button class="nav-item active" data-call="showSection" data-arg-0="statsSection" data-arg-1="$el">
         <i data-lucide="pie-chart"></i>
         <span>Estadísticas</span>
-        {% if notificaciones_pendientes_count > 0 %}
-          <span class="nav-badge">{{ notificaciones_pendientes_count }}</span>
-        {% endif %}
+        <span class="nav-badge" data-notif-badge{% if notificaciones_pendientes_count == 0 %} hidden{% endif %}>{{ notificaciones_pendientes_count }}</span>
       </button>
-      <button class="nav-item" onclick="showSection('chatSection', this)">
+      <button class="nav-item" data-call="showSection" data-arg-0="chatSection" data-arg-1="$el">
         <i data-lucide="message-square"></i>
         <span>Chat Central</span>
         {% if mensajes_no_leidos_admin > 0 %}
-          <span class="nav-badge">{{ mensajes_no_leidos_admin }}</span>
+          <span class="nav-badge" data-mensajes-badge>{{ mensajes_no_leidos_admin }}</span>
         {% endif %}
       </button>
     </div>
 
     <div class="sidebar-group">
-      <div class="sidebar-group-label">Gestión</div>
-      <button class="nav-item" onclick="showSection('usersSection', this)">
+      <div class="sidebar-group-label">Operación</div>
+      <button class="nav-item" data-call="showSection" data-arg-0="usersSection" data-arg-1="$el">
         <i data-lucide="users"></i>
         <span>Usuarios</span>
       </button>
-      <button class="nav-item" onclick="showSection('projectsSection', this)">
+      <button class="nav-item" data-call="showSection" data-arg-0="projectsSection" data-arg-1="$el">
         <i data-lucide="folder-kanban"></i>
         <span>Proyectos</span>
       </button>
-      <button class="nav-item" onclick="showSection('explorarSection', this)">
-        <i data-lucide="compass"></i>
-        <span>Explorar Catálogo</span>
-      </button>
-      <button class="nav-item" onclick="showSection('categoriesSection', this)">
-        <i data-lucide="tags"></i>
-        <span>Categorías</span>
-      </button>
-      <button class="nav-item" onclick="showSection('disputasSection', this)">
+      <button class="nav-item" data-call="showSection" data-arg-0="disputasSection" data-arg-1="$el">
         <i data-lucide="scale"></i>
         <span>Mediación y Disputas</span>
         {% if total_disputas_activas %}<span class="badge bg-danger ms-auto">{{ total_disputas_activas }}</span>{% endif %}
       </button>
-      <button class="nav-item" onclick="showSection('verificacionEmpresasSection', this)">
+      <a href="{% url 'solicitudes_cancelacion' %}" class="nav-item">
+        <i data-lucide="file-x"></i>
+        <span>Cancelaciones</span>
+      </a>
+    </div>
+
+    <div class="sidebar-group">
+      <div class="sidebar-group-label">Control SENA</div>
+      <button class="nav-item" data-call="showSection" data-arg-0="verificacionEmpresasSection" data-arg-1="$el">
         <i data-lucide="building"></i>
         <span>Verificación Empresas</span>
         {% if total_empresas_en_revision %}<span class="badge bg-danger ms-auto">{{ total_empresas_en_revision }}</span>{% endif %}
       </button>
-      <button class="nav-item" onclick="showSection('verificacionDevsSection', this)">
+      <button class="nav-item" data-call="showSection" data-arg-0="verificacionDevsSection" data-arg-1="$el">
         <i data-lucide="user-check"></i>
         <span>Verificación Talento SENA</span>
         {% if total_desarrolladores_en_revision %}<span class="badge bg-danger ms-auto">{{ total_desarrolladores_en_revision }}</span>{% endif %}
       </button>
-      <button class="nav-item" onclick="showSection('fichasSenaSection', this)">
-        <i data-lucide="id-card"></i>
-        <span>Lista Blanca SENA</span>
-        {% if total_fichas_sena %}<span class="badge bg-secondary ms-auto">{{ total_fichas_sena }}</span>{% endif %}
-      </button>
-      <button class="nav-item" onclick="showSection('auditSection', this)">
+      <button class="nav-item" data-call="showSection" data-arg-0="auditSection" data-arg-1="$el">
         <i data-lucide="shield"></i>
         <span>Auditoría</span>
       </button>
-      <button class="nav-item" onclick="showSection('auditChatsSection', this)"><i data-lucide="shield-alert"></i><span>Auditoría de Chats</span></button>
-      <button class="nav-item" onclick="showSection('logsTecnicosSection', this); cargarLogsTecnicos();"><i data-lucide="terminal"></i><span>Logs Técnicos</span></button>
-      <button class="nav-item" onclick="showSection('reportsSection', this)">
-        <i data-lucide="file-bar-chart"></i>
-        <span>Reportes</span>
-      </button>
     </div>
 
-    <hr class="sidebar-sep" style="margin-top:auto;">
-    <div style="padding:12px;">
-      <a class="nav-item danger" href="{% url 'logout' %}">
-        <i data-lucide="log-out"></i>
-        <span>Cerrar Sesión</span>
-      </a>
-    </div>
+    <div class="sidebar-footer-note">JobDevs · Panel SENA</div>
   </aside>
+  <div id="sidebarBackdrop" class="sidebar-backdrop"></div>
 
   <!-- Main Wrapper -->
   <div class="main-wrapper">
 
-    <!-- Top header -->
-    <header class="top-header">
-      <div class="top-header-title">
-        Panel Administrador
-        <span>/ JobDevs Platform</span>
-        <span class="top-sys-pill"><span class="top-sys-dot"></span> ROOT // ONLINE</span>
-      </div>
-      <button class="notif-btn" title="Notificaciones">
-        <i data-lucide="bell"></i>
-        {% if notificaciones_pendientes_count > 0 %}
-          <span class="notif-badge">{{ notificaciones_pendientes_count }}</span>
-        {% endif %}
+    <!-- Top header (minimal: solo Notificaciones + Perfil Admin desplegable) -->
+    <header class="top-header top-header--minimal">
+      <button type="button" class="mobile-menu-toggle" data-call="toggleSidebar" aria-expanded="false" aria-controls="adminSidebar" aria-label="Abrir menú de navegación">
+        <i data-lucide="menu"></i>
       </button>
-      <div class="user-chip">
-        <div class="user-avatar"><i style="font-size:12px;" data-lucide="shield-halved"></i></div>
-        <div>
-          <div class="user-name">Administrador</div>
-          <div class="user-role">Control Total</div>
+      <div class="top-header-right">
+      <div class="notif-wrapper">
+        <button type="button" class="notif-btn" title="Notificaciones" aria-label="Notificaciones"
+                aria-haspopup="true" aria-expanded="false" aria-controls="notifPopover" data-notif-toggle>
+          <i data-lucide="bell"></i>
+          {% if notificaciones_pendientes_count > 0 %}
+            <span class="notif-badge">{{ notificaciones_pendientes_count }}</span>
+          {% endif %}
+        </button>
+        <div id="notifPopover" class="notif-popover" role="dialog" aria-label="Notificaciones" aria-hidden="true">
+          {% csrf_token %}
+          <div class="notif-popover-header">
+            <span class="notif-popover-title">Notificaciones</span>
+            <div class="notif-popover-actions">
+              <button type="button" class="notif-action-btn" data-notif-mark-all
+                      data-url="{% url 'notificaciones_marcar_todas_leidas' %}"
+                      title="Marcar todas como leídas"{% if not notificaciones_pendientes_count %} hidden{% endif %}>Marcar leídas</button>
+              <button type="button" class="notif-action-btn danger" data-notif-clear
+                      data-url="{% url 'notificaciones_limpiar' %}"
+                      title="Borrar todas las notificaciones"{% if not notificaciones %} hidden{% endif %}>Limpiar</button>
+            </div>
+          </div>
+          <div class="notif-popover-body" data-notif-body>
+            {% for notif in notificaciones %}
+              <div class="notif-popover-item{% if not notif.leida %} is-unread{% endif %}" data-notif-id="{{ notif.id }}">
+                <i data-lucide="circle"></i>
+                <div class="notif-popover-text">
+                  <span>{{ notif.mensaje }}</span>
+                  <small>{{ notif.fecha|date:"d/m/Y H:i" }}</small>
+                </div>
+              </div>
+            {% empty %}
+              <div class="notif-popover-empty" data-notif-empty>
+                <i data-lucide="bell-off"></i>
+                <span>No hay notificaciones</span>
+              </div>
+            {% endfor %}
+          </div>
+          <button type="button" class="notif-popover-footer" data-notif-ver-todas
+                  data-url="{% url 'notificaciones_api_lista' %}"{% if not notificaciones %} hidden{% endif %}>Ver todas</button>
         </div>
+      </div>
+      <div class="user-dropdown-wrapper" id="adminUserDropdown">
+        <button type="button" class="user-chip" id="adminUserDropdownBtn"
+                aria-haspopup="true" aria-expanded="false" aria-controls="adminUserDropdownMenu"
+                data-call="toggleAdminUserDropdown" data-arg-0="$event">
+          <div class="user-avatar" style="overflow:hidden; padding:0; background:transparent;">
+            <img src="{% static 'IMG/admin_soporte.svg' %}" alt="Administrador" style="width:100%; height:100%; object-fit:cover; border-radius:50%;">
+          </div>
+          <div>
+            <div class="user-name">{{ request.user.nombre|default:"Administrador" }}</div>
+            <div class="user-role">Control Total</div>
+          </div>
+          <i data-lucide="chevron-down" class="user-chip-chevron"></i>
+        </button>
+        <div class="user-dropdown-menu" id="adminUserDropdownMenu" role="menu" hidden>
+          <div class="user-dropdown-header">
+            <div class="user-dropdown-avatar">
+              <img src="{% static 'IMG/admin_soporte.svg' %}" alt="Administrador">
+            </div>
+            <div class="user-dropdown-meta">
+              <div class="user-dropdown-name">{{ request.user.nombre|default:"Administrador" }}</div>
+              <div class="user-dropdown-email">{{ request.user.email|default:request.user.username }}</div>
+              <span class="user-dropdown-tag verified">Administrador</span>
+            </div>
+          </div>
+          <div class="user-dropdown-body">
+            <button type="button" class="user-dropdown-item" role="menuitem" data-call="closeAdminUserDropdown" data-then="showSection" data-then-arg-0="configSection">
+              <i data-lucide="settings"></i>
+              <span>Configuración</span>
+            </button>
+            <button type="button" class="user-dropdown-item" role="menuitem" data-call="closeAdminUserDropdown" data-then="showSection" data-then-arg-0="reportsSection">
+              <i data-lucide="file-bar-chart"></i>
+              <span>Reportes Oficiales</span>
+            </button>
+            <div class="user-dropdown-divider" role="separator"></div>
+            <button type="button" class="user-dropdown-item" id="adminThemeToggle" role="menuitem" data-call="toggleAdminTheme" aria-pressed="true">
+              <span class="theme-toggle-morph" aria-hidden="true">
+                <span class="sun-rays"></span>
+                <span class="main-circle"></span>
+              </span>
+              <span id="adminThemeLabel">Tema oscuro</span>
+            </button>
+            <div class="user-dropdown-divider" role="separator"></div>
+            <a class="user-dropdown-item is-danger" role="menuitem" href="{% url 'logout' %}" data-call="cerrarSesionConSpinner" data-arg-0="$event" data-arg-1="$el">
+              <i data-lucide="log-out"></i>
+              <span>Cerrar Sesión</span>
+            </a>
+          </div>
+        </div>
+      </div>
       </div>
     </header>
 
     <!-- Content -->
     <main class="main-content">
+      {% include 'partials/_flash_toasts.html' %}
 
-      <!-- Estadísticas -->
-      <section id="statsSection" class="section-v active">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Estado Global del Sistema</div>
-            <div class="page-subtitle">Métricas en tiempo real de la plataforma</div>
-          </div>
-        </div>
-
-        <!-- Tarjetas principales -->
-        <div class="metrics-grid">
-          <div class="metric-card dark">
-            <div class="mc-header">
-              <div class="mc-label">Usuarios Totales</div>
-              <div class="mc-icon"><i data-lucide="users"></i></div>
-            </div>
-            <div class="mc-value">{{ total_usuarios }}</div>
-            <div class="mc-sub" style="color:rgba(255,255,255,.5);">Registrados en plataforma</div>
-          </div>
-          <div class="metric-card accent">
-            <div class="mc-header">
-              <div class="mc-label">Empresas Activas</div>
-              <div class="mc-icon"><i data-lucide="building"></i></div>
-            </div>
-            <div class="mc-value">{{ total_empresas }}</div>
-            <div class="mc-sub">Corporaciones registradas</div>
-          </div>
-          <div class="metric-card info">
-            <div class="mc-header">
-              <div class="mc-label">Desarrolladores</div>
-              <div class="mc-icon"><i data-lucide="code"></i></div>
-            </div>
-            <div class="mc-value">{{ total_devs }}</div>
-            <div class="mc-sub">Talentos activos</div>
-          </div>
-          <div class="metric-card warning" data-testid="metric-usuarios-inactivos">
-            <div class="mc-header">
-              <div class="mc-label">Usuarios Inactivos</div>
-              <div class="mc-icon"><i data-lucide="user-slash"></i></div>
-            </div>
-            <div class="mc-value">{{ usuarios_inactivos }}</div>
-            <div class="mc-sub">Cuentas sin actividad</div>
-          </div>
-          <div class="metric-card danger" data-testid="metric-usuarios-suspendidos">
-            <div class="mc-header">
-              <div class="mc-label">Usuarios Suspendidos</div>
-              <div class="mc-icon"><i data-lucide="user-lock"></i></div>
-            </div>
-            <div class="mc-value">{{ usuarios_suspendidos }}</div>
-            <div class="mc-sub">Cuentas restringidas</div>
-          </div>
-        </div>
-
-        <!-- Métricas de proyectos -->
-        <div class="metrics-grid mb-24">
-          <div class="metric-card success">
-            <div class="mc-header">
-              <div class="mc-label">Finalizados</div>
-              <div class="mc-icon"><i data-lucide="check"></i></div>
-            </div>
-            <div class="mc-value">{{ p_fin }}</div>
-            <div class="mc-sub">Proyectos completados</div>
-          </div>
-          <div class="metric-card info">
-            <div class="mc-header">
-              <div class="mc-label">En Desarrollo</div>
-              <div class="mc-icon"><i data-lucide="rocket"></i></div>
-            </div>
-            <div class="mc-value">{{ p_des }}</div>
-            <div class="mc-sub">En marcha ahora</div>
-          </div>
-          <div class="metric-card warning">
-            <div class="mc-header">
-              <div class="mc-label">Disponibles</div>
-              <div class="mc-icon"><i data-lucide="clock"></i></div>
-            </div>
-            <div class="mc-value">{{ p_pub }}</div>
-            <div class="mc-sub">Buscando talento</div>
-          </div>
-          <div class="metric-card accent">
-            <div class="mc-header">
-              <div class="mc-label">Postulaciones</div>
-              <div class="mc-icon"><i data-lucide="file-text"></i></div>
-            </div>
-            <div class="mc-value">{{ post_pen }}</div>
-            <div class="mc-sub">Pendientes de revisión</div>
-          </div>
-          <div class="metric-card warning">
-            <div class="mc-header">
-              <div class="mc-label">Calificación</div>
-              <div class="mc-icon"><i data-lucide="star"></i></div>
-            </div>
-            <div class="mc-value">{{ promedio_global }}</div>
-            <div class="mc-sub">Promedio global</div>
-          </div>
-          <div class="metric-card danger">
-            <div class="mc-header">
-              <div class="mc-label">En Retraso</div>
-              <div class="mc-icon"><i data-lucide="alert-triangle"></i></div>
-            </div>
-            <div class="mc-value">{{ p_ret }}</div>
-            <div class="mc-sub">Requieren atención</div>
-          </div>
-        </div>
-
-        <!-- Notificaciones + Últimos proyectos -->
-        <div class="grid-2col">
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title"><i style="margin-right:8px;opacity:.5;" data-lucide="bell"></i>Notificaciones Recientes</div>
-            </div>
-            <ul class="notif-list">
-              {% for notif in notificaciones %}
-                <li class="notif-item">
-                  <i data-lucide="circle"></i>
-                  <div>
-                    <strong>{{ notif.get_tipo_display }}:</strong> {{ notif.mensaje }}
-                    <br><small style="color:var(--text-muted);">{{ notif.fecha|date:"d/m H:i" }}</small>
-                  </div>
-                </li>
-              {% empty %}
-                <div class="empty-state" style="padding:20px;"><i data-lucide="inbox"></i><p>Sin notificaciones</p></div>
-              {% endfor %}
-            </ul>
-          </div>
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title"><i style="margin-right:8px;opacity:.5;" data-lucide="folder-open"></i>Últimos Proyectos</div>
-            </div>
-            <table class="data-table" style="margin-top:0;">
-              <tbody>
-                {% for p in proyectos_todos|slice:":5" %}
-                  <tr>
-                    <td><strong>{{ p.titulo }}</strong><br><small style="color:var(--text-muted);">{{ p.empresa.username }}</small></td>
-                    <td style="text-align:right;"><span class="badge badge-gray">{{ p.get_estado_display|upper }}</span></td>
-                  </tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-        <!-- Rankings de desempeño -->
-        <div class="grid-2col">
-          <!-- Ranking talento -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title"><i style="margin-right:8px;opacity:.5;" data-lucide="star"></i>Talento Destacado</div>
-            </div>
-            <div style="margin-bottom:16px;">
-              <div class="label-section">Mejor Calificados</div>
-              <table class="data-table" style="margin-top:0;">
-                <tbody>
-                  {% for dev in ranking_talento %}
-                    <tr>
-                      <td>{{ dev.0 }}</td>
-                      <td style="text-align:right;color:#f59e0b;font-weight:600;">★ {{ dev.2 }}</td>
-                    </tr>
-                  {% empty %}
-                    <tr><td colspan="2" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            <div>
-              <div class="label-section label-danger">Talento en Alerta</div>
-              <table class="data-table" style="margin-top:0;">
-                <tbody>
-                  {% for dev in ranking_bajo %}
-                    <tr>
-                      <td>{{ dev.0 }}</td>
-                      <td style="color:var(--danger);font-weight:600;">★ {{ dev.2 }}</td>
-                      <td style="text-align:right;">
-                        <button type="button" class="btn btn-danger btn-sm"
-                                data-chat-open data-receptor="{{ dev.3 }}" data-proyecto="0"
-                                data-nombre="{{ dev.0 }}">Intervenir</button>
-                      </td>
-                    </tr>
-                  {% empty %}
-                    <tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Sin alertas</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
-
-          <!-- Ranking empresas -->
-          <div class="card">
-            <div class="card-header">
-              <div class="card-title"><i style="margin-right:8px;opacity:.5;" data-lucide="building"></i>Desempeño de Empresas</div>
-            </div>
-            <div style="margin-bottom:16px;">
-              <div class="label-section">Mejor Calificadas</div>
-              <table class="data-table" style="margin-top:0;">
-                <tbody>
-                  {% for emp in ranking_empresas %}
-                    <tr>
-                      <td>{{ emp.1|default:emp.0 }}</td>
-                      <td style="text-align:right;color:#3b82f6;font-weight:600;">★ {{ emp.2 }}</td>
-                      <td style="text-align:right;">
-                        <button type="button" class="btn btn-secondary btn-sm"
-                                data-chat-open data-receptor="{{ emp.4 }}" data-proyecto="0"
-                                data-nombre="{{ emp.1|default:emp.0 }}"><i data-lucide="message"></i></button>
-                      </td>
-                    </tr>
-                  {% empty %}
-                    <tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-            <div>
-              <div class="label-section label-warning">Empresas en Bajo</div>
-              <table class="data-table" style="margin-top:0;">
-                <tbody>
-                  {% for emp in ranking_empresas_bajo %}
-                    <tr>
-                      <td>{{ emp.1|default:emp.0 }}</td>
-                      <td style="color:#f59e0b;font-weight:600;">★ {{ emp.2 }}</td>
-                      <td style="text-align:right;">
-                        <button type="button" class="btn btn-secondary btn-sm" style="color:#f59e0b;"
-                                data-chat-open data-receptor="{{ emp.4 }}" data-proyecto="0"
-                                data-nombre="{{ emp.1|default:emp.0 }}">Mediar</button>
-                      </td>
-                    </tr>
-                  {% empty %}
-                    <tr><td colspan="3" style="text-align:center;color:var(--text-muted);">Sin alertas</td></tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        </div>
-
-        <!-- Historial de reseñas -->
-        <div class="card">
-          <div class="card-header">
-            <div class="card-title"><i style="margin-right:8px;opacity:.5;" data-lucide="comments"></i>Historial de Reseñas</div>
-            <div class="card-subtitle">Monitor de comentarios entre Empresas y Desarrolladores</div>
-          </div>
-          <div class="table-wrapper" style="margin-top:0;border:none;box-shadow:none;">
-            <table class="data-table">
-              <thead>
-                <tr>
-                  <th>Evaluador</th>
-                  <th>Evaluado</th>
-                  <th>Nota</th>
-                  <th>Comentario</th>
-                </tr>
-              </thead>
-              <tbody>
-                {% for r in resenas_auditoria %}
-                  <tr>
-                    <td>{{ r.0 }} <span style="font-size:10px;color:var(--text-muted);">({{ r.4|upper }})</span></td>
-                    <td>{{ r.1 }}</td>
-                    <td style="text-align:center;font-weight:700;">{{ r.2 }}</td>
-                    <td style="font-style:italic;color:var(--text-secondary);">"{{ r.3|truncatechars:60 }}"</td>
-                  </tr>
-                {% empty %}
-                  <tr><td colspan="4"><div class="empty-state" style="padding:20px;"><i data-lucide="file-x"></i><p>No hay reseñas registradas aún</p></div></td></tr>
-                {% endfor %}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </section>
-
-      <!-- Proyectos -->
-      <section id="projectsSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Monitor Maestro de Proyectos</div>
-            <div class="page-subtitle">Supervisión y moderación de todos los proyectos activos</div>
-          </div>
-        </div>
-
-        <!-- Search + Filters for Projects -->
-        <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap;">
-          <input type="text" id="projectSearch" placeholder="🔍 Buscar proyecto..." oninput="filterProjects()"
-            style="flex:1; min-width:200px; padding:8px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--card-bg); color:var(--text-primary);">
-          <select id="projectEstadoFilter" onchange="filterProjects()"
-            style="padding:8px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--card-bg); color:var(--text-primary);">
-            <option value="">Todos los estados</option>
-            <option value="publicado">Publicado</option>
-            <option value="en_desarrollo">En Desarrollo</option>
-            <option value="en_revision">En Revisión</option>
-            <option value="finalizado">Finalizado</option>
-            <option value="rechazado">Rechazado</option>
-          </select>
-        </div>
-
-        <div class="table-wrapper">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>Proyecto</th>
-                <th>Empresa</th>
-                <th>Estado</th>
-                <th>Desarrolladores / Hitos</th>
-                <th>Moderación</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for p in proyectos_todos %}
-                <tr data-titulo="{{ p.titulo }}" data-empresa="{{ p.empresa.username }}" data-estado="{{ p.estado }}">
-                  <td>
-                    <strong>{{ p.titulo }}</strong><br>
-                    <small style="color:var(--text-muted);">{{ p.vacantes }} vacantes</small>
-                  </td>
-                  <td style="color:var(--text-secondary);">{{ p.empresa.username }}</td>
-                  <td><span class="badge badge-gray">{{ p.get_estado_display|upper }}</span></td>
-                  <td>
-                    {% if p.contratos_activos %}
-                      <div style="display:flex;flex-direction:column;gap:4px;">
-                        {% for contrato in p.contratos_activos %}
-                          <div style="display:flex;align-items:center;justify-content:space-between;background:var(--page-bg);padding:4px 10px;border-radius:6px;font-size:12px;border-left:3px solid #111;">
-                            <span><strong>{{ contrato.desarrollador.nombre|default:contrato.desarrollador.username }}</strong></span>
-                            <span style="color:var(--text-muted);">{{ contrato.hitos_completados }}/{{ contrato.total_hitos }}</span>
-                          </div>
-                        {% endfor %}
-                      </div>
-                    {% else %}
-                      <span style="color:var(--text-muted);font-style:italic;font-size:12px;">Sin desarrolladores</span>
-                    {% endif %}
-                  </td>
-                  <td>
-                    <div style="display:flex;gap:6px;">
-                      <button type="button" class="btn btn-secondary btn-sm"
-                              data-chat-open data-receptor="{{ p.empresa.id }}" data-proyecto="0"
-                              data-nombre="{{ p.empresa.nombre|default:p.empresa.username }}">
-                        <i data-lucide="comments"></i>
-                      </button>
-                      <a href="{% url 'ver_avances' p.id %}" data-abrir-avances data-url="{% url 'ver_avances' p.id %}" class="btn btn-secondary btn-sm">
-                        <i data-lucide="eye"></i>
-                      </a>
-                    </div>
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-
-        <!-- Alertas de inactividad -->
-        {% if alertas_retraso %}
-          <div style="margin-top:32px;">
-            <div style="display:flex;align-items:center;gap:8px;margin-bottom:16px;">
-              <i style="color:var(--danger);" data-lucide="alert-triangle"></i>
-              <div class="page-title" style="font-size:16px;color:var(--danger);">Proyectos con Alerta de Inactividad (&gt; {{ dias_alerta_retraso|default:15 }} días)</div>
-            </div>
-            <div class="table-wrapper" style="border-color:#fecaca;" data-testid="tabla-alertas-inactividad">
-              <table class="data-table">
-                <thead style="background:#fef2f2;">
-                  <tr>
-                    <th style="color:var(--danger);">Proyecto</th>
-                    <th style="color:var(--danger);">Empresa</th>
-                    <th style="color:var(--danger);">Desarrollador</th>
-                    <th style="color:var(--danger);">Inactividad</th>
-                    <th style="color:var(--danger);">Acción</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {% for alerta in alertas_retraso %}
-                    <tr>
-                      <td><strong>{{ alerta.0 }}</strong></td>
-                      <td>{{ alerta.1 }}</td>
-                      <td>{{ alerta.2 }}</td>
-                      <td style="color:var(--danger);font-weight:700;">{{ alerta.3 }} días</td>
-                      <td>
-                        <button type="button" class="btn btn-danger btn-sm"
-                                data-chat-open data-receptor="{{ alerta.4 }}" data-proyecto="0"
-                                data-nombre="{{ alerta.1 }}">Intervenir</button>
-                      </td>
-                    </tr>
-                  {% endfor %}
-                </tbody>
-              </table>
-            </div>
-          </div>
-        {% endif %}
-      </section>
-
-      <!-- Explorar Catálogo (Sección Integrada para Administrador) -->
-      <section id="explorarSection" class="section-v">
-        <div class="page-header" style="display:flex; justify-content:space-between; align-items:flex-start; flex-wrap:wrap; gap:16px;">
-          <div>
-            <div class="page-title" style="display:flex; align-items:center; gap:10px;">
-              <i data-lucide="compass" style="color:var(--accent); width:24px; height:24px;"></i>
-              Explorar Catálogo de Proyectos
-            </div>
-            <div class="page-subtitle">Inspección directa de proyectos y ofertas publicadas en la plataforma</div>
-          </div>
-          <div style="display:flex; align-items:center; gap:10px;">
-            <span class="badge badge-info" id="adminExploreCountBadge" style="font-family:var(--font-mono); font-size:11px;">
-              {{ proyectos_catalogo|length }} PROYECTOS
-            </span>
-          </div>
-        </div>
-
-        <!-- Barra de Filtros Cyber Dark para Admin -->
-        <div class="filters-bar" style="display:flex; flex-wrap:wrap; gap:12px; align-items:flex-end; margin-bottom:24px; background:var(--card-bg); padding:16px; border:1px solid var(--border); border-radius:var(--radius);">
-          <div class="filter-group" style="flex:1; min-width:220px;">
-            <label class="form-label" style="font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted); margin-bottom:6px; display:block;">
-              Buscar por palabra clave o empresa
-            </label>
-            <div style="position:relative;">
-              <input type="text" id="adminExploreSearch" class="form-control" placeholder="Buscar por título, empresa o descripción..." style="width:100%; padding-left:34px; background:var(--page-bg); border:1px solid var(--border); color:var(--text-primary); border-radius:var(--radius-sm); height:40px; font-size:13px;">
-              <i data-lucide="search" style="position:absolute; left:10px; top:50%; transform:translateY(-50%); color:var(--text-muted); width:15px; height:15px;"></i>
-            </div>
-          </div>
-
-          <div class="filter-group" style="min-width:180px;">
-            <label class="form-label" style="font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted); margin-bottom:6px; display:block;">
-              Tipo de Solución
-            </label>
-            <select id="adminExploreCategory" class="form-select" style="width:100%; background:var(--page-bg); border:1px solid var(--border); color:var(--text-primary); border-radius:var(--radius-sm); height:40px; font-size:13px; padding:0 12px;">
-              <option value="">Todas las categorías</option>
-              {% for c in categorias_solucion %}
-                <option value="{{ c.slug }}">{{ c.nombre }}</option>
-              {% endfor %}
-            </select>
-          </div>
-
-          <div class="filter-group" style="min-width:140px;">
-            <label class="form-label" style="font-family:var(--font-mono); font-size:11px; text-transform:uppercase; letter-spacing:0.05em; color:var(--text-muted); margin-bottom:6px; display:block;">
-              Estado
-            </label>
-            <select id="adminExploreEstado" class="form-select" style="width:100%; background:var(--page-bg); border:1px solid var(--border); color:var(--text-primary); border-radius:var(--radius-sm); height:40px; font-size:13px; padding:0 12px;">
-              <option value="">Todos los estados</option>
-              <option value="publicado">Publicado</option>
-              <option value="en_desarrollo">En Desarrollo</option>
-              <option value="en_revision">En Revisión</option>
-              <option value="finalizado">Finalizado</option>
-            </select>
-          </div>
-
-          <div style="display:flex; gap:8px;">
-            <button type="button" class="btn btn-secondary" id="adminExploreResetBtn" style="height:40px; padding:0 16px; font-size:12.5px;" onclick="resetAdminExploreFilters()">
-              <i data-lucide="rotate-ccw" style="width:14px; height:14px; margin-right:4px;"></i> Limpiar
-            </button>
-          </div>
-        </div>
-
-        <!-- Grid de Proyectos para Admin -->
-        <div class="cards-grid" id="adminExploreGrid">
-          {% for p in proyectos_catalogo %}
-            <div class="project-card admin-explore-card"
-                 data-id="{{ p.id }}"
-                 data-titulo="{{ p.titulo|lower }}"
-                 data-desc="{{ p.descripcion|lower }}"
-                 data-tipo="{{ p.tipo_solucion|lower }}"
-                 data-prioridad="{{ p.prioridad|lower }}"
-                 data-estado="{{ p.estado|lower }}"
-                 data-empresa="{{ p.empresa.nombre|default:p.empresa.username|lower }}"
-                 style="display:flex; flex-direction:column; justify-content:space-between;">
-              
-              <div>
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px; gap:8px;">
-                  <span class="tag-solucion">{{ p.get_tipo_solucion_display|default:p.tipo_solucion }}</span>
-                  <span class="badge badge-{% if p.estado == 'publicado' %}info{% elif p.estado == 'en_desarrollo' %}warning{% elif p.estado == 'finalizado' %}success{% else %}gray{% endif %}" style="font-family:var(--font-mono); font-size:10.5px;">
-                    {{ p.get_estado_display|upper }}
-                  </span>
-                </div>
-
-                <h3 class="project-card-title" style="font-size:16px; font-weight:700; margin-bottom:8px; line-height:1.3;">
-                  {{ p.titulo }}
-                </h3>
-
-                <div style="display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px; align-items:center;">
-                  <span class="badge badge-{% if p.prioridad == 'alta' %}danger{% elif p.prioridad == 'media' %}warning{% else %}info{% endif %}" style="font-family:var(--font-mono); font-size:10.5px;">
-                    {{ p.prioridad|upper }}
-                  </span>
-                  <span class="badge badge-gray" style="font-family:var(--font-mono); font-size:10.5px; display:inline-flex; align-items:center; gap:4px;">
-                    <i data-lucide="users" style="width:11px; height:11px;"></i> {{ p.num_postulaciones }} postulantes
-                  </span>
-                  <span class="badge badge-gray" style="font-family:var(--font-mono); font-size:10.5px; display:inline-flex; align-items:center; gap:4px;">
-                    <i data-lucide="door-open" style="width:11px; height:11px;"></i> {{ p.vacantes_disponibles }} de {{ p.vacantes }} libres
-                  </span>
-                </div>
-
-                <p class="project-desc" style="display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden;">
-                  {{ p.descripcion }}
-                </p>
-              </div>
-
-              <!-- Footer de la Card para Admin -->
-              <div class="card-footer" style="padding-top:14px; border-top:1px solid rgba(255,255,255,0.06); display:flex; justify-content:space-between; align-items:center; gap:10px;">
-                <div style="display:flex; align-items:center; gap:10px; min-width:0;">
-                  <div class="user-avatar" style="width:34px; height:34px; font-size:12px; border-radius:6px; flex-shrink:0;">
-                    {% if p.empresa.perfil_empresa.logo %}
-                      <img src="{{ p.empresa.perfil_empresa.logo.url }}" alt="{{ p.empresa.nombre }}" style="width:100%; height:100%; object-fit:cover; border-radius:6px;">
-                    {% else %}
-                      {{ p.empresa.nombre|default:p.empresa.username|slice:":1"|upper }}
-                    {% endif %}
-                  </div>
-                  <div style="min-width:0;">
-                    <div style="font-size:12.5px; font-weight:600; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">
-                      {{ p.empresa.nombre|default:p.empresa.username }}
-                    </div>
-                    <div style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px; margin-top:2px;">
-                      {% if p.empresa_reputacion > 0 %}
-                        <i data-lucide="star" style="width:11px; height:11px; color:#f59e0b; fill:#f59e0b;"></i>
-                        <span style="color:#f59e0b; font-weight:600;">{{ p.empresa_reputacion|floatformat:1 }}</span>
-                      {% else %}
-                        <span>Empresa nueva</span>
-                      {% endif %}
-                      {% if p.empresa.perfil_empresa.es_verificada %}
-                        <span style="color:var(--accent); display:inline-flex; align-items:center;" title="Verificada">
-                          <i data-lucide="check-circle" style="width:11px; height:11px; margin-left:3px;"></i>
-                        </span>
-                      {% endif %}
-                    </div>
-                  </div>
-                </div>
-
-                <div style="display:inline-flex; gap:6px;">
-                  <button type="button" class="btn btn-secondary btn-sm" title="Chat con empresa"
-                          data-chat-open data-receptor="{{ p.empresa.id }}" data-proyecto="0"
-                          data-nombre="{{ p.empresa.nombre|default:p.empresa.username }}">
-                    <i data-lucide="message-square" style="width:13px; height:13px;"></i>
-                  </button>
-                  <a href="{% url 'ver_avances' p.id %}" data-abrir-avances data-url="{% url 'ver_avances' p.id %}" class="btn btn-primary btn-sm" title="Ver avances y gestión">
-                    <i data-lucide="eye" style="width:13px; height:13px; margin-right:4px;"></i> Ver
-                  </a>
-                </div>
-              </div>
-
-            </div>
-          {% empty %}
-            <div class="empty-state" style="grid-column:1 / -1;">
-              <i data-lucide="inbox" style="width:36px; height:36px; margin-bottom:12px; opacity:0.5;"></i>
-              <p style="font-size:15px; font-weight:600; margin-bottom:4px;">No hay proyectos registrados en el catálogo</p>
-            </div>
-          {% endfor %}
-
-          <!-- Elemento Empty de Filtro JS para Admin -->
-          <div id="adminExploreNoMatches" class="empty-state" style="grid-column:1 / -1; display:none;">
-            <i data-lucide="search-x" style="width:36px; height:36px; margin-bottom:12px; opacity:0.5;"></i>
-            <p style="font-size:15px; font-weight:600; margin-bottom:4px;">No se encontraron proyectos con los filtros actuales</p>
-            <p style="color:var(--text-muted); font-size:13px; margin-bottom:16px;">Prueba ajustando los términos de búsqueda o limpiando los filtros.</p>
-            <button type="button" class="btn btn-primary btn-sm" onclick="resetAdminExploreFilters()">
-              Limpiar filtros
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <!-- Chat Central (panel tipo WhatsApp: lista a la izquierda, conversación a la derecha) -->
-      <section id="chatSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Centro de Mensajería Global</div>
-            <div class="page-subtitle">Conversaciones activas con todos los perfiles del sistema</div>
-          </div>
-        </div>
-
-        <div class="jd-chat" data-chat-root data-send-url="{% url 'api_enviar' %}"
-             data-session-url="{% url 'api_sesion' %}"
-             data-yo-id="{{ request.user.id }}"
-             data-url-general="{% url 'api_conversacion' 987654321 %}"
-             data-url-proyecto="{% url 'api_conversacion_proyecto' 987654321 987654321 %}">
-          <aside class="jd-chat-list">
-            <div class="jd-chat-list-head">
-              <span>Conversaciones</span>
-              <span class="jd-chat-count">{{ conversaciones|length }}</span>
-            </div>
-            <div class="jd-chat-items" data-chat-list>
-              {% for conv in conversaciones %}
-              <button type="button" class="jd-chat-item"
-                      data-url="{% url 'api_conversacion' conv.usuario.id %}"
-                      data-receptor="{{ conv.usuario.id }}" data-proyecto="0">
-                <span class="jd-chat-avatar">{{ conv.usuario.username|slice:":1"|upper }}</span>
-                <span class="jd-chat-item-body">
-                  <span class="jd-chat-item-top">
-                    <span class="jd-chat-name">{{ conv.usuario.username }}</span>
-                    <span class="jd-chat-time">{{ conv.ultimo_mensaje.fecha_envio|date:"H:i" }}</span>
-                  </span>
-                  <span class="jd-chat-preview">{{ conv.ultimo_mensaje.contenido|truncatechars:46 }}</span>
-                </span>
-                {% if conv.pendiente %}<span class="jd-chat-dot" title="Mensaje sin leer"></span>{% endif %}
-              </button>
-              {% empty %}
-              <div class="jd-chat-list-empty">
-                <i data-lucide="comments"></i>
-                No hay conversaciones registradas
-              </div>
-              {% endfor %}
-            </div>
-          </aside>
-
-          <section class="jd-chat-panel">
-            <div class="jd-chat-empty" data-chat-empty>
-              <i data-lucide="comments"></i>
-              <p>Selecciona una conversación</p>
-              <span>Elige un contacto de la lista</span>
-            </div>
-
-            <div class="jd-chat-conv" data-chat-conv>
-              <header class="jd-chat-head">
-                <button type="button" class="jd-chat-back" data-chat-back aria-label="Volver">
-                  <i data-lucide="arrow-left"></i>
-                </button>
-                <span class="jd-chat-avatar" data-chat-avatar>?</span>
-                <div class="jd-chat-head-info">
-                  <div class="jd-chat-head-name" data-chat-name>—</div>
-                  <div class="jd-chat-head-sub" data-chat-sub>—</div>
-                </div>
-              </header>
-
-              <div class="jd-chat-messages" data-chat-messages role="log" aria-live="polite"></div>
-              <div class="jd-chat-error" data-chat-error hidden></div>
-
-              <form class="jd-chat-form" data-chat-form>
-                {% csrf_token %}
-                <input type="text" class="jd-chat-input" name="contenido"
-                       placeholder="Escribe un mensaje…" autocomplete="off"
-                       maxlength="2000" data-chat-input>
-                <button type="submit" class="jd-chat-send" data-chat-send aria-label="Enviar">
-                  <i data-lucide="paper-plane"></i>
-                </button>
-              </form>
-
-              <div class="jd-chat-readonly" data-chat-readonly hidden>
-                <i data-lucide="lock"></i> Este proyecto ha finalizado: el chat es de solo lectura.
-              </div>
-            </div>
-          </section>
-        </div>
-      </section>
-
-      <!-- Usuarios -->
-      <section id="usersSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Directorio de Usuarios</div>
-            <div class="page-subtitle">Gestión y control de acceso a la plataforma</div>
-          </div>
-          <button class="btn btn-primary" onclick="openCreateUserModal()">
-            <i data-lucide="user-plus"></i> Nuevo Usuario
-          </button>
-        </div>
-
-        <!-- Search + Filters + Bulk Actions -->
-        <div style="display:flex; gap:12px; margin-bottom:16px; flex-wrap:wrap; align-items:center;">
-          <input type="text" id="userSearch" placeholder="🔍 Buscar usuario..." oninput="filterUsers()"
-            style="flex:1; min-width:200px; padding:8px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--card-bg); color:var(--text-primary);">
-          <select id="userRoleFilter" onchange="filterUsers()"
-            style="padding:8px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--card-bg); color:var(--text-primary);">
-            <option value="">Todos los roles</option>
-            <option value="desarrollador">Desarrollador</option>
-            <option value="empresa">Empresa</option>
-            <option value="administrador">Administrador</option>
-          </select>
-          <select id="userStatusFilter" onchange="filterUsers()"
-            style="padding:8px 14px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--card-bg); color:var(--text-primary);">
-            <option value="">Todos los estados</option>
-            <option value="active">Activo</option>
-            <option value="inactive">Inactivo / Suspendido</option>
-          </select>
-          <form method="get" action="{% url 'dashboard_admin' %}" style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
-            <input type="hidden" name="section" value="usersSection">
-            <label style="font-size:12px; color:var(--text-muted);">Registro desde</label>
-            <input type="date" name="fecha_desde" value="{{ fecha_desde }}" data-testid="filtro-fecha-desde"
-              style="padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--card-bg); color:var(--text-primary);">
-            <label style="font-size:12px; color:var(--text-muted);">hasta</label>
-            <input type="date" name="fecha_hasta" value="{{ fecha_hasta }}" data-testid="filtro-fecha-hasta"
-              style="padding:8px 12px; border:1px solid var(--border); border-radius:var(--radius-sm); font-size:13px; background:var(--card-bg); color:var(--text-primary);">
-            <button type="submit" class="btn btn-primary btn-sm">Filtrar</button>
-          </form>
-          <div id="bulkActions" style="display:none; gap:8px;">
-            <button class="btn btn-success btn-sm" onclick="bulkToggleUsers('activate')"><i data-lucide="check"></i> Activar</button>
-            <button class="btn btn-danger btn-sm" onclick="bulkToggleUsers('suspend')"><i data-lucide="ban"></i> Suspender</button>
-            <span id="bulkCount" style="font-size:12px; color:var(--text-muted);"></span>
-          </div>
-        </div>
-
-        <div class="table-wrapper">
-          <table class="data-table" id="usersTable">
-            <thead>
-              <tr>
-                <th style="width:40px;"><input type="checkbox" id="selectAllUsers" onchange="toggleAllUsers(this)"></th>
-                <th>Usuario / Nombre</th>
-                <th>Email</th>
-                <th>Rol</th>
-                <th>Registro</th>
-                <th style="text-align:center;">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for u in usuarios_todos %}
-                <tr data-username="{{ u.username }}" data-nombre="{{ u.nombre|default:'' }}" data-email="{{ u.email }}" data-rol="{{ u.rol }}" data-active="{{ u.is_active|yesno:'active,inactive' }}" data-fecha-registro="{{ u.date_joined|date:'Y-m-d' }}" data-id="{{ u.id }}">
-                  <td><input type="checkbox" class="user-checkbox" value="{{ u.id }}" onchange="updateBulkActions()"></td>
-                  <td>
-                    <div style="display:flex;align-items:center;gap:10px;">
-                      <div class="user-avatar" style="width:32px;height:32px;font-size:12px;background:#374151;">
-                        {{ u.username|slice:":1"|upper }}
-                      </div>
-                      <div>
-                        <strong>{{ u.username }}</strong><br>
-                        <small style="color:var(--text-muted);">{{ u.nombre|default:"—" }}</small>
-                      </div>
-                    </div>
-                  </td>
-                  <td style="color:var(--text-secondary);">{{ u.email }}</td>
-                  <td>
-                    <span class="badge {% if u.rol == 'administrador' %}badge-dark{% elif u.rol == 'empresa' %}badge-info{% else %}badge-gray{% endif %}">
-                      {{ u.get_rol_display }}
-                    </span>
-                  </td>
-                  <td style="color:var(--text-secondary);">{{ u.date_joined|date:"d/m/Y" }}</td>
-                  <td style="text-align:center; white-space:nowrap;">
-                    <form action="{% url 'admin_toggle_usuario' u.id %}" method="POST" style="display:inline;">
-                      {% csrf_token %}
-                      <button type="submit" style="border:none;background:none;cursor:pointer;font-size:16px; margin-right:8px;" title="Alternar Estado">
-                        {% if u.is_active %}
-                          <i style="color:var(--success);" data-lucide="toggle-on"></i>
-                        {% else %}
-                          <i style="color:var(--text-muted);" data-lucide="toggle-off"></i>
-                        {% endif %}
-                      </button>
-                    </form>
-                    <button onclick="openEditUserModal({{ u.id }})" style="border:none;background:none;cursor:pointer;font-size:16px; margin-right:8px; color:var(--info);" title="Editar">
-                      <i data-lucide="pencil"></i>
-                    </button>
-                    <button onclick="deleteUser({{ u.id }}, '{{ u.username }}')" style="border:none;background:none;cursor:pointer;font-size:16px; color:var(--danger);" title="Eliminar">
-                      <i data-lucide="trash-2"></i>
-                    </button>
-                  </td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- Modales Crud Usuarios -->
-      <!-- Modal Editar Usuario -->
-      <div id="editUserModal" class="modal-overlay" onclick="if(event.target===this)closeModal('editUserModal')">
-        <div class="modal-box">
-          <h3 style="margin-bottom:16px; font-size:18px;">Editar Usuario</h3>
-          <form id="editUserForm">
-            <input type="hidden" id="edit-id">
-            <div class="form-group">
-              <label class="form-label">Email</label>
-              <input type="email" id="edit-email" class="form-input" required>
-            </div>
-            <div class="form-group">
-              <label class="form-label">Nombre</label>
-              <input type="text" id="edit-nombre" class="form-input">
-            </div>
-            <div class="form-group">
-              <label class="form-label">Rol</label>
-              <select id="edit-rol" class="form-input" required>
-                <option value="empresa">Empresa</option>
-                <option value="desarrollador">Desarrollador</option>
-                <option value="administrador">Administrador</option>
-              </select>
-            </div>
-            <div style="display:flex; gap:12px; margin-top:24px;">
-              <button type="button" class="btn btn-secondary btn-full" onclick="closeModal('editUserModal')">Cancelar</button>
-              <button type="submit" class="btn btn-primary btn-full">Guardar</button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <!-- Modal Crear Usuario -->
-      <div id="createUserModal" class="modal-overlay" onclick="if(event.target===this)closeModal('createUserModal')">
-        <div class="modal-box">
-          <h3 style="margin-bottom:16px; font-size:18px;">Nuevo Usuario</h3>
-          <form id="createUserForm">
-            <div class="form-group">
-              <label class="form-label">Username</label>
-              <input type="text" id="create-username" class="form-input" required autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label class="form-label">Email</label>
-              <input type="email" id="create-email" class="form-input" required autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label class="form-label">Contraseña</label>
-              <input type="password" id="create-password" class="form-input" required autocomplete="new-password">
-            </div>
-            <div class="form-group">
-              <label class="form-label">Rol</label>
-              <select id="create-rol" class="form-input" required>
-                <option value="empresa">Empresa</option>
-                <option value="desarrollador">Desarrollador</option>
-                <option value="administrador">Administrador</option>
-              </select>
-            </div>
-            <div style="display:flex; gap:12px; margin-top:24px;">
-              <button type="button" class="btn btn-secondary btn-full" onclick="closeModal('createUserModal')">Cancelar</button>
-              <button type="submit" class="btn btn-primary btn-full">Crear</button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <!-- Categorías de Solución -->
-      <section id="categoriesSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Categorías de Solución</div>
-            <div class="page-subtitle">Administra los tipos de solución disponibles para los proyectos</div>
-          </div>
-          <button class="btn btn-primary" onclick="openCategoryModal()">
-            <i data-lucide="plus"></i> Nueva Categoría
-          </button>
-        </div>
-
-        <div class="table-wrapper">
-          <table class="data-table" id="categoriesTable">
-            <thead>
-              <tr>
-                <th>Nombre</th>
-                <th>Código / Slug</th>
-                <th>Descripción</th>
-                <th style="text-align:center;">Proyectos</th>
-                <th>Estado</th>
-                <th style="text-align:center;">Acciones</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for c in categorias_solucion %}
-                <tr data-id="{{ c.id }}" data-nombre="{{ c.nombre }}" data-slug="{{ c.slug }}" data-descripcion="{{ c.descripcion }}" data-activo="{{ c.activo|yesno:'true,false' }}">
-                  <td><strong>{{ c.nombre }}</strong></td>
-                  <td><code>{{ c.slug }}</code></td>
-                  <td style="color:var(--text-secondary);">{{ c.descripcion|default:"—" }}</td>
-                  <td style="text-align:center;">{{ c.proyectos_count }}</td>
-                  <td>
-                    <span class="badge {% if c.activo %}badge-success{% else %}badge-gray{% endif %}">
-                      {% if c.activo %}Activa{% else %}Inactiva{% endif %}
-                    </span>
-                  </td>
-                  <td style="text-align:center; white-space:nowrap;">
-                    <button onclick="openCategoryModal({{ c.id }})" style="border:none;background:none;cursor:pointer;font-size:16px; margin-right:8px; color:var(--info);" title="Editar">
-                      <i data-lucide="pencil"></i>
-                    </button>
-                    <button onclick="toggleCategory({{ c.id }})" style="border:none;background:none;cursor:pointer;font-size:16px;" title="{% if c.activo %}Desactivar{% else %}Activar{% endif %}">
-                      {% if c.activo %}
-                        <i style="color:var(--success);" data-lucide="toggle-on"></i>
-                      {% else %}
-                        <i style="color:var(--text-muted);" data-lucide="toggle-off"></i>
-                      {% endif %}
-                    </button>
-                  </td>
-                </tr>
-              {% empty %}
-                <tr><td colspan="6" style="text-align:center; color:var(--text-muted);">No hay categorías registradas.</td></tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- Modal Crear/Editar Categoría -->
-      <div id="categoryModal" class="modal-overlay" onclick="if(event.target===this)closeModal('categoryModal')">
-        <div class="modal-box">
-          <h3 id="categoryModalTitle" style="margin-bottom:16px; font-size:18px;">Nueva Categoría</h3>
-          <form id="categoryForm">
-            {% csrf_token %}
-            <input type="hidden" id="category-id">
-            <div class="form-group">
-              <label class="form-label">Nombre</label>
-              <input type="text" id="category-nombre" class="form-input" required maxlength="100" autocomplete="off">
-            </div>
-            <div class="form-group" id="category-slug-group">
-              <label class="form-label">Código / Slug <small style="color:var(--text-muted);">(opcional, se genera del nombre)</small></label>
-              <input type="text" id="category-slug" class="form-input" maxlength="50" autocomplete="off">
-            </div>
-            <div class="form-group">
-              <label class="form-label">Descripción</label>
-              <textarea id="category-descripcion" class="form-input" style="min-height:80px;resize:vertical;"></textarea>
-            </div>
-            <div class="form-group">
-              <label style="display:flex;align-items:center;gap:8px;font-size:13.5px;">
-                <input type="checkbox" id="category-activo" checked> Categoría activa
-              </label>
-            </div>
-            <div style="display:flex; gap:12px; margin-top:24px;">
-              <button type="button" class="btn btn-secondary btn-full" onclick="closeModal('categoryModal')">Cancelar</button>
-              <button type="submit" class="btn btn-primary btn-full">Guardar</button>
-            </div>
-          </form>
-        </div>
-      </div>
-
-      <!-- Auditoría -->
-      <section id="auditSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Registro de Auditoría</div>
-            <div class="page-subtitle">Historial de todas las acciones críticas en la base de datos</div>
-          </div>
-        </div>
-        <div class="table-wrapper">
-          <table class="data-table">
-            <thead>
-              <tr>
-                <th>ID</th>
-                <th>Usuario</th>
-                <th>Acción Realizada</th>
-                <th>Tabla</th>
-                <th style="text-align:center;">Fecha y Hora</th>
-              </tr>
-            </thead>
-            <tbody>
-              {% for log in logs_auditoria %}
-                <tr>
-                  <td style="color:var(--text-muted);font-size:12px;">#{{ log.0 }}</td>
-                  <td><strong>{{ log.1 }}</strong></td>
-                  <td>{{ log.2 }}</td>
-                  <td><span class="badge badge-gray">{{ log.3 }}</span></td>
-                  <td style="text-align:center;color:var(--text-secondary);">{{ log.4|date:"d/m/Y H:i:s" }}</td>
-                </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-        </div>
-      </section>
-
-      <!-- Auditoría de Chats -->
-      <section id="auditChatsSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Auditoría de Chats</div>
-            <div class="page-subtitle">Inspección de conversaciones privadas y grupales</div>
-          </div>
-        </div>
-        <div class="card" style="margin-bottom:16px;border-left:4px solid var(--warning, #f59e0b);">
-          <i data-lucide="alert-triangle"></i>
-          Toda consulta e inspección de conversaciones en este módulo queda registrada permanentemente en el Log de Auditoría para garantizar la privacidad y trazabilidad institucional.
-        </div>
-        <form id="auditChatsForm" class="card" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:12px;margin-bottom:16px;">
-          <div class="form-group"><label class="form-label">Remitente</label><input type="text" name="remitente" class="form-input" autocomplete="off"></div>
-          <div class="form-group"><label class="form-label">Receptor</label><input type="text" name="receptor" class="form-input" autocomplete="off"></div>
-          <div class="form-group"><label class="form-label">Proyecto (título o ID)</label><input type="text" name="proyecto" class="form-input" autocomplete="off"></div>
-          <div class="form-group"><label class="form-label">Texto</label><input type="text" name="q" class="form-input" autocomplete="off"></div>
-          <div class="form-group" style="align-self:end;"><button type="submit" class="btn btn-primary btn-full"><i data-lucide="search"></i> Buscar / Auditar</button></div>
-        </form>
-        <div class="table-wrapper">
-          <table class="data-table" id="auditChatsTable">
-            <thead>
-              <tr>
-                <th>Fecha/Hora</th>
-                <th>Remitente</th>
-                <th>Destinatario</th>
-                <th>Proyecto</th>
-                <th>Extracto del Mensaje</th>
-                <th style="text-align:center;">Acción</th>
-              </tr>
-            </thead>
-            <tbody id="auditChatsBody">
-              <tr><td colspan="6" style="text-align:center;color:var(--text-muted);">Use el formulario para iniciar una auditoría.</td></tr>
-            </tbody>
-          </table>
-        </div>
-        <div id="auditChatsPager" style="display:flex;gap:12px;align-items:center;justify-content:center;margin-top:12px;"></div>
-      </section>
-
-      <!-- Modal Mensaje Auditado -->
-      <div id="auditChatModal" class="modal-overlay" onclick="if(event.target===this)closeModal('auditChatModal')">
-        <div class="modal-box">
-          <h3 id="auditChatModalTitle" style="margin-bottom:8px;font-size:18px;"></h3>
-          <div id="auditChatModalMeta" style="font-size:12.5px;color:var(--text-muted);margin-bottom:12px;"></div>
-          <div id="auditChatModalBody" style="white-space:pre-wrap;word-break:break-word;max-height:50vh;overflow:auto;"></div>
-          <div style="margin-top:20px;">
-            <button type="button" class="btn btn-secondary btn-full" onclick="closeModal('auditChatModal')">Cerrar</button>
-          </div>
-        </div>
-      </div>
-
-      <!-- Mediación y Disputas -->
-      <section id="disputasSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">
-              Mediación y Disputas
-              <span class="badge bg-danger">{{ total_disputas_activas }}</span>
-            </div>
-            <div class="page-subtitle">Disputas activas pendientes de mediación</div>
-          </div>
-          <span class="btn btn-primary" style="cursor:default;">
-            <i data-lucide="gavel"></i> Centro de Mediación
-          </span>
-        </div>
-        <div class="card">
-          {% if disputas_activas %}
-          <table style="width:100%;">
-            <thead>
-              <tr><th>ID</th><th>Proyecto</th><th>Iniciado por</th><th>Estado</th><th>Mediador</th><th></th></tr>
-            </thead>
-            <tbody>
-              {% for d in disputas_activas %}
-              <tr>
-                <td>#{{ d.pk }}</td>
-                <td>{{ d.proyecto.titulo }}</td>
-                <td>{{ d.iniciado_por.nombre|default:d.iniciado_por.username }}</td>
-                <td>{{ d.get_estado_display }}</td>
-                <td>{% if d.mediador %}{{ d.mediador.nombre|default:d.mediador.username }}{% else %}Sin asignar{% endif %}</td>
-                <td><a href="{% url 'disputas:detalle_disputa' d.pk %}" data-abrir-sala-disputa data-url="{% url 'disputas:detalle_disputa' d.pk %}" class="btn btn-primary">Ingresar a Sala</a></td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          {% else %}
-          <p style="margin:0;">No hay disputas activas.</p>
-          {% endif %}
-        </div>
-      </section>
-
-      <!-- Verificación de Empresas -->
-      <section id="verificacionEmpresasSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">
-              Verificación de Empresas
-              <span class="badge bg-danger">{{ total_empresas_en_revision }}</span>
-            </div>
-            <div class="page-subtitle">Solicitudes de verificación de identidad pendientes de revisión</div>
-          </div>
-        </div>
-        <div class="card">
-          {% if empresas_en_revision %}
-          <table style="width:100%;">
-            <thead>
-              <tr><th>Empresa</th><th>Tipo</th><th>Documento</th><th>Razón Social</th><th>Soporte</th><th>Triaje Asistido</th><th>Acciones</th></tr>
-            </thead>
-            <tbody>
-              {% for e in empresas_en_revision %}
-              <tr>
-                <td>{{ e.usuario.nombre|default:e.usuario.username }}</td>
-                <td>{% if e.tipo_persona == 'juridica' %}Jurídica{% else %}Natural{% endif %}</td>
-                <td>{{ e.tipo_documento }} {{ e.documento_completo }}</td>
-                <td>{{ e.razon_social|default:"—" }}</td>
-                <td>
-                  {% if e.documento_soporte %}
-                  <a href="{% url 'descargar_documento_soporte_empresa' e.id %}" target="_blank" rel="noopener"><i data-lucide="file-text"></i> Ver PDF</a>
-                  {% else %}Sin documento{% endif %}
-                </td>
-                <td>
-                  {% if e.dictamen_ia %}
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      {% if e.dictamen_ia.score_confianza >= 90 %}
-                        <span class="badge bg-success" style="font-size:11px;"><i data-lucide="check-circle"></i>Score: {{ e.dictamen_ia.score_confianza }}/100</span>
-                      {% elif e.dictamen_ia.score_confianza >= 70 %}
-                        <span class="badge bg-warning text-dark" style="font-size:11px;"><i data-lucide="alert-circle"></i>Score: {{ e.dictamen_ia.score_confianza }}/100</span>
-                      {% elif e.dictamen_ia.score_confianza >= 40 %}
-                        <span class="badge bg-secondary" style="font-size:11px;"><i data-lucide="help-circle"></i>Score: {{ e.dictamen_ia.score_confianza }}/100</span>
-                      {% else %}
-                        <span class="badge bg-danger" style="font-size:11px;"><i data-lucide="alert-triangle"></i>Score: {{ e.dictamen_ia.score_confianza|default:0 }}/100</span>
-                      {% endif %}
-                      {% if e.dictamen_ia.calidad_imagen == 'borrosa' %}
-                        <span class="badge bg-danger" title="Fotografía borrosa detectada"><i data-lucide="camera"></i> Borrosa</span>
-                      {% endif %}
-                    </div>
-                    <details style="margin-top:6px;font-size:12px;cursor:pointer;">
-                      <summary style="color:#2563eb;font-weight:600;">Ver comparación documental</summary>
-                      <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px;margin-top:4px;">
-                        <div style="font-size:11px;"><strong>Estado:</strong> {{ e.dictamen_ia.estado_triaje }}</div>
-                        <div style="font-size:11px;"><strong>Calidad:</strong> {{ e.dictamen_ia.calidad_imagen }}</div>
-                        {% if e.dictamen_ia.comparacion %}
-                          <table style="width:100%;font-size:11px;margin-top:6px;border-collapse:collapse;">
-                            <tr style="border-bottom:1px solid #cbd5e1;text-align:left;"><th>Campo</th><th>Registrado</th><th>Extraído</th></tr>
-                            {% for campo, vals in e.dictamen_ia.comparacion.items %}
-                              <tr style="border-bottom:1px solid #f1f5f9;"><td><strong>{{ campo }}</strong></td><td>{{ vals.registrado|default:'—' }}</td><td>{{ vals.extraido|default:'—' }}</td></tr>
-                            {% endfor %}
-                          </table>
-                        {% endif %}
-                        {% if e.dictamen_ia.alertas %}
-                          <div style="margin-top:6px;color:#dc2626;font-size:11px;">
-                            {% for alt in e.dictamen_ia.alertas %}
-                              <div>• {{ alt.mensaje }}</div>
-                            {% endfor %}
-                          </div>
-                        {% endif %}
-                        {% if e.dictamen_ia.justificacion %}
-                          <div style="margin-top:4px;font-style:italic;font-size:10.5px;color:#64748b;">{{ e.dictamen_ia.justificacion }}</div>
-                        {% endif %}
-                      </div>
-                    </details>
-                  {% else %}
-                    <span style="color:#94a3b8;font-size:11px;">Pendiente de análisis</span>
-                  {% endif %}
-                </td>
-                <td>
-                  <form method="post" action="{% url 'admin_resolver_verificacion_empresa' e.id %}" style="display:inline-block;margin-bottom:6px;">
-                    {% csrf_token %}
-                    <input type="hidden" name="accion" value="aprobar">
-                    <button type="submit" class="btn btn-primary">Aprobar</button>
-                  </form>
-                  <form method="post" action="{% url 'admin_resolver_verificacion_empresa' e.id %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="accion" value="solicitar_documento">
-                    <textarea name="notas" required rows="2" aria-label="Motivo de la solicitud de nuevo documento" placeholder="Motivo de la solicitud de nuevo documento" style="width:100%;margin-bottom:4px;"></textarea>
-                    <button type="submit" class="btn btn-danger">
-                      {% if e.dictamen_ia.calidad_imagen == 'borrosa' %}Solicitar Nueva Foto{% else %}Solicitar Nuevo Documento{% endif %}
-                    </button>
-                  </form>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          {% else %}
-          <p style="margin:0;">No hay solicitudes de verificación en revisión.</p>
-          {% endif %}
-        </div>
-      </section>
-
-      <!-- Verificación de Aprendices y Egresados SENA -->
-      <section id="verificacionDevsSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">
-              Verificación de Talento SENA (Aprendices y Egresados)
-              <span class="badge bg-danger">{{ total_desarrolladores_en_revision }}</span>
-            </div>
-            <div class="page-subtitle">Solicitudes manuales de verificación de aprendices y egresados pendientes de resolución</div>
-          </div>
-        </div>
-        <div class="card">
-          {% if desarrolladores_en_revision %}
-          <table style="width:100%;">
-            <thead>
-              <tr><th>Desarrollador</th><th>Condición</th><th>Ficha</th><th>Programa</th><th>Soporte</th><th>Triaje Asistido (Local)</th><th>Acciones</th></tr>
-            </thead>
-            <tbody>
-              {% for d in desarrolladores_en_revision %}
-              <tr>
-                <td>
-                  <strong>{{ d.usuario.nombre|default:d.usuario.username }}</strong><br>
-                  <small class="text-muted">@{{ d.usuario.username }} - {{ d.usuario.email }}</small>
-                </td>
-                <td>
-                  {% if d.condicion_sena == 'egresado' %}
-                    <span class="badge bg-success" style="font-size:11px;"><i data-lucide="graduation-cap"></i>Egresado SENA</span>
-                  {% else %}
-                    <span class="badge bg-info text-dark" style="font-size:11px;"><i data-lucide="id-card"></i>Aprendiz</span>
-                  {% endif %}
-                </td>
-                <td><span class="badge bg-secondary">{{ d.ficha|default:"—" }}</span></td>
-                <td>{{ d.programa_formacion|default:"—" }}</td>
-                <td>
-                  {% if d.documento_soporte %}
-                  <a href="{% url 'descargar_documento_soporte_desarrollador' d.id %}" target="_blank" rel="noopener" class="btn btn-sm btn-outline-primary">
-                    <i data-lucide="{% if d.condicion_sena == 'egresado' %}graduation-cap{% else %}file-text{% endif %}" class="me-1"></i>
-                    {% if d.condicion_sena == 'egresado' %}Ver Diploma{% else %}Ver Soporte{% endif %}
-                  </a>
-                  {% else %}Sin documento{% endif %}
-                </td>
-                <td>
-                  {% if d.dictamen_ia %}
-                    <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                      {% if d.dictamen_ia.score_confianza >= 90 %}
-                        <span class="badge bg-success" style="font-size:11px;"><i data-lucide="check-circle"></i>Score: {{ d.dictamen_ia.score_confianza }}/100</span>
-                      {% elif d.dictamen_ia.score_confianza >= 70 %}
-                        <span class="badge bg-warning text-dark" style="font-size:11px;"><i data-lucide="alert-circle"></i>Score: {{ d.dictamen_ia.score_confianza }}/100</span>
-                      {% elif d.dictamen_ia.score_confianza >= 40 %}
-                        <span class="badge bg-secondary" style="font-size:11px;"><i data-lucide="help-circle"></i>Score: {{ d.dictamen_ia.score_confianza }}/100</span>
-                      {% else %}
-                        <span class="badge bg-danger" style="font-size:11px;"><i data-lucide="alert-triangle"></i>Score: {{ d.dictamen_ia.score_confianza|default:0 }}/100</span>
-                      {% endif %}
-                      {% if d.dictamen_ia.calidad_imagen == 'borrosa' %}
-                        <span class="badge bg-danger" title="Fotografía borrosa detectada"><i data-lucide="camera"></i> Borrosa</span>
-                      {% endif %}
-                    </div>
-                    <details style="margin-top:6px;font-size:12px;cursor:pointer;">
-                      <summary style="color:#2563eb;font-weight:600;">Ver comparación documental</summary>
-                      <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px;margin-top:4px;">
-                        <div style="font-size:11px;"><strong>Estado:</strong> {{ d.dictamen_ia.estado_triaje }}</div>
-                        <div style="font-size:11px;"><strong>Calidad:</strong> {{ d.dictamen_ia.calidad_imagen }}</div>
-                        {% if d.dictamen_ia.comparacion %}
-                          <table style="width:100%;font-size:11px;margin-top:6px;border-collapse:collapse;">
-                            <tr style="border-bottom:1px solid #cbd5e1;text-align:left;"><th>Campo</th><th>Registrado</th><th>Extraído</th></tr>
-                            {% for campo, vals in d.dictamen_ia.comparacion.items %}
-                              <tr style="border-bottom:1px solid #f1f5f9;"><td><strong>{{ campo }}</strong></td><td>{{ vals.registrado|default:'—' }}</td><td>{{ vals.extraido|default:'—' }}</td></tr>
-                            {% endfor %}
-                          </table>
-                        {% endif %}
-                        {% if d.dictamen_ia.alertas %}
-                          <div style="margin-top:6px;color:#dc2626;font-size:11px;">
-                            {% for alt in d.dictamen_ia.alertas %}
-                              <div>• {{ alt.mensaje }}</div>
-                            {% endfor %}
-                          </div>
-                        {% endif %}
-                        {% if d.dictamen_ia.justificacion %}
-                          <div style="margin-top:4px;font-style:italic;font-size:10.5px;color:#64748b;">{{ d.dictamen_ia.justificacion }}</div>
-                        {% endif %}
-                      </div>
-                    </details>
-                  {% else %}
-                    <span style="color:#94a3b8;font-size:11px;">Pendiente de análisis</span>
-                  {% endif %}
-                </td>
-                <td>
-                  <form method="post" action="{% url 'admin_resolver_verificacion_desarrollador' d.id %}" style="display:inline-block;margin-bottom:6px;">
-                    {% csrf_token %}
-                    <input type="hidden" name="accion" value="aprobar">
-                    <button type="submit" class="btn btn-primary btn-sm">Aprobar</button>
-                  </form>
-                  <form method="post" action="{% url 'admin_resolver_verificacion_desarrollador' d.id %}">
-                    {% csrf_token %}
-                    <input type="hidden" name="accion" value="solicitar_documento">
-                    <textarea name="notas" required rows="2" aria-label="Motivo de la solicitud de nuevo documento SENA" placeholder="Motivo de la solicitud de nuevo documento" style="width:100%;margin-bottom:4px;"></textarea>
-                    <button type="submit" class="btn btn-danger btn-sm">
-                      {% if d.dictamen_ia.calidad_imagen == 'borrosa' %}Solicitar Nueva Foto{% else %}Solicitar Nuevo Documento{% endif %}
-                    </button>
-                  </form>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          {% else %}
-          <p style="margin:0;">No hay solicitudes manuales de aprendices o egresados en revisión.</p>
-          {% endif %}
-        </div>
-      </section>
-
-      <!-- Lista Blanca de Fichas SENA -->
-      <section id="fichasSenaSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">
-              Lista Blanca Oficial de Fichas SENA
-              <span class="badge bg-primary">{{ total_fichas_sena }}</span>
-            </div>
-            <div class="page-subtitle">Gestión de fichas activas autorizadas para verificación automática instantánea</div>
-          </div>
-        </div>
-
-        <!-- SCRUM-311: mecanismo oficial de verificación SENA -->
-        <div class="card" style="margin-bottom:24px;" data-testid="badge-modo-verificacion-sena" data-modo="{{ sena_modo_verificacion }}">
-          <h3 class="h5 mb-2"><i data-lucide="shield-halved"></i> Mecanismo Oficial de Verificación SENA</h3>
-          {% if sena_modo_verificacion == 'pasarela_externa' %}
-          <p style="margin:0;">
-            <span class="badge bg-success"><i data-lucide="plug"></i> Pasarela externa conectada</span>
-            <small class="text-muted d-block mt-2">
-              Se consulta la pasarela institucional configurada en <code>SENA_API_URL</code>
-              ({% if sena_api_url %}{{ sena_api_url }}{% else %}no configurada{% endif %}).
-              Si la pasarela no responde, la verificación se resuelve con el padrón institucional local.
-            </small>
-          </p>
-          {% else %}
-          <p style="margin:0;">
-            <span class="badge bg-primary"><i data-lucide="database"></i> Padrón Institucional Local (Lista Blanca Oficial)</span>
-            <small class="text-muted d-block mt-2">
-              No existe API pública oficial de SOFIA Plus / SENA. Por ello, la lista blanca local
-              (<code>FichaSena</code>) es la fuente oficial y primaria de verificación de fichas en JobDevs.
-              <code>SENA_API_URL</code> es sólo una pasarela institucional externa opcional.
-            </small>
-          </p>
-          {% endif %}
-        </div>
-
-        <div class="card" style="margin-bottom:24px;">
-          <h3 class="h5 mb-3"><i data-lucide="plus-circle"></i> Registrar Nueva Ficha SENA</h3>
-          <form method="post" action="{% url 'admin_crear_ficha_sena' %}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:end;">
-            {% csrf_token %}
-            <div>
-              <label class="form-label" style="font-weight:600;">Número de Ficha *</label>
-              <input type="text" name="numero_ficha" required placeholder="Ej: 2670123" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;">
-            </div>
-            <div>
-              <label class="form-label" style="font-weight:600;">Programa de Formación *</label>
-              <input type="text" name="programa_formacion" required placeholder="Ej: ADSO" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;">
-            </div>
-            <div>
-              <label class="form-label" style="font-weight:600;">Regional</label>
-              <input type="text" name="regional" placeholder="Ej: Distrito Capital" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;">
-            </div>
-            <div>
-              <label class="form-label" style="font-weight:600;">Centro de Formación</label>
-              <input type="text" name="centro_formacion" placeholder="Ej: CSF" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;">
-            </div>
-            <div>
-              <button type="submit" class="btn btn-primary" style="width:100%;height:38px;">
-                <i data-lucide="save"></i> Guardar Ficha
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <div class="card">
-          <h3 class="h5 mb-3"><i data-lucide="list"></i> Catálogo de Fichas Registradas</h3>
-          {% if fichas_sena %}
-          <table style="width:100%;">
-            <thead>
-              <tr><th>Ficha</th><th>Programa</th><th>Regional / Centro</th><th>Estado</th><th>Acción</th></tr>
-            </thead>
-            <tbody>
-              {% for f in fichas_sena %}
-              <tr>
-                <td><strong>{{ f.numero_ficha }}</strong></td>
-                <td>{{ f.programa_formacion }}</td>
-                <td>
-                  <small>{{ f.regional|default:"—" }}<br>{{ f.centro_formacion|default:"—" }}</small>
-                </td>
-                <td>
-                  {% if f.activa %}
-                  <span class="badge bg-success">Activa</span>
-                  {% else %}
-                  <span class="badge bg-secondary">Inactiva</span>
-                  {% endif %}
-                </td>
-                <td>
-                  <form method="post" action="{% url 'admin_toggle_ficha_sena' f.id %}" style="display:inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm {% if f.activa %}btn-warning{% else %}btn-success{% endif %}">
-                      {% if f.activa %}Desactivar{% else %}Activar{% endif %}
-                    </button>
-                  </form>
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          {% else %}
-          <p style="margin:0;">No hay fichas registradas aún en la lista blanca.</p>
-          {% endif %}
-        </div>
-
-        <!-- SCRUM-225 (RF 9.1.2): excepciones individuales justificadas -->
-        <div class="card" style="margin-top:24px;">
-          <h3 class="h5 mb-3">
-            <i data-lucide="shield-halved"></i> Excepciones Autorizadas de Ficha
-            <span class="badge bg-secondary">{{ total_excepciones_fichas_sena }}</span>
-          </h3>
-          <p class="project-card-sub" style="margin-bottom:16px;">
-            Autoriza de forma individual y auditada la verificación automática de un aprendiz
-            cuya ficha aún no está en el padrón oficial. Las excepciones vencidas o revocadas
-            no habilitan la verificación.
-          </p>
-          <form method="post" action="{% url 'admin_crear_excepcion_ficha_sena' %}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:14px;align-items:end;" data-testid="form-nueva-excepcion-sena">
-            {% csrf_token %}
-            <div>
-              <label class="form-label" style="font-weight:600;">Desarrollador *</label>
-              <select name="desarrollador_id" required class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;">
-                <option value="">Selecciona un desarrollador</option>
-                {% for perfil_id, nombre, username in desarrolladores_para_excepcion %}
-                <option value="{{ perfil_id }}">{{ nombre|default:username }} ({{ username }})</option>
-                {% endfor %}
-              </select>
-            </div>
-            <div>
-              <label class="form-label" style="font-weight:600;">Número de Ficha *</label>
-              <input type="text" name="numero_ficha" required placeholder="Ej: 2670123" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;" data-testid="input-numero-ficha-excepcion">
-            </div>
-            <div>
-              <label class="form-label" style="font-weight:600;">Justificación *</label>
-              <input type="text" name="justificacion" required placeholder="Motivo avalado por coordinación" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;">
-            </div>
-            <div>
-              <label class="form-label" style="font-weight:600;">Días de vigencia</label>
-              <input type="number" name="dias_vigencia" min="1" placeholder="Sin vencimiento" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;" data-testid="input-dias-vigencia-excepcion">
-            </div>
-            <div>
-              <button type="submit" class="btn btn-primary" style="width:100%;height:38px;" data-testid="btn-crear-excepcion-sena">
-                <i data-lucide="plus"></i> Autorizar excepción
-              </button>
-            </div>
-          </form>
-        </div>
-
-        <div class="card" style="margin-top:24px;">
-          <h3 class="h5 mb-3"><i data-lucide="list"></i> Catálogo de Excepciones</h3>
-          {% if excepciones_fichas_sena %}
-          <table style="width:100%;" data-testid="tabla-excepciones-sena">
-            <thead>
-              <tr><th>Ficha</th><th>Desarrollador</th><th>Justificación</th><th>Expiración</th><th>Estado</th><th>Acción</th></tr>
-            </thead>
-            <tbody>
-              {% for e in excepciones_fichas_sena %}
-              <tr>
-                <td><strong>{{ e.numero_ficha }}</strong></td>
-                <td>
-                  <small>{{ e.desarrollador.usuario.nombre|default:e.desarrollador.usuario.username }}<br>{{ e.desarrollador.usuario.username }}</small>
-                </td>
-                <td><small>{{ e.justificacion }}</small></td>
-                <td>
-                  <small>{% if e.fecha_expiracion %}{{ e.fecha_expiracion|date:"d/m/Y H:i" }}{% else %}Sin vencimiento{% endif %}</small>
-                </td>
-                <td>
-                  {% if e.esta_vigente %}
-                  <span class="badge bg-success">Vigente</span>
-                  {% elif e.activa %}
-                  <span class="badge bg-warning">Expirada</span>
-                  {% else %}
-                  <span class="badge bg-secondary">Revocada</span>
-                  {% endif %}
-                </td>
-                <td>
-                  {% if e.activa %}
-                  <form method="post" action="{% url 'admin_revocar_excepcion_ficha_sena' e.id %}" style="display:inline;">
-                    {% csrf_token %}
-                    <button type="submit" class="btn btn-sm btn-warning" data-testid="btn-revocar-excepcion-sena">Revocar</button>
-                  </form>
-                  {% else %}
-                  <span class="text-muted">—</span>
-                  {% endif %}
-                </td>
-              </tr>
-              {% endfor %}
-            </tbody>
-          </table>
-          {% else %}
-          <p style="margin:0;" data-testid="tabla-excepciones-sena-vacia">No hay excepciones autorizadas aún.</p>
-          {% endif %}
-        </div>
-      </section>
-
-      <!-- Logs técnicos del servidor (SCRUM-317 / HU-A18) -->
-      <section id="logsTecnicosSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Logs Técnicos del Servidor</div>
-            <div class="page-subtitle">Últimas líneas de jobdevs.log (solo lectura)</div>
-          </div>
-        </div>
-        <div class="card">
-          <div style="display:flex;gap:14px;align-items:end;flex-wrap:wrap;margin-bottom:16px;">
-            <div>
-              <label class="form-label" style="font-weight:600;" for="visor-logs-lineas">Líneas</label>
-              <select id="visor-logs-lineas" class="form-control" data-testid="selector-lineas-logs"
-                      style="padding:8px 12px;border:1px solid #ccc;border-radius:6px;">
-                <option value="50">50</option>
-                <option value="100" selected>100</option>
-                <option value="200">200</option>
-                <option value="500">500</option>
-              </select>
-            </div>
-            <button type="button" class="btn btn-primary" data-testid="btn-refrescar-logs"
-                    onclick="cargarLogsTecnicos()">
-              <i data-lucide="rotate-cw"></i> Refrescar
-            </button>
-          </div>
-          <pre id="visor-logs-output" data-testid="visor-logs-tecnicos"
-               style="margin:0;padding:16px;background:#0f172a;color:#e2e8f0;border-radius:8px;max-height:560px;overflow:auto;font-size:13px;line-height:1.5;white-space:pre-wrap;word-break:break-word;">Cargando logs técnicos...</pre>
-        </div>
-      </section>
-
-      <!-- Reportes -->
-      <section id="reportsSection" class="section-v">
-        <div class="page-header">
-          <div>
-            <div class="page-title">Generación de Reportes Oficiales</div>
-            <div class="page-subtitle">Exportación de datos en formatos compatibles</div>
-          </div>
-        </div>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:20px;">
-          <div class="card">
-            <div style="font-size:28px;margin-bottom:14px;">📊</div>
-            <div class="project-card-title" style="margin-bottom:8px;">Reporte de Proyectos</div>
-            <div class="project-card-sub" style="margin-bottom:20px;">
-              Exporta el listado completo de necesidades tecnológicas y estados actuales.
-            </div>
-            <a href="{% url 'reporte_proyectos_csv' %}" class="btn btn-primary btn-full">
-              <i data-lucide="download"></i> Descargar Excel (.csv)
-            </a>
-          </div>
-          <div class="card">
-            <div style="font-size:28px;margin-bottom:14px;">🎓</div>
-            <div class="project-card-title" style="margin-bottom:8px;">Reporte de Aprendices</div>
-            <div class="project-card-sub" style="margin-bottom:20px;">
-              Estadísticas de desempeño y calificaciones de desarrolladores registrados.
-            </div>
-            <a href="{% url 'reporte_aprendices_csv' %}" class="btn btn-primary btn-full">
-              <i data-lucide="download"></i> Descargar Excel (.csv)
-            </a>
-          </div>
-        </div>
-
-        <div class="card" style="margin-top:24px;">
-          <h3 class="h5 mb-3"><i data-lucide="eraser"></i> Mantenimiento del Sistema</h3>
-          <p class="project-card-sub" style="margin-bottom:16px;">
-            Elimina notificaciones antiguas para optimizar el espacio y el rendimiento de la base de datos.
-            Cada ejecución queda registrada en el log de auditoría.
-          </p>
-          <form method="post" action="{% url 'admin_depurar_notificaciones' %}" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:14px;align-items:end;">
-            {% csrf_token %}
-            <div>
-              <label class="form-label" style="font-weight:600;">Días de antigüedad mínima</label>
-              <input type="number" name="dias" min="0" value="90" class="form-control" style="width:100%;padding:8px 12px;border:1px solid #ccc;border-radius:6px;" data-testid="input-dias-depuracion">
-            </div>
-            <div>
-              <label class="form-label" style="font-weight:600;display:flex;align-items:center;gap:8px;">
-                <input type="checkbox" name="incluir_no_leidas" data-testid="checkbox-incluir-no-leidas">
-                Incluir notificaciones no leídas
-              </label>
-            </div>
-            <div>
-              <button type="submit" class="btn btn-primary" style="width:100%;height:38px;" data-testid="btn-depurar-notificaciones">
-                <i data-lucide="trash-2"></i> Depurar notificaciones
-              </button>
-            </div>
-          </form>
-        </div>
-      </section>
+      {% include 'administrador/partials/_sec_chat_config.html' %}
+      {% include 'administrador/partials/_sec_stats.html' %}
+      {% include 'administrador/partials/_sec_proyectos.html' %}
+      {% include 'administrador/partials/_sec_usuarios.html' %}
+      {% include 'administrador/partials/_sec_verificaciones.html' %}
+      {% include 'administrador/partials/_sec_auditoria_reportes.html' %}
+      {% include 'administrador/partials/_modales.html' %}
 
     </main>
   </div>
 </div>
 
 <script src="{% static 'vendor/lucide/lucide.min.js' %}"></script>
-<script src="{% static 'administrador/script/administrador.js' %}"></script>
-<script src="{% static 'mensajes/script/chat_inline.js' %}?v=4"></script>
-<script>
-  (function () {
-    const CATEGORY_API = {
-      crear: "{% url 'api_categoria_crear' %}",
-      actualizar: "{% url 'api_categoria_actualizar' 0 %}",
-      toggle: "{% url 'api_categoria_toggle' 0 %}"
-    };
-    const apiUrl = (tpl, id) => tpl.replace('/0/', '/' + id + '/');
-    const csrf = () => document.querySelector('[name=csrfmiddlewaretoken]').value;
-    const reload = () => { window.location.href = '?section=categoriesSection'; };
-
-    async function sendCategory(url, method, payload) {
-      try {
-        const response = await fetch(url, {
-          method: method,
-          headers: { 'Content-Type': 'application/json', 'X-CSRFToken': csrf() },
-          body: JSON.stringify(payload || {})
-        });
-        const result = await response.json().catch(() => ({}));
-        if (response.ok) { reload(); }
-        else { alert(result.error || 'No se pudo completar la operación.'); }
-      } catch (err) { alert('Error de red.'); }
-    }
-
-    window.openCategoryModal = function (id) {
-      const form = document.getElementById('categoryForm');
-      form.reset();
-      document.getElementById('category-id').value = id || '';
-      const slugGroup = document.getElementById('category-slug-group');
-      if (id) {
-        const row = document.querySelector('#categoriesTable tr[data-id="' + id + '"]');
-        document.getElementById('categoryModalTitle').textContent = 'Editar Categoría';
-        document.getElementById('category-nombre').value = row.dataset.nombre;
-        document.getElementById('category-slug').value = row.dataset.slug;
-        document.getElementById('category-slug').disabled = true;
-        document.getElementById('category-descripcion').value = row.dataset.descripcion;
-        document.getElementById('category-activo').checked = row.dataset.activo === 'true';
-      } else {
-        document.getElementById('categoryModalTitle').textContent = 'Nueva Categoría';
-        document.getElementById('category-slug').disabled = false;
-        document.getElementById('category-activo').checked = true;
-      }
-      document.getElementById('categoryModal').classList.add('open');
-    };
-
-    window.toggleCategory = function (id) {
-      sendCategory(apiUrl(CATEGORY_API.toggle, id), 'POST');
-    };
-
-    document.getElementById('categoryForm').addEventListener('submit', function (e) {
-      e.preventDefault();
-      const id = document.getElementById('category-id').value;
-      const payload = {
-        nombre: document.getElementById('category-nombre').value,
-        descripcion: document.getElementById('category-descripcion').value,
-        activo: document.getElementById('category-activo').checked
-      };
-      if (id) {
-        sendCategory(apiUrl(CATEGORY_API.actualizar, id), 'PUT', payload);
-      } else {
-        const slug = document.getElementById('category-slug').value.trim();
-        if (slug) payload.slug = slug;
-        sendCategory(CATEGORY_API.crear, 'POST', payload);
-      }
-    });
-  })();
-</script>
-
-<script>
-  (function () {
-    const AUDIT_URL = "{% url 'admin_auditar_mensajes' %}";
-    const form = document.getElementById('auditChatsForm');
-    const body = document.getElementById('auditChatsBody');
-    const pager = document.getElementById('auditChatsPager');
-    let mensajes = [];
-
-    function cell(text) {
-      const td = document.createElement('td');
-      td.textContent = text;
-      return td;
-    }
-
-    function render(data) {
-      mensajes = data.mensajes;
-      body.innerHTML = '';
-      if (!mensajes.length) {
-        const tr = document.createElement('tr');
-        const td = cell('No se encontraron mensajes.');
-        td.colSpan = 6; td.style.textAlign = 'center';
-        tr.appendChild(td); body.appendChild(tr);
-      }
-      mensajes.forEach(function (m, i) {
-        const tr = document.createElement('tr');
-        tr.appendChild(cell(new Date(m.fecha_envio).toLocaleString('es-CO')));
-        tr.appendChild(cell(m.remitente_nombre + ' (@' + m.remitente_username + ')'));
-        tr.appendChild(cell(m.es_grupal ? 'Grupal de Proyecto'
-          : 'Privado: ' + m.receptor_nombre + ' (@' + m.receptor_username + ')'));
-        tr.appendChild(cell(m.proyecto_titulo || '—'));
-        tr.appendChild(cell(m.contenido.length > 80 ? m.contenido.slice(0, 80) + '…' : m.contenido));
-        const td = document.createElement('td');
-        td.style.textAlign = 'center';
-        const btn = document.createElement('button');
-        btn.type = 'button'; btn.className = 'btn btn-secondary';
-        btn.innerHTML = '<i data-lucide="eye"></i>';
-        btn.title = 'Ver mensaje completo';
-        btn.addEventListener('click', function () { openAuditChatModal(i); });
-        td.appendChild(btn); tr.appendChild(td);
-        body.appendChild(tr);
-      });
-      pager.innerHTML = '';
-      if (data.total_paginas > 1) {
-        const prev = document.createElement('button');
-        prev.type = 'button'; prev.className = 'btn btn-secondary'; prev.textContent = 'Anterior';
-        prev.disabled = data.pagina <= 1;
-        prev.addEventListener('click', function () { search(data.pagina - 1); });
-        const next = document.createElement('button');
-        next.type = 'button'; next.className = 'btn btn-secondary'; next.textContent = 'Siguiente';
-        next.disabled = data.pagina >= data.total_paginas;
-        next.addEventListener('click', function () { search(data.pagina + 1); });
-        const label = document.createElement('span');
-        label.textContent = 'Página ' + data.pagina + ' de ' + data.total_paginas + ' (' + data.total + ' mensajes)';
-        pager.append(prev, label, next);
-      }
-    }
-
-    async function search(page) {
-      const params = new URLSearchParams(new FormData(form));
-      params.set('format', 'json');
-      if (page) params.set('page', page);
-      try {
-        const response = await fetch(AUDIT_URL + '?' + params.toString(), {
-          headers: { 'Accept': 'application/json' }
-        });
-        if (!response.ok) { alert('No se pudo completar la auditoría.'); return; }
-        render(await response.json());
-      } catch (err) { alert('Error de red.'); }
-    }
-
-    window.openAuditChatModal = function (i) {
-      const m = mensajes[i];
-      document.getElementById('auditChatModalTitle').textContent = m.titulo || 'Mensaje #' + m.id;
-      document.getElementById('auditChatModalMeta').textContent =
-        new Date(m.fecha_envio).toLocaleString('es-CO') + ' · De @' + m.remitente_username +
-        ' → ' + (m.es_grupal ? 'Chat grupal' : '@' + m.receptor_username) +
-        (m.proyecto_titulo ? ' · Proyecto: ' + m.proyecto_titulo : '');
-      document.getElementById('auditChatModalBody').textContent = m.contenido;
-      document.getElementById('auditChatModal').classList.add('open');
-    };
-
-    form.addEventListener('submit', function (e) { e.preventDefault(); search(1); });
-  })();
-</script>
-<script>
-  (function () {
-    const LOGS_URL = "{% url 'visor_logs_tecnicos' %}";
-
-    window.cargarLogsTecnicos = async function () {
-      const salida = document.getElementById('visor-logs-output');
-      const selector = document.getElementById('visor-logs-lineas');
-      if (!salida) return;
-      const lineas = selector ? selector.value : 100;
-      try {
-        const response = await fetch(LOGS_URL + '?format=json&lineas=' + encodeURIComponent(lineas), {
-          headers: { 'X-Requested-With': 'XMLHttpRequest', 'Accept': 'application/json' }
-        });
-        if (!response.ok) {
-          salida.textContent = 'No se pudieron cargar los logs técnicos (HTTP ' + response.status + ').';
-          return;
-        }
-        const data = await response.json();
-        salida.textContent = (data.lineas || []).join('\n');
-        salida.scrollTop = salida.scrollHeight;
-      } catch (err) {
-        salida.textContent = 'Error de red al consultar los logs técnicos.';
-      }
-    };
-
-    const selector = document.getElementById('visor-logs-lineas');
-    if (selector) selector.addEventListener('change', window.cargarLogsTecnicos);
-  })();
-</script>
-<script src="{% static 'dashboard/script/notificaciones_sse.js' %}"></script>
-<script src="{% static 'dashboard/script/dashboard_modals.js' %}?v=1"></script>
-<script>
-  if (window.lucide && typeof window.lucide.createIcons === 'function') {
-    window.lucide.createIcons();
-  }
-</script>
+<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+<script src="{% static 'dashboard/script/htmx_bridge.js' %}" defer></script>
+<script type="module" src="{% static 'administrador/script/administrador.js' %}?v=20261126_mod1"></script>
+<script type="module" src="{% static 'mensajes/script/chat_inline.js' %}?v=20261121_v10"></script>
+<script type="module" src="{% static 'dashboard/script/notificaciones_sse.js' %}?v=2"></script>
+<script type="module" src="{% static 'dashboard/script/notificaciones_popover.js' %}?v=3"></script>
+<script type="module" src="{% static 'dashboard/script/dashboard_modals.js' %}?v=20261126_mod1"></script>
+<script type="module" src="{% static 'dashboard/script/action_delegate.js' %}"></script>
+<!-- Overlay de Spinner al Cerrar Sesión (Idéntico a Dev/Empresa) -->
+<div id="logoutSpinnerOverlay" class="logout-spinner-overlay" aria-hidden="true" style="display:none;">
+  <div class="logout-spinner-box">
+    <div class="spinner" aria-hidden="true">
+      <div></div><div></div><div></div><div></div><div></div>
+      <div></div><div></div><div></div><div></div><div></div>
+    </div>
+    <span class="logout-spinner-label">Cerrando sesión...</span>
+  </div>
+</div>
 </body>
 </html>

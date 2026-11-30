@@ -1,10 +1,11 @@
+import secrets
+from datetime import timedelta
+
 import pytest
 from django.contrib.auth import get_user_model
 from django.core import mail
 from django.urls import reverse
 from django.utils import timezone
-from datetime import timedelta
-import secrets
 
 User = get_user_model()
 
@@ -148,6 +149,33 @@ class TestLoginView:
         assert not any('suspendida' in m.lower() for m in messages)
         assert any('incorrectos' in m.lower() for m in messages)
 
+    def test_cinco_fallos_consecutivos_suspenden_y_bloquean_login(self, client, empresa_user):
+        for intento in range(1, 6):
+            response = client.post(reverse('login'), {
+                'username': empresa_user.username,
+                'password': 'WrongPassword!',
+            })
+            assert response.status_code == 302
+            empresa_user.refresh_from_db()
+            assert empresa_user.intentos_fallidos == intento
+            assert empresa_user.estado == ('suspendido' if intento == 5 else 'activo')
+        assert not empresa_user.is_active
+        response = client.post(reverse('login'), {
+            'username': empresa_user.username,
+            'password': 'TestPass123!',
+        })
+        assert response.url == reverse('inicio')
+
+    def test_cookie_de_login_es_de_sesion_del_navegador(self, client, empresa_user):
+        response = client.post(reverse('login'), {
+            'username': empresa_user.username,
+            'password': 'TestPass123!',
+        })
+        assert response.status_code == 302
+        cookie = response.cookies['sessionid']
+        assert cookie['expires'] == ''
+        assert cookie['max-age'] == ''
+
     def test_suspended_user_session_restoration_rejected(self, client, empresa_user):
         """If a logged in user becomes suspended, session restoration must reject them on protected views."""
         client.force_login(empresa_user)
@@ -225,7 +253,7 @@ class TestLoginView:
 
     def test_login_inactive_user_blocked(self, db, client):
         """Inactive user cannot log in."""
-        user = User.objects.create_user(
+        User.objects.create_user(
             username='inactive_test',
             email='inactive@test.jobdevs',
             nombre='Inactive',
@@ -260,25 +288,76 @@ class TestLoginView:
         empresa_user.refresh_from_db()
         assert empresa_user.intentos_fallidos == initial + 1
 
+    def test_login_post_rate_limited_after_20_requests(self, client):
+        """POST /login/ returns 429 with Retry-After once rate limit is exceeded."""
+        from django.core.cache import cache
+
+        cache.clear()
+        for _ in range(20):
+            resp = client.post(
+                reverse('login'),
+                {'username': 'nobody', 'password': 'bad'},
+                REMOTE_ADDR='10.0.0.55',
+            )
+            assert resp.status_code == 302
+        blocked = client.post(
+            reverse('login'),
+            {'username': 'nobody', 'password': 'bad'},
+            REMOTE_ADDR='10.0.0.55',
+        )
+        assert blocked.status_code == 429
+        assert 'Retry-After' in blocked
+        # GET redirect is not blocked by POST rate limit
+        get_resp = client.get(reverse('login'), REMOTE_ADDR='10.0.0.55')
+        assert get_resp.status_code == 302
+
 
 class TestLogoutView:
     """Tests for logout_view at /logout/"""
 
-    def test_logout_redirects_to_inicio(self, auth_client):
-        """Logout clears session and redirects."""
+    def test_logout_get_not_allowed(self, auth_client):
+        """GET /logout/ is rejected to prevent CSRF-triggered logouts."""
         response = auth_client.get(reverse('logout'))
+        assert response.status_code == 405
+
+    def test_logout_redirects_to_inicio(self, auth_client):
+        """POST logout clears session and redirects."""
+        response = auth_client.post(reverse('logout'))
         assert response.status_code == 302
         assert response.url == reverse('inicio')
 
     def test_logout_clears_session(self, auth_client, client):
-        """After logout, dashboard is inaccessible."""
-        auth_client.get(reverse('logout'))
+        """After POST logout, dashboard is inaccessible."""
+        auth_client.post(reverse('logout'))
         response = client.get(reverse('dashboard_empresa'))
         assert response.status_code == 302  # Redirects to login
 
 
 class TestRecoveryView:
     """Tests for recuperar_view at /recuperar/"""
+
+    @pytest.fixture(autouse=True)
+    def _clear_rate_limit_cache(self):
+        from django.core.cache import cache
+
+        cache.clear()
+
+    def test_recovery_post_rate_limited_after_10_requests(self, client):
+        """POST /recuperar/ returns 429 after 10 requests in 60s."""
+        for _ in range(10):
+            resp = client.post(
+                reverse('recuperar'),
+                {'email': 'nobody@example.com'},
+                REMOTE_ADDR='10.0.0.66',
+            )
+            assert resp.status_code == 302
+        blocked = client.post(
+            reverse('recuperar'),
+            {'email': 'nobody@example.com'},
+            REMOTE_ADDR='10.0.0.66',
+        )
+        assert blocked.status_code == 429
+        assert 'Retry-After' in blocked
 
     def test_recovery_get_redirects_to_landing(self, client):
         """GET /recuperar/ redirects to landing with login param."""
@@ -353,6 +432,86 @@ class TestRecoveryView:
         assert response.status_code == 302
         assert len(mail.outbox) == 1
         assert 'Restablecer' in mail.outbox[0].subject
+
+    def test_recuperar_htmx_valid_email_returns_partial_without_doctype(self, client, empresa_user):
+        """S3: POST con HX-Request devuelve el parcial _recuperar_respuesta.html sin DOCTYPE y envia correo."""
+        response = client.post(
+            reverse('recuperar'),
+            {'email': empresa_user.email},
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!doctype html>' not in html.lower()
+        assert 'publico/partials/_recuperar_respuesta.html' in [t.name for t in response.templates]
+        assert 'instrucciones para restablecer tu contraseña' in html
+        assert 'data-back-to-login' in html
+        assert len(mail.outbox) == 1
+        empresa_user.refresh_from_db()
+        assert empresa_user.token_recuperacion is not None
+
+    def test_recuperar_htmx_unknown_email_no_leak(self, client):
+        """S3: POST HTMX con correo inexistente devuelve confirmacion generica sin enviar correo."""
+        response = client.post(
+            reverse('recuperar'),
+            {'email': 'no_existe@test.jobdevs'},
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!doctype html>' not in html.lower()
+        assert 'instrucciones para restablecer tu contraseña' in html
+        assert len(mail.outbox) == 0
+
+    def test_recuperar_htmx_empty_email_returns_error_partial(self, client):
+        """S3: POST HTMX sin correo devuelve estado de error en el parcial sin enviar correo."""
+        response = client.post(
+            reverse('recuperar'),
+            {'email': '   '},
+            HTTP_HX_REQUEST='true',
+        )
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert '<!doctype html>' not in html.lower()
+        assert 'role="alert"' in html
+        assert 'data-back-to-login' in html
+        assert len(mail.outbox) == 0
+
+    def test_recuperar_htmx_partial_autoescapes_html(self):
+        """S3: El parcial _recuperar_respuesta.html aplica auto-escaping de Django."""
+        from django.template.loader import render_to_string
+
+        rendered = render_to_string(
+            'publico/partials/_recuperar_respuesta.html',
+            {'mensaje': '<script>alert(1)</script>', 'es_error': False},
+        )
+        assert '<script>alert(1)</script>' not in rendered
+        assert '&lt;script&gt;alert(1)&lt;/script&gt;' in rendered
+
+    def test_recuperar_htmx_with_json_accept_preserves_json_contract(self, client, empresa_user):
+        """S3: Si se solicita JSON explicitamente junto con HX-Request, se preserva el contrato JSON."""
+        response = client.post(
+            reverse('recuperar'),
+            {'email': empresa_user.email},
+            HTTP_HX_REQUEST='true',
+            HTTP_ACCEPT='application/json',
+        )
+        assert response.status_code == 200
+        data = response.json()
+        assert data.get('ok') is True
+        assert len(mail.outbox) == 1
+
+    def test_landing_recuperar_loads_htmx_and_wires_form(self, client):
+        """S3: GET / carga htmx.min.js y htmx_bridge.js y cablea #recoveryFormInner con HTMX."""
+        response = client.get(reverse('inicio'))
+        assert response.status_code == 200
+        html = response.content.decode('utf-8')
+        assert 'vendor/htmx/htmx.min.js' in html
+        assert 'dashboard/script/htmx_bridge.js' in html
+        assert 'hx-post="' in html
+        assert 'hx-target="#recoveryForm"' in html
+        assert 'hx-swap="innerHTML"' in html
+        assert 'hx-disabled-elt="find button[type=\'submit\']"' in html
 
 
 class TestRestablecerView:
@@ -515,6 +674,64 @@ class TestRestablecerView:
         assert user.is_active
         assert not user.bloqueado_por_intentos
         assert user.intentos_fallidos == 0
+
+    def test_restablecer_tras_suspension_administrativa_con_bloqueo_previo_por_intentos_no_reactiva(self, client, admin_client, user_with_token):
+        """SCRUM-463: Un usuario bloqueado por intentos y luego suspendido por admin vía API
+        NO debe autoreactivarse al restablecer contraseña."""
+        import json
+        user, token = user_with_token
+        user.intentos_fallidos = 5
+        user.bloqueado_por_intentos = True
+        user.estado = 'suspendido'
+        user.is_active = False
+        user.save()
+
+        # El admin lo suspende por bulk toggle
+        admin_client.post(
+            reverse('api_bulk_toggle'),
+            data=json.dumps({'ids': [user.id], 'action': 'suspend'}),
+            content_type='application/json'
+        )
+
+        user.refresh_from_db()
+        assert not user.bloqueado_por_intentos, "La suspensión administrativa debe limpiar bloqueado_por_intentos"
+
+        # El usuario solicita restablecer contraseña
+        response = client.post(
+            reverse('restablecer', args=[token]),
+            {'password': 'NewSecurePass123!', 'password_confirm': 'NewSecurePass123!'}
+        )
+        assert response.status_code == 302
+        user.refresh_from_db()
+        assert user.check_password('NewSecurePass123!')
+        assert user.estado == 'suspendido'
+        assert not user.is_active
+
+    def test_restablecer_tras_editar_usuario_a_suspendido_no_reactiva(self, client, admin_client, user_with_token):
+        """SCRUM-463: Si un usuario tenía bloqueado_por_intentos=True y el admin edita su estado a 'suspendido' o 'inactivo',
+        bloqueado_por_intentos debe limpiarse para no permitir bypass en reset."""
+        import json
+        user, token = user_with_token
+        user.bloqueado_por_intentos = True
+        user.save(update_fields=['bloqueado_por_intentos'])
+
+        admin_client.put(
+            reverse('api_actualizar_usuario', args=[user.id]),
+            data=json.dumps({'estado': 'suspendido'}),
+            content_type='application/json'
+        )
+
+        user.refresh_from_db()
+        assert not user.bloqueado_por_intentos, "Editar estado a suspendido debe limpiar bloqueado_por_intentos"
+
+        client.post(
+            reverse('restablecer', args=[token]),
+            {'password': 'NewSecurePass123!', 'password_confirm': 'NewSecurePass123!'}
+        )
+        user.refresh_from_db()
+        assert user.estado == 'suspendido'
+        assert not user.is_active
+
 
 
 class TestApiSesion:

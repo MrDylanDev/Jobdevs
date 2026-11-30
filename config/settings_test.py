@@ -55,6 +55,10 @@ PASSWORD_HASHERS = [
 
 # Disable CSRF for API-like test client calls
 TESTING = True
+SECURE_SSL_REDIRECT = False
+SESSION_COOKIE_SECURE = False
+CSRF_COOKIE_SECURE = False
+SECURE_HSTS_SECONDS = 0
 
 # Disable email sending during tests
 EMAIL_BACKEND = 'django.core.mail.backends.locmem.EmailBackend'
@@ -75,6 +79,7 @@ CHANNEL_LAYERS = {
 
 # SCRUM-180: Aislar MEDIA_ROOT en carpeta temporal para no ensuciar media/ local en tests
 import tempfile
+
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix='jobdevs_test_media_'))
 
 # Celery in eager mode for tests (SCRUM-197: ejecución síncrona sin workers externos)

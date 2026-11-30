@@ -1,14 +1,31 @@
 {% load static %}
 <!DOCTYPE html>
-<html lang="es">
+<html lang="es" data-theme="dark">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JobDevs | Candidatos Postulados</title>
-  <link rel="shortcut icon" href="{% static 'IMG/Logo.jpg' %}" type="image/x-icon">
+  <title>JobDevs | Embudo de Candidatos</title>
+  <link rel="shortcut icon" href="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" type="image/svg+xml">
   <link rel="stylesheet" href="{% static 'dashboard/css/dashboard.css' %}">
-  <link rel="stylesheet" href="{% static 'empresa/css/empresa.css' %}?v=1">
+  <link rel="stylesheet" href="{% static 'empresa/css/empresa.css' %}?v=20261114_v12">
+  <link rel="stylesheet" href="{% static 'empresa/css/modules/empresa_ofertas_desarrollo.css' %}?v=20261114_v12">
+  <link rel="stylesheet" href="{% static 'empresa/css/modules/empresa_sober_overrides.css' %}?v=20261114_v12">
+  <script>
+    (function() {
+      var tema = 'dark';
+      try {
+        var guardado = localStorage.getItem('jobdevs-theme');
+        if (guardado === 'light' || guardado === 'dark') {
+          tema = guardado;
+        }
+      } catch (e) {}
+      document.documentElement.setAttribute('data-theme', tema);
+    })();
+  </script>
   <script src="{% static 'vendor/lucide/lucide.min.js' %}"></script>
+  <link rel="stylesheet" href="{% static 'postulaciones/css/lista_recibidas.css' %}">
+  <link rel="stylesheet" href="{% static 'dashboard/css/dashboard_modals.css' %}?v=20261121_v25">
+  <link rel="stylesheet" href="{% static 'dashboard/css/modules/modals_content.css' %}?v=20261121_v25">
 </head>
 <body>
 
@@ -17,7 +34,7 @@
   <!-- Sidebar (minimalista) -->
   <aside class="sidebar">
     <div class="sidebar-brand">
-      <img src="{% static 'IMG/Logo.jpg' %}" alt="JobDevs">
+      <img src="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" alt="JobDevs">
       <div>
         <div class="sidebar-brand-text">JobDevs</div>
         <div class="sidebar-brand-sub">Empresa</div>
@@ -38,8 +55,8 @@
     <!-- Top header -->
     <header class="top-header">
       <div class="top-header-title">
-        Candidatos Postulados
-        <span>/ JobDevs Platform</span>
+        Gestión de Convocatoria
+        <span>/ {{ proyecto.titulo }}</span>
       </div>
       <div class="user-chip">
         <div class="user-avatar">{{ request.user.nombre|default:request.user.username|slice:":1"|upper }}</div>
@@ -54,190 +71,34 @@
     <main class="main-content">
       
       <!-- Mensajes Django -->
-      {% if messages %}
-        {% for message in messages %}
-          <div class="{% if message.tags == 'error' %}msg-error{% else %}msg-success{% endif %}">
-            <i data-lucide="{% if message.tags == 'error' %}alert-circle{% else %}check-circle-2{% endif %}"></i>
-            {{ message }}
+      {% include 'partials/_flash_toasts.html' %}
+
+      <!-- Cabecera del Proyecto -->
+      <div class="card" style="margin-bottom: 20px; display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 14px;">
+        <div>
+          <div class="card-subtitle" style="text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Convocatoria Activa</div>
+          <h2 style="font-size: 20px; font-weight: 700; color: var(--text-primary); margin: 0;">{{ proyecto.titulo }}</h2>
+          <div style="font-size: 12.5px; color: var(--text-secondary); margin-top: 4px;">
+            {{ proyecto.categoria.nombre|default:"Tecnología" }} ·
+            <strong>{{ proyecto.vacantes }} vacantes totales</strong> ·
+            {% if proyecto.fecha_limite %}Cierra el {{ proyecto.fecha_limite|date:"d M, Y" }}{% else %}Convocatoria abierta{% endif %}
           </div>
-        {% endfor %}
-      {% endif %}
-
-      <div class="page-header">
-        <div>
-          <div class="page-title">Gestión de Talento</div>
-          <div class="page-subtitle">Revisa los perfiles de los desarrolladores interesados en tu oferta</div>
-        </div>
-      </div>
-
-      <!-- Detalle del Proyecto -->
-      <div class="card" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: center;">
-        <div>
-          <div class="card-subtitle" style="text-transform:uppercase; letter-spacing:1px; margin-bottom:4px;">Proyecto Seleccionado</div>
-          <h2 style="font-size: 20px; font-weight: 700; color: var(--text-primary);">{{ proyecto.titulo }}</h2>
         </div>
         <div>
           <span class="badge badge-gray" style="font-size:12px; padding:6px 12px;">{{ proyecto.get_estado_display|upper }}</span>
         </div>
       </div>
 
-      <!-- Filtros -->
-      <form method="get" action="{% url 'ver_postulaciones_empresa' proyecto.id %}" class="card" style="margin-bottom: 24px; display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end;">
-        <div class="form-group" style="flex: 2; min-width: 220px; margin-bottom: 0;">
-          <label class="form-label" for="filtro-habilidad">Habilidades técnicas</label>
-          <input type="text" id="filtro-habilidad" name="habilidad" class="form-input" value="{{ filtros.habilidad }}" placeholder="Ej: Python, React, SQL...">
-        </div>
-        <div class="form-group" style="flex: 2; min-width: 200px; margin-bottom: 0;">
-          <label class="form-label" for="filtro-programa">Programa de formación</label>
-          <select id="filtro-programa" name="programa" class="form-select">
-            <option value="">Todos los programas</option>
-            {% for prog in programas_disponibles %}
-              <option value="{{ prog }}" {% if filtros.programa == prog %}selected{% endif %}>{{ prog }}</option>
-            {% endfor %}
-          </select>
-        </div>
-        <div class="form-group" style="flex: 1; min-width: 140px; margin-bottom: 0;">
-          <label class="form-label" for="filtro-ficha">Ficha</label>
-          <input type="text" id="filtro-ficha" name="ficha" class="form-input" value="{{ filtros.ficha }}" placeholder="Ej: 2558104">
-        </div>
-        <div style="display: flex; gap: 8px;">
-          <button type="submit" class="btn btn-primary"><i data-lucide="search"></i> Filtrar</button>
-          {% if filtros.programa or filtros.ficha or filtros.habilidad %}
-            <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}" class="btn btn-secondary"><i data-lucide="x"></i> Limpiar filtros</a>
-          {% endif %}
-        </div>
-      </form>
-
-      <!-- Lista de Postulaciones -->
-      <div style="display:flex; flex-direction:column; gap:16px;">
-        {% for post in postulaciones %}
-          <div class="card" style="display: flex; justify-content: space-between; align-items: flex-start; gap: 20px;">
-              <div style="flex: 1;">
-                  <div style="display: flex; align-items: center; gap: 12px; margin-bottom: 12px;">
-                      <a href="{% url 'detalle_desarrollador' post.desarrollador.id %}" title="Ver perfil público de {{ post.desarrollador.nombre }}" style="flex-shrink: 0;">
-                        <div class="user-avatar" style="width: 44px; height: 44px; font-size: 16px; background: var(--accent);">
-                            {% if post.desarrollador.foto_perfil %}
-                              <img src="{{ post.desarrollador.foto_perfil }}" alt="Perfil">
-                            {% else %}
-                              {{ post.desarrollador.nombre|slice:":1"|upper }}
-                            {% endif %}
-                        </div>
-                      </a>
-                      <div>
-                          <div style="display: flex; align-items: center; gap: 8px; margin-bottom: 2px;">
-                            <a href="{% url 'detalle_desarrollador' post.desarrollador.id %}" class="text-decoration-none" title="Ver perfil público">
-                              <h3 style="font-size: 16px; font-weight: 600; color: var(--text-primary); margin: 0;">{{ post.desarrollador.nombre }}</h3>
-                            </a>
-                            {% if post.desarrollador.badge_info %}
-                              <span class="badge {% if post.desarrollador.es_verificado_sena %}badge-success{% elif post.desarrollador.badge_info.label == 'En Revisión SENA' or post.desarrollador.badge_info.label == 'En Revisión (Egresado)' %}badge-warning{% elif post.desarrollador.badge_info.label == 'Verificación Rechazada' %}badge-danger{% else %}badge-secondary{% endif %}"
-                                    data-testid="badge-sena-postulante"
-                                    style="font-size: 11px; padding: 2px 7px;"
-                                    title="{% if post.desarrollador.fecha_verificacion %}Verificado el {{ post.desarrollador.fecha_verificacion|date:'d/m/Y' }}{% else %}{{ post.desarrollador.badge_info.label }}{% endif %}">
-                                <i data-lucide="{% if post.desarrollador.es_verificado_sena %}check-circle-2{% elif 'Revisión' in post.desarrollador.badge_info.label %}hourglass{% else %}id-card{% endif %}" style="margin-right: 3px;"></i>{{ post.desarrollador.badge_info.label }}
-                              </span>
-                            {% endif %}
-                          </div>
-                          <div style="font-size: 12px; color: var(--text-secondary);">
-                              {% if post.desarrollador.programa_formacion %}
-                                <i data-lucide="graduation-cap" style="margin-right: 3px;"></i> {{ post.desarrollador.programa_formacion }}
-                                {% if post.desarrollador.ficha %} &nbsp;·&nbsp; Ficha {{ post.desarrollador.ficha }}{% endif %}
-                                <br>
-                              {% endif %}
-                              <i data-lucide="star" style="color: #f59e0b; margin-right: 4px;"></i> {{ post.calificacion_promedio|default:"0.0" }} reputación &nbsp;·&nbsp; 
-                              <i data-lucide="trophy" style="color: var(--text-muted); margin-left: 4px; margin-right: 4px;"></i> {{ post.proyectos_completados }} completados
-                          </div>
-                      </div>
-                  </div>
-                  
-                  <div style="margin-bottom: 16px;">
-                      <strong style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); display: block; margin-bottom: 6px;">Habilidades Destacadas</strong>
-                      <p style="font-size: 13.5px; color: var(--text-secondary);">{{ post.habilidades|default:"No se registraron habilidades" }}</p>
-                  </div>
-
-                  {% if post.portafolio_url %}
-                  <div style="margin-bottom: 16px;">
-                      <strong style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); display: block; margin-bottom: 6px;">Portafolio / URL</strong>
-                      <a href="{{ post.portafolio_url }}" target="_blank" rel="noopener" style="font-size: 13.5px; color: var(--accent); word-break: break-all;">{{ post.portafolio_url }}</a>
-                  </div>
-                  {% endif %}
-                  
-                  <div>
-                      <strong style="font-size: 11px; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-muted); display: block; margin-bottom: 6px;">Carta de Presentación</strong>
-                      <div style="background: var(--page-bg); padding: 14px; border-radius: var(--radius-sm); border-left: 3px solid var(--border); font-size: 13.5px; color: var(--text-secondary); line-height: 1.5;">
-                          {{ post.mensaje|linebreaksbr }}
-                      </div>
-                      <div style="font-size: 11px; color: var(--text-muted); margin-top: 8px;">
-                          Postuló el {{ post.fecha|date:"d M Y, H:i" }}
-                      </div>
-                  </div>
-              </div>
-              
-              <div style="display: flex; flex-direction: column; gap: 10px; min-width: 160px;">
-                  {% if post.estado == 'en_negociacion' %}
-                      <span class="badge badge-info" style="justify-content: center;"><i data-lucide="handshake"></i>&nbsp;En Negociación</span>
-                      {% if post.fecha_limite_negociacion %}
-                        <div style="font-size: 11px; color: var(--text-muted); text-align: center;">Vence el {{ post.fecha_limite_negociacion|date:"d M Y" }}</div>
-                      {% endif %}
-                      {% if post.contrato_id %}
-                        <a href="{% url 'ver_contrato_digital' post.contrato_id %}" class="btn btn-primary" style="width: 100%; justify-content: center;">
-                            <i data-lucide="file-signature"></i> Ver Contrato
-                        </a>
-                      {% endif %}
-                      <a href="{% url 'sala_chat' post.desarrollador.id proyecto.id %}" class="btn btn-secondary" style="width: 100%; justify-content: center;">
-                          <i data-lucide="message-square"></i> Ir al Chat
-                      </a>
-                  {% elif proyecto.estado == 'publicado' %}
-                      <form method="post" action="{% url 'iniciar_negociacion' post.id %}">
-                          {% csrf_token %}
-                          <button type="submit" class="btn btn-primary" style="width: 100%; justify-content: center; padding: 10px;">
-                              <i data-lucide="handshake"></i> Iniciar Negociación
-                          </button>
-                      </form>
-                      <form method="post" action="{% url 'aceptar_postulacion' post.id %}">
-                          {% csrf_token %}
-                          <button type="submit" class="btn btn-success" style="width: 100%; justify-content: center; padding: 10px;">
-                              <i data-lucide="check"></i> Contratar
-                          </button>
-                      </form>
-                      <form method="post" action="{% url 'rechazar_postulacion' post.id %}" onsubmit="return confirm('¿Seguro que deseas rechazar esta postulación?');">
-                          {% csrf_token %}
-                          <button type="submit" class="btn btn-danger" style="width: 100%; justify-content: center; padding: 10px;">
-                              <i data-lucide="x"></i> Rechazar
-                          </button>
-                      </form>
-                      <a href="{% url 'sala_chat' post.desarrollador.id proyecto.id %}" class="btn btn-secondary" style="width: 100%; justify-content: center;">
-                          <i data-lucide="message-square"></i> Mensaje Privado
-                      </a>
-                  {% else %}
-                      <span class="badge badge-gray" style="justify-content: center;">Proyecto cerrado</span>
-                  {% endif %}
-              </div>
-          </div>
-        {% empty %}
-          <div class="empty-state" style="padding: 80px 20px; background: var(--card-bg); border-radius: var(--radius); border: 1px solid var(--border);">
-              <i data-lucide="users" style="font-size: 40px; color: var(--border); margin-bottom: 15px;"></i>
-              {% if filtros.programa or filtros.ficha or filtros.habilidad %}
-                <p style="color: var(--text-secondary); font-size: 15px;">No hay postulaciones que coincidan con los filtros aplicados.</p>
-                <p style="font-size: 13px; color: var(--text-muted); margin-top: 5px;">Prueba con otros criterios o restablece los filtros.</p>
-                <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}" class="btn btn-secondary" style="margin-top: 16px;"><i data-lucide="rotate-ccw"></i> Restablecer filtros</a>
-              {% else %}
-                <p style="color: var(--text-secondary); font-size: 15px;">Aún no has recibido postulaciones para este proyecto.</p>
-                <p style="font-size: 13px; color: var(--text-muted); margin-top: 5px;">Te notificaremos cuando un desarrollador se interese.</p>
-              {% endif %}
-          </div>
-        {% endfor %}
-      </div>
+      {% include 'postulaciones/partials/_lista_recibidas_split.html' %}
       
     </main>
   </div>
 </div>
 
-<script>
-  document.addEventListener('DOMContentLoaded', function() {
-    if (window.lucide && typeof window.lucide.createIcons === 'function') {
-      window.lucide.createIcons();
-    }
-  });
-</script>
+<script src="{% static 'vendor/htmx/htmx.min.js' %}" defer></script>
+<script src="{% static 'dashboard/script/htmx_bridge.js' %}" defer></script>
+<script type="module" src="{% static 'postulaciones/script/lista_recibidas.js' %}"></script>
+<script type="module" src="{% static 'dashboard/script/dashboard_modals.js' %}?v=20261126_mod1"></script>
+<script type="module" src="{% static 'dashboard/script/action_delegate.js' %}"></script>
 </body>
 </html>

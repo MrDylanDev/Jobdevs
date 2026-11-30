@@ -1,9 +1,29 @@
-from django.db import models, transaction
-from usuarios.models import Usuario
-from django.utils import timezone
-from django.core.validators import MinValueValidator, MaxValueValidator
-from django.core.exceptions import ValidationError
+import logging
+
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
+from django.core.validators import MaxValueValidator, MinValueValidator
+from django.db import models, transaction
+from django.utils import timezone
+
+from usuarios.models import Usuario
+
+logger = logging.getLogger(__name__)
+
+
+def _cache_delete_safe(key):
+    try:
+        cache.delete(key)
+    except Exception:
+        logger.warning('No se pudo invalidar la clave de caché %s.', key, exc_info=True)
+
+
+def _cache_set_safe(key, value, ttl):
+    try:
+        cache.set(key, value, ttl)
+    except Exception:
+        logger.warning('No se pudo guardar la clave de caché %s.', key, exc_info=True)
+
 
 class CategoriaSolucion(models.Model):
     nombre = models.CharField(max_length=100, unique=True)
@@ -23,18 +43,12 @@ class CategoriaSolucion(models.Model):
 
     def save(self, *args, **kwargs):
         super().save(*args, **kwargs)
-        try:
-            cache.delete(f'categoria_nombre:{self.slug}')
-        except Exception:
-            pass
+        _cache_delete_safe(f'categoria_nombre:{self.slug}')
 
     def delete(self, *args, **kwargs):
         slug = self.slug
         result = super().delete(*args, **kwargs)
-        try:
-            cache.delete(f'categoria_nombre:{slug}')
-        except Exception:
-            pass
+        _cache_delete_safe(f'categoria_nombre:{slug}')
         return result
 
 
@@ -56,15 +70,16 @@ class Proyecto(models.Model):
         ('presencial', 'Presencial'),
         ('hibrido', 'Híbrido'),
     ]
-    ESTADO = [
-        ('publicado', 'Publicado'),
-        ('en_desarrollo', 'En Desarrollo'),
-        ('en_revision', 'En Revisión'),
-        ('finalizado', 'Finalizado'),
-        ('rechazado', 'Rechazado'),
-        ('inactivo', 'Inactivo'),
-        ('en_disputa', 'En Disputa'),
-    ]
+    class Estado(models.TextChoices):
+        PUBLICADO = 'publicado', 'Publicado'
+        EN_DESARROLLO = 'en_desarrollo', 'En Desarrollo'
+        EN_REVISION = 'en_revision', 'En Revisión'
+        FINALIZADO = 'finalizado', 'Finalizado'
+        RECHAZADO = 'rechazado', 'Rechazado'
+        INACTIVO = 'inactivo', 'Inactivo'
+        EN_DISPUTA = 'en_disputa', 'En Disputa'
+
+    ESTADO = Estado.choices
 
     empresa = models.ForeignKey(Usuario, on_delete=models.CASCADE, related_name='proyectos_empresa')
     titulo = models.CharField(max_length=200)
@@ -81,6 +96,11 @@ class Proyecto(models.Model):
     estado = models.CharField(max_length=25, choices=ESTADO, default='publicado')
     fecha_publicacion = models.DateTimeField(auto_now_add=True)
     fecha_limite = models.DateField(null=True, blank=True)
+    fecha_cumplimiento = models.DateField(null=True, blank=True)
+    proyecto_origen = models.ForeignKey(
+        'self', on_delete=models.PROTECT, null=True, blank=True,
+        related_name='proyectos_sucesores', db_column='proyecto_origen_id',
+    )
 
     def __str__(self):
         return f"{self.titulo} ({self.get_estado_display()})"
@@ -117,25 +137,26 @@ class Proyecto(models.Model):
         anotadas = getattr(self, 'disponibles_anotadas', None)
         if anotadas is not None:
             return max(anotadas, 0)
-        ocupadas = self.contrataciones.filter(estado='activa').count()
+        ocupadas = self.contrataciones.filter(estado__in=['activa', 'en_disputa']).count()
         negociando = self.postulaciones.filter(estado='en_negociacion').count()
         return max(self.vacantes - ocupadas - negociando, 0)
 
     @property
     def acepta_postulaciones(self):
-        """RF 3.1.1: publicado, o en desarrollo mientras queden cupos libres y plazo vigente."""
+        """Publicado o en desarrollo con cupo libre y plazo de postulación vigente."""
         if self.fecha_limite and self.fecha_limite < timezone.now().date():
             return False
-        return self.estado == 'publicado' or (
-            self.estado == 'en_desarrollo' and self.vacantes_disponibles > 0
+        return (
+            self.estado in ('publicado', 'en_desarrollo')
+            and self.vacantes_disponibles > 0
         )
 
     def get_tipo_solucion_display(self):
         if self.categoria_id:
             try:
                 return self.categoria.nombre
-            except Exception:
-                pass
+            except CategoriaSolucion.DoesNotExist:
+                logger.warning('Proyecto %s apunta a categoria_id=%s inexistente.', self.pk, self.categoria_id)
         slug = self.tipo_solucion
         key = f'categoria_nombre:{slug}'
         cached = cache.get(key)
@@ -144,16 +165,10 @@ class Proyecto(models.Model):
         categoria = CategoriaSolucion.objects.filter(slug=slug).first()
         if categoria:
             nombre = categoria.nombre
-            try:
-                cache.set(key, nombre, 300)
-            except Exception:
-                pass
+            _cache_set_safe(key, nombre, 300)
             return nombre
         nombre = dict(self.TIPO_SOLUCION).get(slug, slug)
-        try:
-            cache.set(key, nombre, 300)
-        except Exception:
-            pass
+        _cache_set_safe(key, nombre, 300)
         return nombre
 
     @property
@@ -168,11 +183,22 @@ class Proyecto(models.Model):
 
     def registrar_cambio_estado(self, nuevo_estado, usuario, estado_anterior=None):
         """Registra una entrada en el historial de estados."""
+        anterior = estado_anterior or self.estado
         HistorialEstadoProyecto.objects.create(
             proyecto=self,
-            estado_anterior=estado_anterior or self.estado,
+            estado_anterior=anterior,
             estado_nuevo=nuevo_estado,
             cambiado_por=usuario
+        )
+        from logs.services import registrar_auditoria
+
+        registrar_auditoria(
+            usuario=usuario,
+            accion=f"Cambió estado del proyecto '{self.titulo}' de {anterior} a {nuevo_estado}",
+            tabla_afectada='proyectos',
+            registro_id=self.pk,
+            valor_anterior=anterior,
+            valor_nuevo=nuevo_estado,
         )
 
     class Meta:
@@ -186,6 +212,12 @@ class Proyecto(models.Model):
             # (estado + orden por fecha_publicacion) eficientes con >10.000 filas
             models.Index(fields=['empresa', 'estado'], name='idx_proy_empresa_estado'),
             models.Index(fields=['estado', 'fecha_publicacion'], name='idx_proy_estado_fecha'),
+        ]
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(vacantes__gte=1),
+                name='ck_proyecto_vacantes_positivas',
+            ),
         ]
 
 class Valoracion(models.Model):
@@ -205,6 +237,18 @@ class Valoracion(models.Model):
         db_table = 'valoraciones'
         unique_together = ('proyecto', 'desarrollador', 'rol_evaluador')
         verbose_name_plural = "Valoraciones"
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(puntuacion__gte=1, puntuacion__lte=5),
+                name='ck_valoracion_puntuacion_1_5',
+            ),
+        ]
+
+    def save(self, *args, **kwargs):
+        """RF 5.3.3: una valoración publicada es inmutable."""
+        if not self._state.adding:
+            raise ValidationError('Una valoración registrada no puede modificarse.')
+        return super().save(*args, **kwargs)
 
 class HistorialEstadoProyecto(models.Model):
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='historial_estados', db_column='proyecto_id')
@@ -217,12 +261,81 @@ class HistorialEstadoProyecto(models.Model):
         db_table = 'historial_estado_proyecto'
         verbose_name_plural = "Historiales de Estados"
 
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError('El historial de estados no puede modificarse.')
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError('El historial de estados no puede eliminarse.')
+
+
+class RegularizacionCierreProyecto(models.Model):
+    """Fecha real de cierre declarada para un proyecto legado sin historial fiable."""
+
+    proyecto = models.OneToOneField(
+        Proyecto,
+        on_delete=models.PROTECT,
+        related_name='regularizacion_cierre',
+        db_column='proyecto_id',
+    )
+    fecha_cierre = models.DateTimeField()
+    motivo = models.TextField()
+    referencia_evidencia = models.CharField(max_length=300, blank=True, default='')
+    registrado_por = models.ForeignKey(
+        Usuario,
+        on_delete=models.PROTECT,
+        related_name='regularizaciones_cierre_registradas',
+        db_column='registrado_por_id',
+    )
+    registrado_en = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        db_table = 'regularizaciones_cierre_proyecto'
+        verbose_name = 'Regularización de cierre de proyecto'
+        verbose_name_plural = 'Regularizaciones de cierre de proyectos'
+
+    def save(self, *args, **kwargs):
+        if not self._state.adding:
+            raise ValidationError('La regularización de cierre no puede modificarse.')
+        return super().save(*args, **kwargs)
+
+    def delete(self, *args, **kwargs):
+        raise ValidationError('La regularización de cierre no puede eliminarse.')
+
+
+class ConfiguracionReputacion(models.Model):
+    id = models.PositiveSmallIntegerField(primary_key=True, default=1, editable=False)
+    minimo_confianza = models.PositiveSmallIntegerField(
+        default=5,
+        validators=[MinValueValidator(1), MaxValueValidator(100)],
+    )
+    actualizado_en = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        db_table = 'configuracion_reputacion'
+        constraints = [
+            models.CheckConstraint(
+                condition=models.Q(id=1),
+                name='configuracion_reputacion_singleton',
+            ),
+            models.CheckConstraint(
+                condition=models.Q(
+                    minimo_confianza__gte=1,
+                    minimo_confianza__lte=100,
+                ),
+                name='configuracion_reputacion_minimo_1_100',
+            ),
+        ]
+
+
 class Entregable(models.Model):
-    ESTADO_CHOICES = [
-        ('pendiente', 'Pendiente'),
-        ('en_revision', 'En Revisión'),
-        ('completado', 'Completado'),
-    ]
+    class Estado(models.TextChoices):
+        PENDIENTE = 'pendiente', 'Pendiente'
+        EN_REVISION = 'en_revision', 'En Revisión'
+        COMPLETADO = 'completado', 'Completado'
+
+    ESTADO_CHOICES = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='entregables', db_column='proyecto_id')
     equipo = models.ForeignKey('Equipo', on_delete=models.SET_NULL, null=True, blank=True, related_name='hitos', db_column='equipo_id')
     # SCRUM-309 (HU-E13): asignación individual del hito a un desarrollador concreto
@@ -236,7 +349,7 @@ class Entregable(models.Model):
     )
     titulo = models.CharField(max_length=200)
     descripcion = models.TextField(blank=True, null=True)
-    estado = models.CharField(max_length=20, choices=ESTADO_CHOICES, default='pendiente')
+    estado = models.CharField(max_length=20, choices=Estado.choices, default=Estado.PENDIENTE)
     fecha_creacion = models.DateTimeField(auto_now_add=True)
 
     class Meta:

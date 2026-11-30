@@ -8,15 +8,17 @@ Maneja conexiones WebSocket para:
 import logging
 import re
 
-from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from channels.db import database_sync_to_async
+from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
-from .models import Mensaje
-from . import services
-from .policies import puede_participar_en_chat_grupal, puede_comunicarse
+
 from proyectos.models import Proyecto
 from usuarios.models import Usuario
+
+from . import services
+from .models import Mensaje
+from .policies import puede_comunicarse, puede_participar_en_chat_grupal
 
 logger = logging.getLogger(__name__)
 
@@ -75,6 +77,10 @@ class _BaseChatConsumer(AsyncJsonWebsocketConsumer):
             await self._enviar_error(msg, client_msg_id)
             return
         except Exception:
+            logger.exception(
+                "Error inesperado guardando mensaje en %s",
+                getattr(self, "room_group_name", "?"),
+            )
             await self._enviar_error("Error al procesar el mensaje.", client_msg_id)
             return
 

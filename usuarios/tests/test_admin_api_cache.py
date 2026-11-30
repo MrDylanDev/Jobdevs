@@ -8,6 +8,7 @@ import pytest
 from django.core.cache import cache
 from django.urls import reverse
 
+from logs.models import LogAuditoria
 from usuarios.models import Usuario
 from usuarios.utils import get_admin_ids
 
@@ -29,19 +30,42 @@ def _crear_admin(username):
 
 
 class TestCacheAdministradores:
-    def test_eliminar_admin_invalida_la_cache(self, admin_client, admin_user):
-        """Al eliminar un administrador, la lista cacheada no puede seguir conteniéndolo."""
+    def test_eliminar_admin_invalida_la_cache(self, admin_client, admin_user, desarrollador_user):
+        """No permite borrar otro admin (403); invalidar_cache_administradores limpia la caché y borrar no-admin audita."""
+        from usuarios.views.admin_api import invalidar_cache_administradores
+
         objetivo = _crear_admin('admin_a_borrar')
         # La lista se cachea al consultarla (get_admin_ids) y queda en memoria 5 minutos.
         assert objetivo.id in get_admin_ids()
 
-        response = admin_client.delete(reverse('api_eliminar_usuario', args=[objetivo.id]))
-        assert response.status_code == 200, response.content
+        # La política actual bloquea eliminar la cuenta de otro administrador.
+        response_admin = admin_client.delete(reverse('api_eliminar_usuario', args=[objetivo.id]))
+        assert response_admin.status_code == 403, response_admin.content
+        assert Usuario.objects.filter(id=objetivo.id).exists()
+        assert objetivo.id in get_admin_ids()
 
-        assert not Usuario.objects.filter(id=objetivo.id).exists()
-        assert objetivo.id not in get_admin_ids(), (
+        # Si el administrador deja de existir e invalidamos caché, desaparece de get_admin_ids().
+        objetivo_id = objetivo.id
+        objetivo.delete()
+        assert objetivo_id in get_admin_ids()
+        invalidar_cache_administradores()
+        assert objetivo_id not in get_admin_ids(), (
             'la lista cacheada de administradores sigue conteniendo al usuario eliminado'
         )
+
+        # Eliminar un usuario no-admin sí procede y registra LogAuditoria.
+        dev_id = desarrollador_user.id
+        dev_email = desarrollador_user.email
+        response_dev = admin_client.delete(reverse('api_eliminar_usuario', args=[dev_id]))
+        assert response_dev.status_code == 200, response_dev.content
+        assert not Usuario.objects.filter(id=dev_id).exists()
+        log = LogAuditoria.objects.get(
+            tabla_afectada='usuarios', registro_id=dev_id
+        )
+        assert log.valor_anterior == (
+            f'email={dev_email}; rol=desarrollador; estado=activo'
+        )
+        assert log.valor_nuevo == 'eliminado'
 
     def test_crear_admin_invalida_la_cache(self, admin_client, admin_user):
         """Comportamiento previo que debe conservarse: crear un admin invalida la caché."""
@@ -58,6 +82,11 @@ class TestCacheAdministradores:
 
         nuevo = Usuario.objects.get(username='admin_nuevo')
         assert nuevo.id in get_admin_ids()
+        log = LogAuditoria.objects.get(tabla_afectada='usuarios', registro_id=nuevo.id)
+        assert log.valor_nuevo == (
+            'email=nuevo@test.jobdevs; rol=administrador; estado=activo'
+        )
+        assert 'TestPass123!' not in f'{log.accion} {log.valor_nuevo}'
 
     def test_actualizar_rol_a_admin_invalida_la_cache(self, admin_client, admin_user, desarrollador_user):
         """Comportamiento previo que debe conservarse: cambiar el rol invalida la caché."""
@@ -71,6 +100,11 @@ class TestCacheAdministradores:
         assert response.status_code == 200, response.content
 
         assert desarrollador_user.id in get_admin_ids()
+        log = LogAuditoria.objects.get(
+            tabla_afectada='usuarios', registro_id=desarrollador_user.id
+        )
+        assert log.valor_anterior == 'rol=desarrollador'
+        assert log.valor_nuevo == 'rol=administrador'
 
     def test_admin_no_puede_eliminarse_a_si_mismo(self, admin_client, admin_user):
         """Comportamiento previo que debe conservarse: el auto-borrado se rechaza."""
@@ -84,6 +118,7 @@ class TestCachedOrCompute:
 
     def test_cached_or_compute_usa_cache_cuando_no_testing(self):
         from django.test import override_settings
+
         from usuarios.views._helpers import cached_or_compute
 
         llamadas = 0

@@ -9,9 +9,9 @@
   --muted: #555555;
   --border-dim: #1a1a1a;
   --border-mid: #333333;
-  --accent: #00e676;
-  --accent-rgb: 0, 230, 118;
-  --accent-bright: #69f0ae;
+  --accent: #16a34a;
+  --accent-rgb: 22, 163, 74;
+  --accent-bright: #22c55e;
   --font-main: 'Space Grotesk', sans-serif;
   --font-mono: 'JetBrains Mono', monospace;
 }
@@ -43,37 +43,108 @@ body::before {
 .register-image {
   flex: 1 1 45%;
   min-width: 280px;
-  position: relative;
+  height: 100vh;
+  height: 100dvh;
+  position: sticky;
+  top: 0;
+  align-self: flex-start;
   display: flex;
   align-items: center;
   justify-content: center;
   overflow: hidden;
 }
 
-.btn-back-landing {
+.styled-wrapper {
   position: absolute;
-  top: 20px;
-  left: 20px;
+  top: 14px;
+  left: 14px;
   z-index: 10;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 34px;
-  height: 34px;
-  background: rgba(0, 0, 0, 0.45);
-  border: 1px solid rgba(255, 255, 255, 0.22);
-  color: #ffffff;
-  backdrop-filter: blur(8px);
-  -webkit-backdrop-filter: blur(8px);
-  text-decoration: none;
-  transition: all 0.25s ease;
+  transform: scale(0.72);
+  transform-origin: top left;
 }
 
-.btn-back-landing:hover {
-  background: rgba(0, 0, 0, 0.8);
-  border-color: var(--accent);
+.styled-wrapper .button {
+  display: block;
+  position: relative;
+  width: 76px;
+  height: 76px;
+  margin: 0;
+  overflow: hidden;
+  outline: none;
+  background-color: rgba(0, 0, 0, 0.35);
+  border-radius: 50%;
+  color: #ffffff;
+  cursor: pointer;
+  border: 0;
+  text-decoration: none;
+}
+
+.styled-wrapper .button:before {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  inset: 7px;
+  border: 3px solid rgba(255, 255, 255, 0.78);
+  transition:
+    opacity 0.4s cubic-bezier(0.77, 0, 0.175, 1) 80ms,
+    transform 0.5s cubic-bezier(0.455, 0.03, 0.515, 0.955) 80ms;
+}
+
+.styled-wrapper .button:after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  inset: 7px;
+  border: 4px solid var(--accent);
+  transform: scale(1.3);
+  transition:
+    opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1),
+    transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  opacity: 0;
+}
+
+.styled-wrapper .button:hover:before,
+.styled-wrapper .button:focus-visible:before {
+  opacity: 0;
+  transform: scale(0.7);
+  transition:
+    opacity 0.4s cubic-bezier(0.165, 0.84, 0.44, 1),
+    transform 0.5s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+}
+
+.styled-wrapper .button:hover:after,
+.styled-wrapper .button:focus-visible:after {
+  opacity: 1;
+  transform: scale(1);
+  transition:
+    opacity 0.4s cubic-bezier(0.77, 0, 0.175, 1) 80ms,
+    transform 0.5s cubic-bezier(0.455, 0.03, 0.515, 0.955) 80ms;
+}
+
+.styled-wrapper .button:hover,
+.styled-wrapper .button:focus-visible {
   color: var(--accent);
-  transform: translateX(-2px);
+}
+
+.styled-wrapper .button-box {
+  display: flex;
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.styled-wrapper .button-elem {
+  display: block;
+  width: 30px;
+  height: 30px;
+  margin: 24px 18px 0 22px;
+  transform: rotate(360deg);
+}
+
+.styled-wrapper .button:hover .button-box,
+.styled-wrapper .button:focus-visible .button-box {
+  transition: 0.4s;
+  transform: translateX(-69px);
 }
 
 .register-image-bg {
@@ -95,14 +166,15 @@ body::before {
   z-index: 2;
   text-align: center;
   padding: 40px;
-  max-width: 420px;
+  max-width: 480px;
 }
 
 .register-image-content .logo {
   font-family: var(--font-mono);
-  font-size: 1rem;
+  font-size: 1.45rem;
+  font-weight: 700;
   letter-spacing: 6px;
-  opacity: 0.5;
+  opacity: 0.85;
   margin-bottom: 16px;
 }
 
@@ -111,15 +183,15 @@ body::before {
   font-size: 2.2rem;
   font-weight: 700;
   color: var(--fg);
-  margin-bottom: 12px;
+  margin-bottom: 14px;
   line-height: 1.2;
 }
 
 .register-image-content p {
   font-family: var(--font-mono);
-  font-size: 0.8rem;
+  font-size: 1.12rem;
   color: var(--fg-dim);
-  line-height: 1.7;
+  line-height: 1.6;
 }
 
 /* ── Lado derecho: formulario ── */
@@ -153,7 +225,6 @@ body::before {
   position: relative;
 }
 
-.role-card i,
 .role-card svg {
   font-size: 1.4rem;
   width: 24px;
@@ -201,7 +272,6 @@ body::before {
   border-right: 1px solid var(--fg);
 }
 
-.role-card.active i,
 .role-card.active svg,
 .role-card.active span {
   color: var(--bg);
@@ -238,9 +308,22 @@ form {
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 18px;
+  align-items: start;
 }
 
 .form-group.full-width { grid-column: 1 / -1; }
+
+#container_desarrollador_academico {
+  grid-column: 1 / -1;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  align-items: end;
+}
+
+#container_desarrollador_academico .form-group:last-child {
+  grid-column: 1 / -1;
+}
 
 .form-group label {
   font-family: var(--font-mono);
@@ -253,7 +336,8 @@ form {
 }
 
 .form-group input,
-.form-group select {
+.form-group select,
+.form-group textarea {
   width: 100%;
   padding: 13px 16px;
   background: transparent;
@@ -274,12 +358,14 @@ form {
 }
 
 .form-group input:focus,
-.form-group select:focus {
+.form-group select:focus,
+.form-group textarea:focus {
   border-color: var(--fg);
 }
 
 .form-group.error input,
-.form-group.error select {
+.form-group.error select,
+.form-group.error textarea {
   border-color: rgba(239, 68, 68, 0.6);
 }
 
@@ -316,6 +402,67 @@ select option {
   font-size: 0.65rem;
   color: #f87171;
   margin-top: 2px;
+}
+
+/* ── Consentimiento legal ── */
+.legal-consent-group {
+  margin-top: 4px;
+}
+
+.form-group .legal-consent-label {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 0;
+  text-transform: none;
+  letter-spacing: normal;
+  font-family: var(--font-main);
+  font-size: 0.84rem;
+  line-height: 1.5;
+  color: var(--fg-dim);
+  cursor: pointer;
+}
+
+.form-group input.legal-consent-checkbox {
+  width: 18px;
+  height: 18px;
+  min-width: 18px;
+  padding: 0;
+  margin-top: 2px;
+  border: 1px solid var(--border-mid);
+  background: transparent;
+  cursor: pointer;
+  position: relative;
+  transition: border-color 0.2s, background-color 0.2s;
+}
+
+.form-group input.legal-consent-checkbox:checked {
+  background: var(--accent);
+  border-color: var(--accent);
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23000' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: center;
+  background-size: 12px 12px;
+}
+
+.form-group input.legal-consent-checkbox:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.legal-consent-text a {
+  color: var(--accent-bright);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  font-weight: 500;
+}
+
+.legal-consent-text a:hover {
+  opacity: 0.82;
+}
+
+.legal-consent-group.error input.legal-consent-checkbox {
+  border-color: #ef4444;
 }
 
 /* ── Botón submit ── */
@@ -377,7 +524,6 @@ button[type="submit"]:active {
   border-bottom-color: var(--accent);
   border-right-color: var(--accent);
 }
-.register-wrapper.theme-dev .role-card.active i,
 .register-wrapper.theme-dev .role-card.active span {
   color: var(--accent);
 }
@@ -402,22 +548,46 @@ button[type="submit"]:active {
 }
 
 /* ── Responsive ── */
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   .register-wrapper {
     flex-direction: column;
+    min-height: 100dvh;
   }
 
   .register-image {
-    min-height: 200px;
+    position: relative;
+    top: auto;
+    height: auto;
+    min-height: 220px;
+    width: 100%;
+    min-width: 0;
     flex: none;
+    padding: 60px 20px 28px;
+  }
+
+  .register-image-content {
+    padding: 0;
+    max-width: 100%;
+  }
+
+  .register-image-content .logo {
+    font-size: 1.2rem;
+    margin-bottom: 10px;
   }
 
   .register-image-content h2 {
-    font-size: 1.5rem;
+    font-size: 1.65rem;
+  }
+
+  .register-image-content p {
+    font-size: 0.98rem;
   }
 
   .register-form {
-    padding: 32px 24px;
+    flex: 1 1 auto;
+    width: 100%;
+    min-width: 0;
+    padding: 28px 20px 40px;
     max-width: 100%;
   }
 
@@ -425,7 +595,39 @@ button[type="submit"]:active {
     grid-template-columns: 1fr;
   }
 
+  #container_desarrollador_academico {
+    grid-template-columns: 1fr;
+  }
+
+  #container_desarrollador_academico .form-group:last-child {
+    grid-column: 1;
+  }
+
   .form-group.full-width { grid-column: 1; }
+}
+
+@media (max-width: 480px) {
+  .register-form {
+    padding: 24px 16px 36px;
+  }
+
+  .role-cards {
+    gap: 8px;
+  }
+
+  .role-card {
+    padding: 12px 8px;
+    font-size: 0.72rem;
+  }
+
+  .role-card span {
+    font-size: 0.68rem;
+  }
+
+  .role-card svg {
+    width: 18px;
+    height: 18px;
+  }
 }
 
 /* ── Tema claro ─────────────────────────────────────────────────────────────
@@ -457,7 +659,6 @@ button[type="submit"]:active {
 [data-theme="light"] body::before { display: none; }
 /* Los rojos de error y el hover fantasma estaban pensados para fondo negro. */
 [data-theme="light"] .alert-error,
-[data-theme="light"] .error-msg,
 [data-theme="light"] .form-group.error label { color: #b91c1c; }
 [data-theme="light"] .form-group.error input { border-color: #dc2626; }
 /* El botón principal usaba texto negro sobre el verde brillante del tema oscuro.
@@ -465,5 +666,9 @@ button[type="submit"]:active {
 [data-theme="light"] .register-wrapper.theme-dev button[type="submit"] { color: #ffffff; }
 /* En claro el acento del rol activo necesita el verde oscuro, no el brillante. */
 [data-theme="light"] .role-card.active { border-color: var(--accent); color: var(--accent); }
-[data-theme="light"] .role-card.active i,
 [data-theme="light"] .role-card.active svg { color: var(--accent); }
+[data-theme="light"] .form-group input.legal-consent-checkbox:checked {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
+}
+[data-theme="light"] .legal-consent-group.error .legal-consent-label { color: #b91c1c; }
+[data-theme="light"] .errorlist li { color: #b91c1c; }

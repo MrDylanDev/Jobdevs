@@ -1,31 +1,36 @@
 import hashlib
+import json
 from decimal import Decimal
 
 from django.db import models
-from usuarios.models import Usuario
+
 from proyectos.models import Proyecto
+from usuarios.models import Usuario
+
 
 class ContratacionManager(models.Manager):
     def desarrolladores_activos(self, proyecto):
         """Retorna queryset de Usuarios con contratación activa en el proyecto."""
-        from usuarios.models import Usuario
         return Usuario.objects.filter(
-            id__in=self.filter(proyecto=proyecto, estado='activa').values_list('desarrollador_id', flat=True)
+            id__in=self.filter(proyecto=proyecto, estado=Contratacion.Estado.ACTIVA).values_list(
+                'desarrollador_id', flat=True
+            )
         )
 
 
 class Contratacion(models.Model):
-    ESTADO = [
-        ('activa', 'Activa'),
-        ('finalizada', 'Finalizada'),
-        ('cancelada', 'Cancelada'),
-        ('en_disputa', 'En Disputa'),
-    ]
+    class Estado(models.TextChoices):
+        ACTIVA = 'activa', 'Activa'
+        FINALIZADA = 'finalizada', 'Finalizada'
+        CANCELADA = 'cancelada', 'Cancelada'
+        EN_DISPUTA = 'en_disputa', 'En Disputa'
+
+    ESTADO = Estado.choices
     proyecto = models.ForeignKey(Proyecto, on_delete=models.PROTECT, related_name='contrataciones')
     desarrollador = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='contrataciones_dev')
     empresa = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='contrataciones_emp')
     fecha_inicio = models.DateField(auto_now_add=True)
-    estado = models.CharField(max_length=25, choices=ESTADO, default='activa')
+    estado = models.CharField(max_length=25, choices=Estado.choices, default=Estado.ACTIVA)
     motivo_cancelacion = models.TextField(blank=True, null=True)
 
     objects = ContratacionManager()
@@ -45,14 +50,57 @@ class Contratacion(models.Model):
 
 
 
+class SolicitudCancelacion(models.Model):
+    class Causal(models.TextChoices):
+        ACUERDO_MUTUO = 'acuerdo_mutuo', 'Acuerdo mutuo'
+        INCUMPLIMIENTO = 'incumplimiento', 'Incumplimiento de obligaciones'
+        INACTIVIDAD = 'inactividad', 'Inactividad demostrable'
+        FUERZA_MAYOR = 'fuerza_mayor', 'Fuerza mayor'
+
+    class Estado(models.TextChoices):
+        PENDIENTE_ACUERDO = 'pendiente_acuerdo', 'Pendiente de confirmación de la contraparte'
+        PENDIENTE_REVISION = 'pendiente_revision', 'Pendiente de revisión administrativa'
+        APROBADA = 'aprobada', 'Aprobada'
+        RECHAZADA = 'rechazada', 'Rechazada'
+
+    CAUSALES = Causal.choices
+    ESTADOS = Estado.choices
+
+    contratacion = models.ForeignKey(
+        Contratacion, on_delete=models.PROTECT, related_name='solicitudes_cancelacion',
+    )
+    solicitante = models.ForeignKey(Usuario, on_delete=models.PROTECT, related_name='+')
+    causal = models.CharField(max_length=25, choices=Causal.choices)
+    motivo = models.TextField()
+    evidencia = models.TextField(blank=True)
+    estado = models.CharField(max_length=25, choices=Estado.choices)
+    resuelto_por = models.ForeignKey(
+        Usuario, on_delete=models.PROTECT, null=True, blank=True, related_name='+',
+    )
+    dictamen = models.TextField(blank=True)
+    fecha_creacion = models.DateTimeField(auto_now_add=True)
+    fecha_resolucion = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        db_table = 'solicitudes_cancelacion'
+        constraints = [
+            models.UniqueConstraint(
+                fields=['contratacion'],
+                condition=models.Q(estado__in=['pendiente_acuerdo', 'pendiente_revision']),
+                name='uq_cancelacion_pendiente_contrato',
+            ),
+        ]
+
+
 class ContratoDigital(models.Model):
-    ESTADO_CONTRATO = [
-        ('borrador', 'Borrador'),
-        ('pendiente_firma', 'Pendiente de Firma'),
-        ('firmado', 'Firmado'),
-        ('rechazado', 'Rechazado'),
-        ('expirado', 'Expirado'),
-    ]
+    class Estado(models.TextChoices):
+        BORRADOR = 'borrador', 'Borrador'
+        PENDIENTE_FIRMA = 'pendiente_firma', 'Pendiente de Firma'
+        FIRMADO = 'firmado', 'Firmado'
+        RECHAZADO = 'rechazado', 'Rechazado'
+        EXPIRADO = 'expirado', 'Expirado'
+
+    ESTADO_CONTRATO = Estado.choices
     MONEDAS = [('COP', 'COP'), ('USD', 'USD')]
     FORMAS_PAGO = [
         ('unico_finalizar', 'Pago único al finalizar'),
@@ -92,7 +140,7 @@ class ContratoDigital(models.Model):
         "La plataforma no procesa pagos ni reemplaza un contrato laboral formal."
     ))
 
-    estado = models.CharField(max_length=30, choices=ESTADO_CONTRATO, default='borrador')
+    estado = models.CharField(max_length=30, choices=Estado.choices, default=Estado.BORRADOR)
 
     # Firmas digitales y hash
     firmado_empresa = models.BooleanField(default=False)
@@ -106,6 +154,10 @@ class ContratoDigital(models.Model):
         null=True,
         help_text="SHA-256 del contenido contractual inmutable congelado en la primera firma.",
     )
+    perfil_profesional = models.JSONField(
+        null=True, blank=True,
+        help_text="Evidencia del perfil y mensaje de postulación fijada en la primera firma.",
+    )
     fecha_creacion = models.DateTimeField(auto_now_add=True)
     fecha_actualizacion = models.DateTimeField(auto_now=True)
 
@@ -114,6 +166,28 @@ class ContratoDigital(models.Model):
 
     def __str__(self):
         return f"Contrato digital #{self.pk} - postulación {self.postulacion_id} ({self.estado})"
+
+    def obtener_perfil_profesional(self):
+        """Vista previa actual o evidencia fijada desde la primera firma."""
+        if self.perfil_profesional is not None:
+            return self.perfil_profesional
+        if self.firmado_empresa or self.firmado_desarrollador:
+            return None  # Contrato legado: no inventar una evidencia anterior.
+        postulacion = self.postulacion
+        desarrollador = postulacion.desarrollador  # type: ignore[attr-defined]
+        perfil = getattr(desarrollador, 'perfil_desarrollador', None)
+        return {
+            'version': 1,
+            'nombre': desarrollador.nombre or desarrollador.username,
+            'condicion_sena': perfil.condicion_sena if perfil else '',
+            'estado_verificacion': perfil.estado_verificacion if perfil else 'sin_verificar',
+            'programa_formacion': (perfil.programa_formacion or '') if perfil else '',
+            'ficha': (perfil.ficha or '') if perfil else '',
+            'habilidades': (perfil.habilidades or '') if perfil else '',
+            'portafolio_url': (perfil.portafolio_url or '') if perfil else '',
+            'postulacion_id': postulacion.pk,  # type: ignore[attr-defined]
+            'mensaje_postulacion': postulacion.mensaje or '',  # type: ignore[attr-defined]
+        }
 
     def calcular_hash(self) -> str:
         """SHA-256 determinista de los datos clave del contrato."""
@@ -131,6 +205,11 @@ class ContratoDigital(models.Model):
             self.fecha_firma_empresa.isoformat() if self.fecha_firma_empresa else '',
             self.fecha_firma_desarrollador.isoformat() if self.fecha_firma_desarrollador else '',
         ]
+        if self.perfil_profesional is not None:
+            partes.append(json.dumps(
+                self.perfil_profesional, ensure_ascii=False, sort_keys=True,
+                separators=(',', ':'),
+            ))
         return hashlib.sha256('|'.join(partes).encode('utf-8')).hexdigest()
 
     def calcular_hash_documento(self) -> str:
@@ -147,6 +226,11 @@ class ContratoDigital(models.Model):
             self.medio_pago or '',
             self.clausulas or '',
         ]
+        if self.perfil_profesional is not None:
+            partes.append(json.dumps(
+                self.perfil_profesional, ensure_ascii=False, sort_keys=True,
+                separators=(',', ':'),
+            ))
         return hashlib.sha256('|'.join(partes).encode('utf-8')).hexdigest()
 
     @property
