@@ -249,15 +249,22 @@
   opacity: 0.85;
 }
 
-/* Estado de mensaje fallido (error de red o corte de socket) */
-.message-failed {
-  border: 1px solid rgba(239, 68, 68, 0.5) !important;
-  background: rgba(239, 68, 68, 0.15) !important;
-  opacity: 0.95;
+/* Estado de mensaje fallido (error de red o corte de socket) — contraste WCAG AA */
+.message-failed,
+.message-sent.message-failed {
+  border: 1px solid #f87171 !important;
+  background: #fef2f2 !important;
+  color: #7f1d1d !important;
+  opacity: 1;
+}
+
+.message-failed .message-time {
+  color: #991b1b;
+  opacity: 1;
 }
 
 .message-failed .message-status {
-  color: #ef4444 !important;
+  color: #991b1b !important;
   display: inline-flex;
   align-items: center;
   flex-wrap: wrap;
@@ -268,9 +275,12 @@
   display: inline-flex;
   align-items: center;
   gap: 3px;
+  padding: 2px 6px;
+  border-radius: 999px;
+  background: #b91c1c;
+  color: #ffffff;
   font-size: 10px;
   font-weight: 600;
-  color: #f87171;
 }
 
 .chat-btn-action {
@@ -287,23 +297,40 @@
 }
 
 .chat-btn-retry {
-  color: #38bdf8;
+  color: #0369a1;
 }
 
 .chat-btn-retry:hover {
-  background: rgba(56, 189, 248, 0.18);
-  color: #7dd3fc;
+  background: #e0f2fe;
+  color: #0c4a6e;
   text-decoration: none;
 }
 
 .chat-btn-recover {
-  color: #fbbf24;
+  color: #92400e;
 }
 
 .chat-btn-recover:hover {
-  background: rgba(251, 191, 36, 0.18);
-  color: #fde047;
+  background: #fef3c7;
+  color: #78350f;
   text-decoration: none;
+}
+
+.message-sent.message-failed .chat-preview-card {
+  background: #ffffff;
+  border-color: #fecaca;
+  color: #111318;
+}
+
+.message-sent.message-failed .github-card-badge {
+  background: #e0f2fe;
+  color: #075985;
+  border-color: #7dd3fc;
+}
+
+.message-sent.message-failed .file-card-icon {
+  background: #fee2e2;
+  color: #991b1b;
 }
 
 /* ==========================================================================

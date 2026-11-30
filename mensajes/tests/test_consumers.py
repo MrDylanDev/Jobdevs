@@ -235,3 +235,48 @@ class TestChatConsumers:
         assert resp.get("client_msg_id") == "fail-eco-999"
 
         await comm.disconnect()
+
+    async def test_client_msg_id_invalido_se_descarta_antes_de_broadcast_y_error(self):
+        empresa = await Usuario.objects.acreate(
+            username="emp_sanit", email="emp_sanit@chat.com", rol="empresa"
+        )
+        dev = await Usuario.objects.acreate(
+            username="dev_sanit", email="dev_sanit@chat.com", rol="desarrollador"
+        )
+        proyecto = await Proyecto.objects.acreate(
+            empresa=empresa, titulo="Proyecto Sanitizacion", estado="en_desarrollo"
+        )
+        await Contratacion.objects.acreate(
+            proyecto=proyecto, empresa=empresa, desarrollador=dev, estado="activa"
+        )
+
+        comm_emp = WebsocketCommunicator(application, f"/ws/chat/grupal/{proyecto.id}/")
+        comm_emp.scope["user"] = empresa
+        assert (await comm_emp.connect())[0]
+
+        comm_dev = WebsocketCommunicator(application, f"/ws/chat/grupal/{proyecto.id}/")
+        comm_dev.scope["user"] = dev
+        assert (await comm_dev.connect())[0]
+
+        # 1. Payload malicioso, demasiado largo o no-string no debe transmitirse
+        for bad_id in ["<script>alert(1)</script>", "a" * 100, {"nested": 1}, 12345]:
+            await comm_emp.send_json_to({
+                "contenido": "Mensaje válido",
+                "client_msg_id": bad_id,
+            })
+            resp_emp = await comm_emp.receive_json_from()
+            resp_dev = await comm_dev.receive_json_from()
+            assert "client_msg_id" not in resp_emp["mensaje"]
+            assert "client_msg_id" not in resp_dev["mensaje"]
+
+        # 2. En error de validación también se descarta un client_msg_id inseguro
+        await comm_emp.send_json_to({
+            "contenido": "   ",
+            "client_msg_id": "<img src=x onerror=alert(1)>",
+        })
+        err_resp = await comm_emp.receive_json_from()
+        assert err_resp.get("error") == "El mensaje no puede estar vacío."
+        assert "client_msg_id" not in err_resp
+
+        await comm_emp.disconnect()
+        await comm_dev.disconnect()

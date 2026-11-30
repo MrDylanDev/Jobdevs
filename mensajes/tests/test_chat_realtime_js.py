@@ -72,3 +72,17 @@ class TestChatRealtimeCliente:
         assert '.chat-btn-retry' in css
         assert '.chat-btn-recover' in css
 
+    def test_cancela_reconexion_pendiente_antes_de_reconectar(self):
+        source = _chat_realtime_source()
+        assert 'this.reconnectTimer' in source
+        assert 'clearReconnectTimer' in source
+        assert 'WebSocket.CONNECTING' in source
+
+    def test_contraste_wcag_aa_en_estado_fallido(self):
+        css = _chat_css_source()
+        assert 'background: #fef2f2' in css
+        assert 'color: #7f1d1d' in css
+        assert 'background: #b91c1c' in css
+        assert 'color: #ffffff' in css
+        assert 'rgba(239, 68, 68, 0.15)' not in css
+

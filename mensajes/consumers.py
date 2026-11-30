@@ -5,8 +5,8 @@ Maneja conexiones WebSocket para:
 - ChatDirectoConsumer: Mensajería 1:1 directa (con o sin proyecto asociado).
 """
 
-import json
 import logging
+import re
 
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
 from channels.db import database_sync_to_async
@@ -20,8 +20,75 @@ from usuarios.models import Usuario
 
 logger = logging.getLogger(__name__)
 
+_CLIENT_MSG_ID_MAX_LEN = 64
+_CLIENT_MSG_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
-class ChatGrupalConsumer(AsyncJsonWebsocketConsumer):
+
+def _sanitizar_client_msg_id(raw_value):
+    """Valida y sanitiza client_msg_id como una cadena corta y segura."""
+    if not isinstance(raw_value, str):
+        return None
+    candidate = raw_value.strip()
+    if not candidate or len(candidate) > _CLIENT_MSG_ID_MAX_LEN:
+        return None
+    if not _CLIENT_MSG_ID_PATTERN.fullmatch(candidate):
+        return None
+    return candidate
+
+
+class _BaseChatConsumer(AsyncJsonWebsocketConsumer):
+    """Lógica compartida de recepción, validación y desconexión para chat WebSocket."""
+
+    async def disconnect(self, close_code):
+        if hasattr(self, "room_group_name"):
+            await self.channel_layer.group_discard(
+                self.room_group_name,
+                self.channel_name
+            )
+
+    async def _enviar_error(self, error_msg, client_msg_id):
+        resp = {"error": error_msg}
+        if client_msg_id:
+            resp["client_msg_id"] = client_msg_id
+        await self.send_json(resp)
+
+    async def receive_json(self, content):
+        """Recibe mensaje del cliente: {"contenido": "...", "client_msg_id": "..."}"""
+        if not isinstance(content, dict):
+            await self._enviar_error("Formato de mensaje inválido.", None)
+            return
+
+        raw_texto = content.get("contenido", "")
+        texto = raw_texto.strip() if isinstance(raw_texto, str) else ""
+        client_msg_id = _sanitizar_client_msg_id(content.get("client_msg_id"))
+
+        if not texto:
+            await self._enviar_error("El mensaje no puede estar vacío.", client_msg_id)
+            return
+
+        try:
+            mensaje_data = await self._guardar_mensaje(texto)
+            if client_msg_id:
+                mensaje_data["client_msg_id"] = client_msg_id
+        except (PermissionDenied, ValidationError) as exc:
+            msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
+            await self._enviar_error(msg, client_msg_id)
+            return
+        except Exception:
+            await self._enviar_error("Error al procesar el mensaje.", client_msg_id)
+            return
+
+        # Broadcast al grupo
+        await self.channel_layer.group_send(
+            self.room_group_name,
+            {
+                "type": "chat.message",
+                "mensaje": mensaje_data,
+            }
+        )
+
+
+class ChatGrupalConsumer(_BaseChatConsumer):
     """Maneja WebSocket para salas grupales de proyecto ws/chat/grupal/<proyecto_id>/"""
 
     async def connect(self):
@@ -51,51 +118,6 @@ class ChatGrupalConsumer(AsyncJsonWebsocketConsumer):
             self.channel_name
         )
         await self.accept()
-
-    async def disconnect(self, close_code):
-        if hasattr(self, "room_group_name"):
-            await self.channel_layer.group_discard(
-                self.room_group_name,
-                self.channel_name
-            )
-
-    async def receive_json(self, content):
-        """Recibe mensaje del cliente: {"contenido": "...", "client_msg_id": "..."}"""
-        texto = content.get("contenido", "").strip()
-        client_msg_id = content.get("client_msg_id")
-        if not texto:
-            resp = {"error": "El mensaje no puede estar vacío."}
-            if client_msg_id:
-                resp["client_msg_id"] = client_msg_id
-            await self.send_json(resp)
-            return
-
-        try:
-            mensaje_data = await self._guardar_mensaje(texto)
-            if client_msg_id:
-                mensaje_data["client_msg_id"] = client_msg_id
-        except (PermissionDenied, ValidationError) as exc:
-            msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
-            resp = {"error": msg}
-            if client_msg_id:
-                resp["client_msg_id"] = client_msg_id
-            await self.send_json(resp)
-            return
-        except Exception as exc:
-            resp = {"error": "Error al procesar el mensaje."}
-            if client_msg_id:
-                resp["client_msg_id"] = client_msg_id
-            await self.send_json(resp)
-            return
-
-        # Broadcast al grupo
-        await self.channel_layer.group_send(
-            self.room_group_name,
-            {
-                "type": "chat.message",
-                "mensaje": mensaje_data,
-            }
-        )
 
     async def chat_message(self, event):
         """Manejador del broadcast"""
@@ -129,7 +151,7 @@ class ChatGrupalConsumer(AsyncJsonWebsocketConsumer):
         }
 
 
-class ChatDirectoConsumer(AsyncJsonWebsocketConsumer):
+class ChatDirectoConsumer(_BaseChatConsumer):
     """Maneja WebSocket para chat 1:1 ws/chat/<receptor_id>/"""
 
     async def connect(self):
@@ -172,50 +194,6 @@ class ChatDirectoConsumer(AsyncJsonWebsocketConsumer):
             self.channel_name
         )
         await self.accept()
-
-    async def disconnect(self, close_code):
-        if hasattr(self, "room_group_name"):
-            await self.channel_layer.group_discard(
-                self.room_group_name,
-                self.channel_name
-            )
-
-    async def receive_json(self, content):
-        """Recibe mensaje del cliente: {"contenido": "...", "client_msg_id": "..."}"""
-        texto = content.get("contenido", "").strip()
-        client_msg_id = content.get("client_msg_id")
-        if not texto:
-            resp = {"error": "El mensaje no puede estar vacío."}
-            if client_msg_id:
-                resp["client_msg_id"] = client_msg_id
-            await self.send_json(resp)
-            return
-
-        try:
-            mensaje_data = await self._guardar_mensaje(texto)
-            if client_msg_id:
-                mensaje_data["client_msg_id"] = client_msg_id
-        except (PermissionDenied, ValidationError) as exc:
-            msg = exc.messages[0] if hasattr(exc, "messages") else str(exc)
-            resp = {"error": msg}
-            if client_msg_id:
-                resp["client_msg_id"] = client_msg_id
-            await self.send_json(resp)
-            return
-        except Exception as exc:
-            resp = {"error": "Error al procesar el mensaje."}
-            if client_msg_id:
-                resp["client_msg_id"] = client_msg_id
-            await self.send_json(resp)
-            return
-
-        await self.channel_layer.group_send(
-            self.room_group_name,
-            {
-                "type": "chat.message",
-                "mensaje": mensaje_data,
-            }
-        )
 
     async def chat_message(self, event):
         mensaje = event["mensaje"]

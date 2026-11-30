@@ -20,6 +20,7 @@
       this.imageObservers = new WeakSet();
       this.mutationObserver = null;
       this.socket = null;
+      this.reconnectTimer = null;
       this.reconnectAttempts = 0;
       this.maxReconnectAttempts = 10;
       this.baseReconnectDelay = 1000;
@@ -45,9 +46,29 @@
     }
 
     /**
+     * Cancela cualquier reconexión programada pendiente para evitar sockets duplicados.
+     */
+    clearReconnectTimer() {
+      if (this.reconnectTimer !== null) {
+        clearTimeout(this.reconnectTimer);
+        this.reconnectTimer = null;
+      }
+    }
+
+    /**
      * Establece la conexión WebSocket con Django Channels y gestiona eventos.
      */
     connectWebSocket() {
+      this.clearReconnectTimer();
+
+      if (
+        this.socket &&
+        (this.socket.readyState === WebSocket.OPEN ||
+          this.socket.readyState === WebSocket.CONNECTING)
+      ) {
+        return;
+      }
+
       const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
       let wsPath = '';
 
@@ -62,14 +83,17 @@
 
       if (!wsPath) return;
 
-      this.socket = new WebSocket(protocol + window.location.host + wsPath);
+      const socket = new WebSocket(protocol + window.location.host + wsPath);
+      this.socket = socket;
 
-      this.socket.onopen = () => {
+      socket.onopen = () => {
+        if (this.socket !== socket) return;
         console.log('[ChatRealtime] WebSocket conectado exitosamente');
         this.reconnectAttempts = 0;
       };
 
-      this.socket.onmessage = (event) => {
+      socket.onmessage = (event) => {
+        if (this.socket !== socket) return;
         try {
           const data = JSON.parse(event.data);
           if (data.type === 'mensaje' && data.mensaje) {
@@ -85,7 +109,9 @@
         }
       };
 
-      this.socket.onclose = (event) => {
+      socket.onclose = (event) => {
+        if (this.socket !== socket) return;
+        this.socket = null;
         console.warn(`[ChatRealtime] WebSocket cerrado (código: ${event.code})`);
         this.markAllPendingMessagesFailed('Conexión cerrada');
         if (event.code === 4401 || event.code === 4403) return;
@@ -93,11 +119,16 @@
         if (this.reconnectAttempts < this.maxReconnectAttempts) {
           const delay = Math.min(30000, this.baseReconnectDelay * Math.pow(1.5, this.reconnectAttempts));
           this.reconnectAttempts++;
-          setTimeout(() => this.connectWebSocket(), delay);
+          this.clearReconnectTimer();
+          this.reconnectTimer = setTimeout(() => {
+            this.reconnectTimer = null;
+            this.connectWebSocket();
+          }, delay);
         }
       };
 
-      this.socket.onerror = (err) => {
+      socket.onerror = (err) => {
+        if (this.socket !== socket) return;
         console.error('[ChatRealtime] Excepción en WebSocket:', err);
         this.markAllPendingMessagesFailed('Error en WebSocket');
       };
@@ -234,6 +265,7 @@
         }
       } else {
         console.warn('[ChatRealtime] Socket cerrado al reintentar; reconectando...');
+        this.clearReconnectTimer();
         this.connectWebSocket();
         const badge = bubble.querySelector('.status-failed-badge');
         if (badge) {
