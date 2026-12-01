@@ -1,8 +1,3 @@
-/* ─────────────────────────────────────────────────────────────
-   Modal compartido "Ver proyecto" — JobDevs Cockpit
-   Estética profesional de alta gama: negro puro, verde esmeralda neón y tipografía limpia.
-   ───────────────────────────────────────────────────────────── */
-
 .jdp-modal[hidden] { display: none !important; }
 
 .jdp-modal {
@@ -37,8 +32,8 @@
   background: var(--bg-card);
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 230, 118, 0.15);
-  color: var(--fg);
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(22, 163, 74, 0.15);
+  color: #ededed;
   animation: jdpIn 0.22s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -66,7 +61,7 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--primary, #16a34a);
   margin-bottom: 4px;
 }
 
@@ -102,7 +97,7 @@
 .jdp-company-name svg {
   width: 14px;
   height: 14px;
-  color: var(--accent);
+  color: var(--primary, #16a34a);
 }
 
 .jdp-verified {
@@ -110,10 +105,10 @@
   align-items: center;
   gap: 4px;
   padding: 2px 8px;
-  border: 1px solid rgba(var(--accent-rgb), 0.35);
+  border: 1px solid rgba(22, 163, 74, 0.35);
   border-radius: 999px;
-  background: var(--accent-light);
-  color: var(--accent);
+  background: rgba(22, 163, 74, 0.08);
+  color: var(--primary, #16a34a);
   font-family: var(--font-mono, monospace);
   font-size: 10px;
   font-weight: 600;
@@ -124,10 +119,10 @@
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  color: #fbbf24;
+  color: #b45309;
   font-weight: 600;
 }
-.jdp-rating svg { width: 13px; height: 13px; fill: #fbbf24; color: #fbbf24; }
+.jdp-rating svg { width: 13px; height: 13px; fill: #b45309; color: #b45309; }
 
 .jdp-modality {
   display: inline-flex;
@@ -199,9 +194,9 @@
 
 .jdp-badge.is-publicado,
 .jdp-badge.is-open {
-  border: none;
-  background: transparent;
-  color: var(--accent);
+  border: none !important;
+  background: transparent !important;
+  color: var(--primary, #16a34a);
 }
 .jdp-badge.is-en_desarrollo,
 .jdp-badge.is-media {
@@ -211,9 +206,9 @@
 }
 .jdp-badge.is-alta,
 .jdp-badge.is-rechazado {
-  border: none;
-  background: transparent;
-  color: #f87171;
+  border: none !important;
+  background: transparent !important;
+  color: var(--danger, #dc2626);
 }
 
 .jdp-meta-grid {
@@ -270,9 +265,9 @@
   font-weight: 700;
   letter-spacing: 0.08em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent, #16a34a);
 }
-.jdp-section-header svg { width: 14px; height: 14px; color: var(--accent); }
+.jdp-section-header svg { width: 14px; height: 14px; color: var(--accent, #16a34a); }
 
 .jdp-desc-text {
   font-size: 13.5px;
@@ -298,14 +293,14 @@
   font-size: 11px;
   font-weight: 700;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent, #16a34a);
 }
 .jdp-section-title span:first-child {
   display: inline-flex;
   align-items: center;
   gap: 6px;
 }
-.jdp-section-title svg { width: 14px; height: 14px; color: var(--accent); }
+.jdp-section-title svg { width: 14px; height: 14px; color: var(--accent, #16a34a); }
 .jdp-section-count {
   font-size: 10.5px;
   color: var(--text-muted);
@@ -321,7 +316,7 @@
 .jdp-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: var(--accent);
+  background: var(--accent, #16a34a);
   transition: width 0.3s ease;
 }
 
@@ -354,8 +349,8 @@
   flex-shrink: 0;
   color: var(--text-muted);
 }
-.jdp-list-item.is-completado .jdp-list-icon { color: var(--accent); }
-.jdp-list-item.is-en_revision .jdp-list-icon { color: #fbbf24; }
+.jdp-list-item.is-completado .jdp-list-icon { color: var(--accent, #16a34a); }
+.jdp-list-item.is-en_revision .jdp-list-icon { color: #b45309; }
 .jdp-list-main { min-width: 0; flex: 1 1 auto; }
 .jdp-list-title {
   display: block;
@@ -397,7 +392,7 @@
   font-size: 12.5px;
   color: var(--text-secondary);
 }
-.jdp-chip svg { width: 13px; height: 13px; color: var(--accent); }
+.jdp-chip svg { width: 13px; height: 13px; color: var(--accent, #16a34a); }
 
 .jdp-footer {
   display: flex;
@@ -442,10 +437,10 @@
   box-shadow: var(--shadow-sm);
 }
 .jdp-btn.is-primary:hover {
-  background: var(--accent-hover);
-  border-color: var(--accent-hover);
-  color: #ffffff;
-  box-shadow: 0 2px 10px rgba(var(--accent-rgb), 0.35);
+  background: #16a34a;
+  border-color: #16a34a;
+  color: #000000;
+  box-shadow: 0 2px 10px rgba(22, 163, 74, 0.35);
 }
 
 .jdp-loading,
@@ -463,13 +458,13 @@
 .jdp-loading svg {
   width: 28px;
   height: 28px;
-  color: var(--accent);
+  color: var(--primary, #16a34a);
   animation: jdpSpin 0.9s linear infinite;
 }
 .jdp-error svg {
   width: 32px;
   height: 32px;
-  color: #f87171;
+  color: var(--danger, #dc2626);
 }
 
 @keyframes jdpFade {
@@ -487,9 +482,7 @@
   to { transform: rotate(360deg); }
 }
 
-/* ==========================================================================
-   Tema Claro: Contraste y Legibilidad en Modal Ficha de Proyecto
-   ========================================================================== */
+/* Tema Claro: Contraste y Legibilidad en Modal Ficha de Proyecto */
 [data-theme="light"] .jdp-card {
   background: var(--surface-elevated);
   border: 1px solid var(--border-hover);
@@ -620,9 +613,9 @@
 }
 
 [data-theme="light"] .jdp-verified {
-  background: var(--accent-light);
-  border-color: rgba(var(--accent-rgb), 0.3);
-  color: var(--accent);
+  background: var(--success-light, #e6faf0) !important;
+  border-color: rgba(0, 113, 63, 0.3) !important;
+  color: #00713f !important;
 }
 
 [data-theme="light"] .jdp-modality {

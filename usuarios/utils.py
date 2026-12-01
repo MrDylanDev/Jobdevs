@@ -68,7 +68,11 @@ def invalidar_sesiones_activas_usuario(usuario_id_o_ids):
             )
 
     if sesiones_a_eliminar:
-        Session.objects.filter(session_key__in=sesiones_a_eliminar).delete()
+        from logs.db_maintenance import eliminar_sesiones
+        eliminar_sesiones(sesiones_a_eliminar)
+
+    from mensajes.consumers import desconectar_websockets_usuario
+    desconectar_websockets_usuario(target_ids, code=4401)
 
     return len(sesiones_a_eliminar)
 

@@ -32,7 +32,7 @@
         <div class="pp-name-row">
           <h1 class="pp-title">{{ desarrollador.nombre|default:desarrollador.username }}</h1>
           {% with badge=perfil.badge_info %}
-            <span class="pp-badge {{ badge.css_class }}" data-testid="badge-desarrollador">
+            <span class="pp-badge {{ badge.css_class }}" data-testid="badge-desarrollador" title="{{ badge.label }}{% if perfil.es_verificado_sena and perfil.fecha_verificacion %} · Verificado el {{ perfil.fecha_verificacion|date:'d/m/Y' }}{% endif %}">
               <i data-lucide="{% if perfil.es_verificado_sena %}check-circle{% elif perfil.estado_verificacion == 'rechazado' %}x-circle{% else %}alert-triangle{% endif %}"></i>
               {{ badge.label }}
             </span>
@@ -192,6 +192,7 @@
             {% endfor %}
           </span>
           <div class="pp-score-caption">Promedio sobre {{ total_resenas }} reseña{{ total_resenas|pluralize }} de empresas</div>
+          {% if metricas_reputacion %}{% include 'proyectos/partials/_reputacion_transparente.html' with metricas=metricas_reputacion cohorte='desarrolladores' %}{% endif %}
         </div>
       </section>
 

@@ -61,7 +61,7 @@
 
       if (urlVal && !/^https?:\/\/.+/i.test(urlVal)) {
         e.preventDefault();
-        if (urlInput) urlInput.style.borderColor = '#ef4444';
+        if (urlInput) urlInput.style.borderColor = '#dc2626';
         mostrarErrorEnVivo('La URL de evidencia debe iniciar con http:// o https://');
         return;
       }

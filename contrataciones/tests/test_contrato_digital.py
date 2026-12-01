@@ -29,6 +29,26 @@ def postulacion(db):
     )
 
 
+def test_activacion_rechaza_empresa_ajena_al_proyecto(postulacion):
+    from django.core.exceptions import ValidationError
+
+    from contrataciones.models import Contratacion
+    from contrataciones.views import activar_contratacion_formal
+
+    empresa_ajena = User.objects.create_user(
+        username='empresa_ajena_activacion', email='ajena_activacion@example.test',
+        rol='empresa', password='TestPass123!',
+    )
+    contrato = ContratoDigital.objects.create(
+        postulacion=postulacion, firmado_empresa=True, firmado_desarrollador=True,
+    )
+    with pytest.raises(ValidationError), transaction.atomic():
+        activar_contratacion_formal(contrato, empresa_ajena)
+    postulacion.refresh_from_db()
+    assert postulacion.estado == 'en_negociacion'
+    assert not Contratacion.objects.filter(proyecto=postulacion.proyecto).exists()
+
+
 class TestContratoDigitalModel:
 
     def test_defaults(self, postulacion):
@@ -116,9 +136,7 @@ class TestContratoDigitalModel:
         assert postulacion.contrato_digital is not None
 
 
-# ---------------------------------------------------------------------------
 # Vistas: ver / editar / firmar contrato digital
-# ---------------------------------------------------------------------------
 
 from django.test import Client
 from django.urls import reverse
@@ -763,6 +781,5 @@ class TestContratoDigitalHTMX:
         res_full = empresa_c.get(url)
         assert res_full.status_code == 200
         assert '<!DOCTYPE html>' in res_full.content.decode()
-
 
 

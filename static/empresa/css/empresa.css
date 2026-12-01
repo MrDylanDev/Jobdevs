@@ -1,16 +1,4 @@
-/* ============================================================
-   JobDevs - Dashboard Empresa (Enterprise Corporate Edition)
-   Sin dependencias externas ni Tailwind. 100% CSS puro moderno.
-   ============================================================ */
-
 :root {
-  /* ============================================================
-     Paleta Idéntica a la Landing Page (JobDevs Tech Brand)
-     - Verde Principal Landing: #00e676 (rgb: 0, 230, 118) / #00c853
-     - Blanco Puro: #ffffff (y #f7f8f7)
-     - Neutros / Slate: #0b0f0c / #4b5563 / #5f6673
-     - Bordes: #e4e7e5 (idéntico a index.css --border-dim)
-     ============================================================ */
   --corp-bg:             #eef1f4;
   --corp-surface:        #ffffff;
   --corp-surface-alt:    #f4f6f8;
@@ -29,20 +17,24 @@
 
   /* Verde Oficial de la Landing Page (modo claro: 6.1:1 sobre blanco, AA) */
   --corp-brand:          #00713f;
-  --corp-brand-neon:     #00e676;
+  --corp-brand-accent:     #16a34a;
   --corp-brand-hover:    #005c33;
   --corp-brand-light:    #e6faf0;
-  --corp-brand-subtle:   rgba(0, 230, 118, 0.12);
-  --corp-brand-glow:     rgba(0, 230, 118, 0.35);
+  --corp-brand-subtle:   rgba(22, 163, 74, 0.12);
+  --corp-brand-glow:     rgba(22, 163, 74, 0.35);
 
   --corp-success:        #00713f;
   --corp-success-light:  #e6faf0;
   --corp-warning:        #b45309;
   --corp-warning-light:  #fffbeb;
-  --corp-danger:         #b91c1c;
+  --success-rgb:         0, 113, 63;
+  --danger-rgb:          220, 38, 38;
+  --info-rgb:            100, 116, 139;
+  --warning-rgb:         180, 83, 9;
+  --corp-danger:         #dc2626;
   --corp-danger-light:   #fef2f2;
-  --corp-info:           #0369a1;
-  --corp-info-light:     #f0f9ff;
+  --corp-info:           #64748b;
+  --corp-info-light:     #f1f5f9;
   --corp-gold:           #b45309;
 
   /* Sidebar Blanco Corporativo */
@@ -81,11 +73,11 @@
   --corp-shadow-pop: 0 20px 25px -5px rgba(11, 15, 12, 0.12), 0 8px 10px -6px rgba(11, 15, 12, 0.06);
 }
 
-/* ============================================================
+/*
    TEMA OSCURO CORPORATIVO (Dark Mode - Idéntico a la Landing)
    Se activa con [data-theme="dark"] en <html>.
    Negro puro OLED #000000, tarjetas #0a0a0a y bordes #1a1a1a.
-   ============================================================ */
+*/
 [data-theme="dark"] {
   color-scheme: dark;
 
@@ -105,9 +97,8 @@
   --corp-slate-100:      #18181b;
   --corp-slate-50:       #111114;
 
-  /* Verde Esmeralda SENA / JobDevs (alineado con Admin y Desarrollador) */
   --corp-brand:          #16a34a;
-  --corp-brand-neon:     #16a34a;
+  --corp-brand-accent:     #16a34a;
   --corp-brand-hover:    #15803d;
   --corp-brand-light:    rgba(22, 163, 74, 0.1);
   --corp-brand-subtle:   rgba(22, 163, 74, 0.15);
@@ -115,13 +106,17 @@
 
   --corp-success:        #16a34a;
   --corp-success-light:  rgba(22, 163, 74, 0.15);
-  --corp-warning:        #f59e0b;
-  --corp-warning-light:  rgba(245, 158, 11, 0.15);
-  --corp-danger:         #ef4444;
-  --corp-danger-light:   rgba(239, 68, 68, 0.15);
-  --corp-info:           #38bdf8;
-  --corp-info-light:     rgba(56, 189, 248, 0.15);
-  --corp-gold:           #fbbf24;
+  --corp-warning:        #b45309;
+  --corp-warning-light:  rgba(180, 83, 9, 0.15);
+  --success-rgb:         22, 163, 74;
+  --danger-rgb:          220, 38, 38;
+  --info-rgb:            148, 163, 184;
+  --warning-rgb:         180, 83, 9;
+  --corp-danger:         #dc2626;
+  --corp-danger-light:   rgba(220, 38, 38, 0.15);
+  --corp-info:           #94a3b8;
+  --corp-info-light:     rgba(148, 163, 184, 0.15);
+  --corp-gold:           #b45309;
 
   /* Sidebar Gris Carbón Neutro */
   --corp-sidebar-bg:     #0f0f0f;
@@ -150,9 +145,6 @@ button {
   font-family: inherit;
 }
 
-/* ============================================================
-   LUCIDE ICONS STYLING (MODERN SVG SUITE)
-   ============================================================ */
 .lucide, [data-lucide] {
   width: 16px;
   height: 16px;
@@ -197,9 +189,7 @@ button {
   vertical-align: middle;
 }
 
-/* ============================================================
-   SIDEBAR CORPORATIVO (base y colapsado heredados de dashboard.css)
-   ============================================================ */
+/* SIDEBAR CORPORATIVO (base y colapsado heredados de dashboard.css) */
 .sidebar {
   background: var(--corp-sidebar-bg);
   position: relative;
@@ -342,10 +332,6 @@ button {
   overflow: visible;
 }
 
-/* ============================================================
-   TOPBAR / HEADER CORPORATIVO
-   ============================================================ */
-
 /* Botón menú móvil (hamburger) */
 .mobile-menu-toggle {
   display: none;
@@ -369,7 +355,6 @@ button {
   color: var(--corp-slate-900);
   letter-spacing: -0.01em;
 }
-
 
 .header-actions {
   margin-left: auto;
@@ -518,7 +503,7 @@ button {
 .badge-verification-corp.verificada {
   background: var(--corp-success-light);
   color: var(--corp-success);
-  border: 1px solid rgba(5, 150, 105, 0.2);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.2);
 }
 
 .badge-verification-corp.verificada:hover {
@@ -528,7 +513,7 @@ button {
 .badge-verification-corp.en_revision {
   background: var(--corp-warning-light);
   color: var(--corp-warning);
-  border: 1px solid rgba(217, 119, 6, 0.2);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.2);
 }
 
 .badge-verification-corp.sin_verificar {
@@ -540,7 +525,7 @@ button {
 .badge-verification-corp.rechazada {
   background: var(--corp-danger-light);
   color: var(--corp-danger);
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.2);
 }
 
 /* Botón CTA principal corporativo */
@@ -562,13 +547,12 @@ button {
 }
 
 .btn-corp-primary:hover {
-  background: var(--corp-brand-neon);
+  background: var(--corp-brand-accent);
   color: #000000;
-  border-color: var(--corp-brand-neon);
+  border-color: var(--corp-brand-accent);
   transform: translateY(-1px);
   box-shadow: var(--corp-shadow-sm);
 }
-
 
 /* User chip corporativo & overrides sobre user-dropdown heredado de dashboard.css */
 .user-chip-corp {
@@ -709,9 +693,6 @@ button {
   color: var(--corp-danger);
 }
 
-/* ============================================================
-   KPIS / MÉTRICAS CORPORATIVAS (INICIO)
-   ============================================================ */
 .kpi-grid-corp {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -730,7 +711,6 @@ button {
   position: relative;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
-
 
 .kpi-card-header {
   display: flex;
@@ -815,9 +795,6 @@ button {
   color: var(--corp-warning);
 }
 
-/* ============================================================
-   EMPTY STATES CORPORATIVOS
-   ============================================================ */
 .activity-empty {
   padding: 48px 24px;
   text-align: center;
@@ -844,10 +821,7 @@ button {
   margin: 0;
 }
 
-
-/* ============================================================
-   Accesibilidad: foco visible, skip link y movimiento reducido
-   ============================================================ */
+/* Accesibilidad: foco visible, skip link y movimiento reducido */
 .form-input-corp:focus-visible {
   outline: 2px solid var(--corp-brand);
   outline-offset: 1px;
@@ -877,14 +851,11 @@ button {
   transform: translateY(0);
 }
 
-
 h1.page-title {
   margin-top: 0;
 }
 
-/* ============================================================
-   Utilidades extraídas (distill de estilos inline repetidos)
-   ============================================================ */
+/* Utilidades extraídas (distill de estilos inline repetidos) */
 .text-corp-brand { color: var(--corp-brand); }
 .mb-0-corp { margin-bottom: 0; }
 .mr-1-corp { margin-right: 4px; }
@@ -984,7 +955,6 @@ h1.page-title {
 
 /* Secciones analíticas colapsables en Inicio */
 
-
 .form-error-inline {
   color: var(--corp-danger);
   font-size: 12px;
@@ -992,8 +962,7 @@ h1.page-title {
   margin: -4px 0 8px;
 }
 
-
-/* Dark-mode contrast fix: dark ink on bright #00e676 / #f59e0b fills (WCAG AA) */
+/* Dark-mode contrast fix: dark ink on bright #16a34a / #b45309 fills (WCAG AA) */
 [data-theme="dark"] .btn-corp-primary,
 [data-theme="dark"] .btn-corp-action.primary,
 [data-theme="dark"] .btn-corp-action.success,
@@ -1068,7 +1037,6 @@ h1.page-title {
   color: #000000;
 }
 
-
 [data-theme="dark"] .kpi-card-corp:hover,
 [data-theme="dark"] .offer-card-corp:hover,
 [data-theme="dark"] .dev-card-corp:hover,
@@ -1076,26 +1044,26 @@ h1.page-title {
 [data-theme="dark"] .ledger-metric-card:hover,
 [data-theme="dark"] .disputas-kpi-card:hover,
 [data-theme="dark"] .disputas-case-card:hover {
-  border-color: rgba(0, 230, 118, 0.38);
-  box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(0, 230, 118, 0.14);
+  border-color: rgba(22, 163, 74, 0.38);
+  box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(22, 163, 74, 0.14);
 }
 
-/* ============================================================
+/*
    SAAS OVERDRIVE LAYER (Linear / Vercel / Stripe Caliber)
    1. Tipografía Display ('Inter Tight') + Técnica ('JetBrains Mono')
    2. Atmósfera Arquitectónica (Grid Técnico + Lavado Radial Esmeralda)
    3. Topbar Frosted Glass + Indicador Activo de Navegación
    4. (reservado)
    5. Native View Transitions API
-   ============================================================ */
+*/
 
 ::selection {
-  background: rgba(0, 230, 118, 0.22);
+  background: rgba(22, 163, 74, 0.22);
   color: var(--corp-slate-900);
 }
 
 [data-theme="dark"] ::selection {
-  background: rgba(0, 230, 118, 0.28);
+  background: rgba(22, 163, 74, 0.28);
   color: #ffffff;
 }
 
@@ -1228,13 +1196,12 @@ h1.page-title {
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-
-/* ============================================================
+/*
    PRO SURFACE SYSTEM (Linear / Stripe style)
-   - KPIs as one continuous metrics strip with hairline dividers
-   - No icon tiles, no filler copy, no nested boxes
-   - Flat rows for lists; instant, quiet hover (no lift, no glow)
-   ============================================================ */
+   KPIs as one continuous metrics strip with hairline dividers
+   No icon tiles, no filler copy, no nested boxes
+   Flat rows for lists; instant, quiet hover (no lift, no glow)
+*/
 .kpi-card-corp,
 .offer-card-corp,
 .dev-card-corp,
@@ -1348,6 +1315,130 @@ h1.page-title {
   white-space: nowrap;
 }
 
+/* Resaltado de candidatos con ficha SENA verificada */
+.candidate-card.candidato-verificado,
+.drawer-candidate-card.candidato-verificado {
+  border-left: 4px solid var(--corp-success);
+  background-image: linear-gradient(90deg, var(--corp-success-light), transparent 55%);
+}
+
+/* Buscador reactivo de candidatos */
+.candidatos-panel {
+  margin-bottom: 20px;
+}
+
+.candidatos-buscador {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.candidatos-buscador-campo {
+  position: relative;
+  flex: 1 1 280px;
+  display: flex;
+  align-items: center;
+}
+
+.candidatos-buscador-campo > .lucide,
+.candidatos-buscador-campo > [data-lucide] {
+  position: absolute;
+  left: 12px;
+  width: 16px;
+  height: 16px;
+  color: var(--corp-slate-400);
+  pointer-events: none;
+}
+
+.candidatos-buscador-input {
+  width: 100%;
+  padding-left: 38px;
+  padding-right: 38px;
+  /* Tokens semánticos que se invierten con el tema: evitan texto blanco sobre fondo blanco en oscuro. */
+  background: var(--corp-surface);
+  color: var(--corp-slate-900);
+  border: 1px solid var(--corp-border);
+}
+
+.candidatos-buscador-input::placeholder {
+  color: var(--corp-slate-500);
+  opacity: 1;
+}
+
+.candidatos-buscador-limpiar {
+  position: absolute;
+  right: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--corp-slate-400);
+  cursor: pointer;
+  transition: background 0.15s ease, color 0.15s ease;
+}
+
+.candidatos-buscador-limpiar:hover {
+  background: var(--corp-slate-100);
+  color: var(--corp-slate-900);
+}
+
+.candidatos-buscador-limpiar .lucide,
+.candidatos-buscador-limpiar [data-lucide] {
+  width: 14px;
+  height: 14px;
+}
+
+.candidatos-contador {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--corp-slate-500);
+  white-space: nowrap;
+}
+
+.candidatos-vacio {
+  margin: 16px 0 0;
+  padding: 18px 20px;
+  border: 1px dashed var(--corp-border);
+  border-radius: var(--corp-radius-lg);
+  background: var(--corp-surface);
+  color: var(--corp-slate-500);
+  font-size: 14px;
+  text-align: center;
+}
+
+.candidatos-vacio[hidden],
+.candidatos-buscador-limpiar[hidden],
+.drawer-candidatos-buscador[hidden] {
+  display: none !important;
+}
+
+.candidate-card.is-oculto {
+  display: none !important;
+}
+
+/* Ajustes del buscador y tarjetas clonadas en el drawer */
+.drawer-candidatos-buscador {
+  padding: 16px 24px 0;
+  background: var(--corp-bg);
+}
+
+.drawer-candidate-card {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.candidatos-buscador-input::-webkit-search-cancel-button,
+.candidatos-buscador-input::-webkit-search-decoration {
+  -webkit-appearance: none;
+  appearance: none;
+}
+=======
 .dashboard-col-main > section,
 .dashboard-col-side > section {
   margin-top: 0;
@@ -1360,10 +1451,10 @@ h1.page-title {
   font-family: inherit;
 }
 
-/* ============================================================
+/*
    PREFERS-REDUCED-MOTION CONSOLIDADO (Empresa)
    Complementa las reglas base compartidas de dashboard.css.
-   ============================================================ */
+*/
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

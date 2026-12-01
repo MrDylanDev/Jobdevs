@@ -298,9 +298,9 @@ body::before {
 }
 
 .alert-error {
-  background: rgba(239, 68, 68, 0.08);
-  border-color: #ef4444;
-  color: #f87171;
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.08);
+  border-color: var(--danger, #dc2626);
+  color: var(--danger, #dc2626);
 }
 
 /* ── Form grid ── */
@@ -366,7 +366,7 @@ form {
 .form-group.error input,
 .form-group.error select,
 .form-group.error textarea {
-  border-color: rgba(239, 68, 68, 0.6);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.6);
 }
 
 .form-group select {
@@ -400,7 +400,7 @@ select option {
 .errorlist li {
   font-family: var(--font-mono);
   font-size: 0.65rem;
-  color: #f87171;
+  color: var(--danger, #dc2626);
   margin-top: 2px;
 }
 
@@ -462,7 +462,7 @@ select option {
 }
 
 .legal-consent-group.error input.legal-consent-checkbox {
-  border-color: #ef4444;
+  border-color: var(--danger, #dc2626);
 }
 
 /* ── Botón submit ── */
@@ -630,10 +630,12 @@ button[type="submit"]:active {
   }
 }
 
-/* ── Tema claro ─────────────────────────────────────────────────────────────
+/*
+   Tema claro
    El registro tiene su propia piel (no comparte index.css), así que necesita
    su propio juego de tokens. El acento oscuro del tema claro da 6.1:1 sobre
-   blanco; el verde brillante de la piel oscura queda en 1.6:1 y no sirve acá. */
+   blanco; el verde brillante de la piel oscura queda en 1.6:1 y no sirve acá.
+*/
 [data-theme="light"] {
   --bg: #ffffff;
   --bg-card: #ffffff;
@@ -659,8 +661,8 @@ button[type="submit"]:active {
 [data-theme="light"] body::before { display: none; }
 /* Los rojos de error y el hover fantasma estaban pensados para fondo negro. */
 [data-theme="light"] .alert-error,
-[data-theme="light"] .form-group.error label { color: #b91c1c; }
-[data-theme="light"] .form-group.error input { border-color: #dc2626; }
+[data-theme="light"] .form-group.error label { color: #dc2626; }
+[data-theme="light"] .form-group.error input { border-color: var(--danger, #dc2626); }
 /* El botón principal usaba texto negro sobre el verde brillante del tema oscuro.
    Sobre el verde oscuro del tema claro el texto va en blanco: 6.1:1. */
 [data-theme="light"] .register-wrapper.theme-dev button[type="submit"] { color: #ffffff; }
@@ -670,5 +672,5 @@ button[type="submit"]:active {
 [data-theme="light"] .form-group input.legal-consent-checkbox:checked {
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16' fill='none' stroke='%23ffffff' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpolyline points='3.5 8.5 6.5 11.5 12.5 4.5'/%3E%3C/svg%3E");
 }
-[data-theme="light"] .legal-consent-group.error .legal-consent-label { color: #b91c1c; }
-[data-theme="light"] .errorlist li { color: #b91c1c; }
+[data-theme="light"] .legal-consent-group.error .legal-consent-label { color: #dc2626; }
+[data-theme="light"] .errorlist li { color: #dc2626; }

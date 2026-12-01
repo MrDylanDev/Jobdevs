@@ -1,0 +1,19 @@
+{% load l10n %}
+<div class="reputacion-transparente">
+  <strong>Reputación bayesiana: {{ metricas.reputacion|unlocalize }} / 5</strong>
+  {% if metricas.cantidad == 0 %}
+    <p>Sin valoraciones: referencia inicial de la plataforma, no mérito personal.</p>
+  {% endif %}
+  <div>Promedio simple: {{ metricas.promedio_simple|floatformat:2 }} ★ · Cantidad: {{ metricas.cantidad }}</div>
+  <details>
+    <summary>Cómo se calcula</summary>
+    <p>(v / (v + m)) × R + (m / (v + m)) × C</p>
+    <dl>
+      <dt>R = {{ metricas.promedio_simple_exacto }}</dt><dd>Promedio simple de valoraciones recibidas (cociente exacto).</dd>
+      <dt>v = {{ metricas.cantidad }}</dt><dd>Cantidad de valoraciones recibidas.</dd>
+      <dt>C = {{ metricas.promedio_global_exacto }}</dt><dd>Promedio global de la misma cohorte ({{ cohorte }}), cociente exacto; sin datos se conserva la referencia inicial 3.</dd>
+      <dt>m = {{ metricas.minimo_confianza }}</dt><dd>Mínimo de confianza configurable por administración.</dd>
+    </dl>
+    <p>Se redondea únicamente el resultado bayesiano a dos decimales.</p>
+  </details>
+</div>

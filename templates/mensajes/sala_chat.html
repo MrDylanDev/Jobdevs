@@ -93,15 +93,23 @@
       <div class="chat-main">
         <div class="chat-messages" id="chat-container">
           {% for msg in mensajes_chat %}
-            <div class="message-bubble {% if msg.remitente == request.user %}message-sent{% else %}message-received{% endif %}">
+            <div class="message-bubble {% if msg.remitente == request.user %}message-sent message-delivered{% else %}message-received{% endif %}">
               {% if es_grupal and msg.remitente != request.user %}
                 <div class="message-sender-name">
                   {{ msg.remitente.nombre|default:msg.remitente.username }}
                   ({% if msg.remitente.rol == 'empresa' %}Empresa{% else %}Dev{% endif %})
                 </div>
               {% endif %}
-              {{ msg.contenido }}
-              <div class="message-time">{{ msg.fecha_envio|date:"H:i" }}</div>
+              <div class="message-content-text">{{ msg.contenido }}</div>
+              <div class="message-meta-row">
+                <span class="message-time">{{ msg.fecha_envio|date:"H:i" }}</span>
+                {% if msg.remitente == request.user %}
+                  <span class="message-status">
+                    <span class="status-check-delivered" title="Entregado">&#10003;&#10003;</span>
+                    <span class="status-text-delivered">Entregado</span>
+                  </span>
+                {% endif %}
+              </div>
             </div>
           {% empty %}
             <div style="text-align:center; padding:60px 20px; color:var(--text-muted);">
@@ -122,7 +130,9 @@
                   data-user-id="{{ request.user.id }}"
                   data-es-grupal="{% if es_grupal %}true{% else %}false{% endif %}"
                   data-proyecto-id="{% if proyecto %}{{ proyecto.id }}{% endif %}"
-                  data-receptor-id="{% if receptor %}{{ receptor.id }}{% endif %}">
+                  data-receptor-id="{% if receptor %}{{ receptor.id }}{% endif %}"
+                  data-mark-read-url="{% if marcar_leido_url %}{{ marcar_leido_url }}{% endif %}"
+                  data-tiene-no-leidos="{% if tiene_no_leidos %}true{% else %}false{% endif %}">
               {% csrf_token %}
               <input type="text" name="contenido" class="chat-input-field" placeholder="Escribe un mensaje..." required autocomplete="off">
               <button type="submit" class="btn btn-primary chat-send-btn">
@@ -137,7 +147,7 @@
   </div><!-- fin main-wrapper -->
 </div><!-- fin app-layout -->
 
-<script type="module" src="{% static 'dashboard/script/chat.js' %}"></script>
+<script src="{% static 'dashboard/script/chat_realtime.js' %}"></script>
 <script src="{% static 'vendor/lucide/lucide.min.js' %}"></script>
 <script>
   if (window.lucide && typeof window.lucide.createIcons === 'function') {

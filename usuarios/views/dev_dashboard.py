@@ -182,8 +182,8 @@ def dashboard_desarrollador(request):
     mis_proyectos_qs = Proyecto.objects.filter(
         equipos__miembros=request.user, estado='en_desarrollo'
     ).select_related('empresa', 'empresa__perfil_empresa').annotate(
-        hitos_completados=Count('entregables', filter=Q(entregables__estado='completado')),
-        hitos_totales=Count('entregables'),
+        hitos_completados=Count('entregables', filter=Q(entregables__estado='completado'), distinct=True),
+        hitos_totales=Count('entregables', distinct=True),
     ).prefetch_related(
         Prefetch('contrataciones',
             queryset=Contratacion.objects.filter(estado='activa').select_related('desarrollador'),
@@ -361,14 +361,28 @@ def dashboard_desarrollador(request):
     page_explorar_num = request.GET.get('page') or request.GET.get('page_explorar', 1)
     proyectos_explorar_page = paginator_explorar.get_page(page_explorar_num)
 
+    from proyectos.services import (
+        obtener_metricas_reputacion_desarrollador,
+        obtener_metricas_reputacion_empresas,
+    )
+
     proyectos_explorar = list(proyectos_explorar_page.object_list)
+    metricas_empresas_explorar = obtener_metricas_reputacion_empresas(
+        [p.empresa_id for p in proyectos_explorar]
+    )
+    for p in proyectos_explorar:
+        m_emp = metricas_empresas_explorar.get(p.empresa_id)
+        p.empresa_metricas_reputacion = m_emp
+        if m_emp is not None:
+            p.empresa_reputacion = float(m_emp['reputacion'])
+    metricas_reputacion_dev = obtener_metricas_reputacion_desarrollador(request.user.id)
 
     favoritos_ids = list(Favorito.objects.filter(desarrollador=request.user).values_list('proyecto_id', flat=True))
     categorias_solucion = list(CategoriaSolucion.objects.filter(activo=True).order_by('nombre'))
 
     perfil, _ = PerfilDesarrollador.objects.get_or_create(usuario=request.user)
 
-    # --- Mi Perfil integrado en el dashboard (sin abrir otra página) ---
+    # Mi Perfil integrado en el dashboard (sin abrir otra página)
     perfil_form = PerfilDesarrolladorForm(instance=perfil)
     seccion_activa = request.GET.get('seccion', 'inicio')
     if seccion_activa not in SECCIONES_DASHBOARD:
@@ -427,6 +441,7 @@ def dashboard_desarrollador(request):
         'proyectos_activos_count': p_act,
         'proyectos_completados': p_comp,
         'calificacion_promedio': round(float(promedio), 1) if promedio else 0,
+        'metricas_reputacion': metricas_reputacion_dev,
         'favoritos_count': p_fav,
         'nuevos_proyectos': Proyecto.objects.filter(estado='publicado').count(),
         'notificaciones': notificaciones_recientes,
@@ -492,12 +507,14 @@ def detalle_desarrollador(request, desarrollador_id):
         .order_by('-fecha')
     )
 
-    total_resenas = len(resenas)
-    promedio = (
-        Valoracion.objects.filter(desarrollador=desarrollador, rol_evaluador='empresa')
-        .aggregate(Avg('puntuacion'))['puntuacion__avg']
-        or 0.0
+    from proyectos.services import (
+        obtener_metricas_reputacion_desarrollador,
+        serializar_metricas_reputacion,
     )
+
+    total_resenas = len(resenas)
+    metricas_reputacion = obtener_metricas_reputacion_desarrollador(desarrollador.id)
+    promedio = float(metricas_reputacion['promedio_simple']) if metricas_reputacion['cantidad'] else 0.0
 
     # Desglose de estrellas (1 a 5) para la barra de distribución
     conteo_estrellas = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0}
@@ -565,6 +582,7 @@ def detalle_desarrollador(request, desarrollador_id):
                 'foto_url': foto_url,
                 'habilidades_lista': habilidades_lista,
                 'promedio_reputacion': promedio_redondeado,
+                'metricas_reputacion': metricas_reputacion,
                 'total_resenas': total_resenas,
                 'proyectos_activos_count': proyectos_activos_count,
                 'proyectos_finalizados_count': proyectos_finalizados_count,
@@ -585,6 +603,8 @@ def detalle_desarrollador(request, desarrollador_id):
                 'es_verificado_sena': perfil.es_verificado_sena,
                 'badge_label': badge_label,
                 'reputacion': promedio_redondeado,
+                'reputacion_bayesiana': float(metricas_reputacion['reputacion']),
+                'metricas_reputacion': serializar_metricas_reputacion(metricas_reputacion),
                 'total_resenas': total_resenas,
                 'proyectos_activos': proyectos_activos_count,
                 'proyectos_finalizados': proyectos_finalizados_count,
@@ -599,6 +619,7 @@ def detalle_desarrollador(request, desarrollador_id):
         'resenas': resenas,
         'total_resenas': total_resenas,
         'promedio_reputacion': round(float(promedio), 1),
+        'metricas_reputacion': metricas_reputacion,
         'conteo_estrellas': conteo_estrellas,
         'proyectos_finalizados_count': proyectos_finalizados_count,
         'habilidades_lista': habilidades_lista,

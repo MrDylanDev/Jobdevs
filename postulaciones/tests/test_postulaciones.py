@@ -351,7 +351,6 @@ class TestAceptarPostulacion:
             assert mock_lock.called, "select_for_update debe ser invocado sobre Proyecto para serializar contrataciones"
 
 
-
 class TestPostulacionEnNegociacion:
     """SCRUM-150/151: el estado en_negociacion reserva cupo de vacantes."""
 
@@ -538,6 +537,57 @@ class TestVerPostulacionesEmpresaFiltros:
             {'programa': 'ADSO'},
         )
         assert res.status_code == 404
+
+    def test_drawer_expone_datos_para_filtrado_en_cliente(self, auth_client, escenario):
+        url = reverse('ver_postulaciones_empresa', args=[escenario.id])
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
+
+        assert 'id="listaCandidatos"' in html
+        assert 'data-candidato' in html
+        assert 'data-nombre="ANA"' in html
+        assert 'data-ficha="2558104"' in html
+        assert 'data-habilidades="Python, Django, SQL"' in html
+        assert 'candidate-card' in html
+
+        assert 'data-candidato-panel' in html
+        assert 'id="drawerCandidatoBusqueda"' in html
+        assert 'id="drawerCandidatoSinResultados"' in html
+
+    def test_dashboard_empresa_carga_script_del_filtro(self, auth_client):
+        html = auth_client.get(reverse('dashboard_empresa')).content.decode()
+        assert 'empresa/script/candidatos_filtro.js' in html
+
+    def test_tarjeta_verificada_sena_se_resalta(self, auth_client, escenario):
+        from usuarios.models import PerfilDesarrollador
+
+        perfil = PerfilDesarrollador.objects.get(usuario__username='ana')
+        perfil.estado_verificacion = 'verificado'
+        perfil.save(update_fields=['estado_verificacion'])
+
+        url = reverse('ver_postulaciones_empresa', args=[escenario.id])
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
+
+        assert 'data-verificado-sena="1"' in html
+        assert html.count('data-verificado-sena="1"') == 1
+        assert html.count('data-verificado-sena="0"') == 2
+        assert html.count('candidato-verificado') == 1
+
+    def test_buscador_incluye_mensaje_sin_resultados(self, auth_client, escenario):
+        url = reverse('ver_postulaciones_empresa', args=[escenario.id])
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
+
+        assert 'data-candidato-contador' in html
+        assert 'data-candidato-vacio' in html
+        assert 'No encontramos candidatos que coincidan con' in html
+
+    def test_buscador_no_aparece_sin_candidatos(self, auth_client, empresa_user):
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user, titulo='P Vacio', descripcion='DV',
+            tipo_solucion='sitio_web', estado='publicado', vacantes=1,
+        )
+        url = reverse('ver_postulaciones_empresa', args=[proyecto.id])
+        html = auth_client.get(url, HTTP_HX_REQUEST='true').content.decode()
+        assert 'data-candidato-panel' not in html
 
 
 class TestIniciarNegociacion:
@@ -823,8 +873,6 @@ class TestDrawerCandidatosHTMX:
         assert res.status_code == 200
         data = res.json()
         assert data['status'] == 'ok'
-
-
 
 
 class TestPostularseAjax:

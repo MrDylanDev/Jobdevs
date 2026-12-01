@@ -1,7 +1,3 @@
-/**
- * JobDevs — Ciclo de vida WebSocket, reconexión y buffer de mensajes entrantes.
- */
-
 import { fechaDeHoy } from './chat_renderer.js';
 
 const WS_RECONNECT_BASE_MS = 1000;

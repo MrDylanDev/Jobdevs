@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Widgets de Bienvenida, Chat,
- * Roadmap, Revisiones y Modalidad de Proyecto
- * ============================================================
- */
-
 import { abrirModal } from './proyectos.js';
 
 export function cerrarModalBienvenida() {

@@ -137,6 +137,11 @@ class Proyecto(models.Model):
         anotadas = getattr(self, 'disponibles_anotadas', None)
         if anotadas is not None:
             return max(anotadas, 0)
+        from logs.db_objects import metricas_proyecto
+
+        metricas = metricas_proyecto(self.pk, self.vacantes, using=self._state.db or 'default')
+        if metricas is not None:
+            return metricas['disponibles']
         ocupadas = self.contrataciones.filter(estado__in=['activa', 'en_disputa']).count()
         negociando = self.postulaciones.filter(estado='en_negociacion').count()
         return max(self.vacantes - ocupadas - negociando, 0)
@@ -181,9 +186,11 @@ class Proyecto(models.Model):
             return f"{self.ciudad} · {mod_label}"
         return mod_label
 
-    def registrar_cambio_estado(self, nuevo_estado, usuario, estado_anterior=None):
+    _SIN_ESTADO_ANTERIOR = object()
+
+    def registrar_cambio_estado(self, nuevo_estado, usuario, estado_anterior=_SIN_ESTADO_ANTERIOR):
         """Registra una entrada en el historial de estados."""
-        anterior = estado_anterior or self.estado
+        anterior = self.estado if estado_anterior is self._SIN_ESTADO_ANTERIOR else estado_anterior
         HistorialEstadoProyecto.objects.create(
             proyecto=self,
             estado_anterior=anterior,
@@ -192,9 +199,10 @@ class Proyecto(models.Model):
         )
         from logs.services import registrar_auditoria
 
+        etiqueta_anterior = anterior if anterior is not None else 'inicio'
         registrar_auditoria(
             usuario=usuario,
-            accion=f"Cambió estado del proyecto '{self.titulo}' de {anterior} a {nuevo_estado}",
+            accion=f"Cambió estado del proyecto '{self.titulo}' de {etiqueta_anterior} a {nuevo_estado}",
             tabla_afectada='proyectos',
             registro_id=self.pk,
             valor_anterior=anterior,
@@ -250,6 +258,29 @@ class Valoracion(models.Model):
             raise ValidationError('Una valoración registrada no puede modificarse.')
         return super().save(*args, **kwargs)
 
+class HistorialEstadoProyectoQuerySet(models.QuerySet):
+    """Las entradas se agregan, nunca se reescriben por las APIs ORM públicas."""
+
+    def update(self, **kwargs):
+        raise ValidationError('El historial de estados no puede modificarse.')
+
+    def delete(self):
+        raise ValidationError('El historial de estados no puede eliminarse.')
+
+    def bulk_update(self, objs, fields, batch_size=None):
+        raise ValidationError('El historial de estados no puede modificarse.')
+
+    def bulk_create(self, objs, batch_size=None, ignore_conflicts=False,
+                    update_conflicts=False, update_fields=None, unique_fields=None):
+        if update_conflicts:
+            raise ValidationError('El historial de estados no puede modificarse.')
+        return super().bulk_create(
+            objs, batch_size=batch_size, ignore_conflicts=ignore_conflicts,
+            update_conflicts=update_conflicts, update_fields=update_fields,
+            unique_fields=unique_fields,
+        )
+
+
 class HistorialEstadoProyecto(models.Model):
     proyecto = models.ForeignKey(Proyecto, on_delete=models.CASCADE, related_name='historial_estados', db_column='proyecto_id')
     estado_anterior = models.CharField(max_length=50, null=True, blank=True)
@@ -257,12 +288,17 @@ class HistorialEstadoProyecto(models.Model):
     cambiado_por = models.ForeignKey(Usuario, on_delete=models.SET_NULL, null=True, db_column='cambiado_por')
     fecha = models.DateTimeField(auto_now_add=True)
 
+    objects = models.Manager.from_queryset(HistorialEstadoProyectoQuerySet)()
+
     class Meta:
         db_table = 'historial_estado_proyecto'
         verbose_name_plural = "Historiales de Estados"
 
     def save(self, *args, **kwargs):
-        if not self._state.adding:
+        using = kwargs.get('using') or self._state.db
+        if not self._state.adding or (
+            self.pk is not None and type(self).objects.using(using).filter(pk=self.pk).exists()
+        ):
             raise ValidationError('El historial de estados no puede modificarse.')
         return super().save(*args, **kwargs)
 

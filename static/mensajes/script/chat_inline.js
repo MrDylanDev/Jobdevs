@@ -1,21 +1,3 @@
-/**
- * JobDevs — Chat embebido tipo WhatsApp (ES Module Orchestrator).
- *
- * Convierte un bloque [data-chat-root] en un panel de dos columnas:
- * lista de conversaciones a la izquierda y conversación activa a la derecha,
- * sin recargar ni navegar a otra página.
- *
- * Cada elemento .jd-chat-item declara:
- *   data-url       -> endpoint JSON del historial (GET, solo carga inicial)
- *   data-receptor  -> id del usuario con el que se conversa
- *   data-proyecto  -> id del proyecto (0 = conversación general)
- *
- * La conversación activa se conecta al WebSocket existente de Django Channels
- * (/ws/chat/<receptor_id>/?proyecto_id=<id>) para recibir y enviar mensajes
- * en tiempo real. No se hace polling HTTP. [data-send-url] se conserva solo
- * como fallback puntual si el socket no está disponible al enviar.
- */
-
 import { createChatRenderer } from './modules/chat_renderer.js';
 import { createChatWs } from './modules/chat_ws.js';
 
@@ -105,10 +87,42 @@ function initChat(root) {
     messagesBox.innerHTML = '<div class="jd-chat-messages-empty">Cargando…</div>';
     state.socketOpenedForActive = false;
     ws.connectSocket(item);
-    renderer.load(item).then(function () {
+    renderer.load(item).then(function (data) {
       if (state.active !== item) return;
       state.historyLoading = false;
       ws.flushIncomingBuffer();
+      if (data && data.marcar_leido_url && data.mensajes_no_leidos_conversacion > 0) {
+        fetch(data.marcar_leido_url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'X-CSRFToken': csrfToken,
+            Accept: 'application/json',
+          },
+        })
+          .then(function (res) {
+            return res.ok ? res.json() : null;
+          })
+          .then(function (resData) {
+            if (resData && typeof resData.mensajes_no_leidos === 'number') {
+              const badges = document.querySelectorAll('[data-mensajes-badge]');
+              Array.prototype.slice.call(badges).forEach(function (el) {
+                if (resData.mensajes_no_leidos > 0) {
+                  el.textContent = String(resData.mensajes_no_leidos);
+                  el.hidden = false;
+                  el.style.display = '';
+                } else {
+                  el.textContent = '0';
+                  el.hidden = true;
+                  el.style.display = 'none';
+                }
+              });
+            }
+          })
+          .catch(function () {
+            // Un fallo al confirmar lectura no debe interrumpir el chat.
+          });
+      }
     });
   }
 

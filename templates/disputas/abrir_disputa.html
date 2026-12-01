@@ -9,7 +9,7 @@
   <div class="page-header" style="margin-bottom:24px;">
     <div>
       <div class="page-title" style="display:flex; align-items:center; gap:10px;">
-        <i data-lucide="scale" style="color:#e11d48; stroke-width:2.2;"></i>
+        <i data-lucide="scale" style="color:var(--danger, #dc2626); stroke-width:2.2;"></i>
         <span>Apertura de Disputa Formal</span>
       </div>
       <div class="page-subtitle">Revisión de fuerza mayor y resolución administrativa de controversias graves</div>
@@ -31,7 +31,7 @@
     <!-- Aviso Preventivo Corporativo -->
     <div class="disp-notice disp-notice-danger" role="alert" style="box-shadow:var(--corp-shadow-sm);">
       <div style="flex-shrink:0;">
-        <div style="width:38px; height:38px; border-radius:50%; background:#ffe4e6; display:flex; align-items:center; justify-content:center; color:#e11d48;">
+        <div style="width:38px; height:38px; border-radius:50%; background:var(--danger-light, #fef2f2); display:flex; align-items:center; justify-content:center; color:var(--danger, #dc2626);">
           <i data-lucide="alert-triangle" style="width:20px; height:20px;"></i>
         </div>
       </div>
@@ -39,19 +39,19 @@
         <div style="font-weight:700; font-size:14.5px; color:#9f1239; margin-bottom:6px;">
           Esta es una acción crítica con efectos jurídicos en la plataforma
         </div>
-        <p style="margin:0 0 10px 0; font-size:13px; color:#be123c;">
+        <p style="margin:0 0 10px 0; font-size:13px; color:#dc2626;">
           Al radicar una disputa formal, se activa de forma automática el protocolo de mediación arbitral:
         </p>
         <div style="display:grid; grid-template-columns:repeat(auto-fit, minmax(220px, 1fr)); gap:10px; margin-bottom:10px;">
-          <div style="background:#ffffff; border:1px solid #fecdd3; border-radius:8px; padding:10px 12px; font-size:12px; color:#881337;">
+          <div style="background:#ffffff; border:1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.3); border-radius:8px; padding:10px 12px; font-size:12px; color:#881337;">
             <strong style="display:block; margin-bottom:2px; color:#9f1239;">1. Congelamiento Preventivo</strong>
             El proyecto y la contratación quedan congelados, conservando el cupo hasta el dictamen.
           </div>
-          <div style="background:#ffffff; border:1px solid #fecdd3; border-radius:8px; padding:10px 12px; font-size:12px; color:#881337;">
+          <div style="background:#ffffff; border:1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.3); border-radius:8px; padding:10px 12px; font-size:12px; color:#881337;">
             <strong style="display:block; margin-bottom:2px; color:#9f1239;">2. Pausa de Entregables</strong>
             Se inhabilitan los envíos y aprobaciones de hitos y avances.
           </div>
-          <div style="background:#ffffff; border:1px solid #fecdd3; border-radius:8px; padding:10px 12px; font-size:12px; color:#881337;">
+          <div style="background:#ffffff; border:1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.3); border-radius:8px; padding:10px 12px; font-size:12px; color:#881337;">
             <strong style="display:block; margin-bottom:2px; color:#9f1239;">3. Dictamen Vinculante</strong>
             Un mediador de JobDevs evaluará evidencias y emitirá un fallo formal.
           </div>
@@ -85,7 +85,7 @@
           <div>
             <dt><i data-lucide="activity" style="width:13px; height:13px;"></i> Estado actual</dt>
             <dd>
-              <span class="badge" style="background:#e6faf0; color:#007c34; border:1px solid rgba(0,200,83,0.3); font-weight:700; font-size:11.5px; padding:3px 10px; border-radius:12px;">
+              <span class="badge" style="background:var(--success-light, #e6faf0); color:var(--success, #00713f); border:1px solid rgba(var(--success-rgb, 22, 163, 74),0.3); font-weight:700; font-size:11.5px; padding:3px 10px; border-radius:12px;">
                 {{ proyecto.get_estado_display }}
               </span>
             </dd>
@@ -100,7 +100,7 @@
 
       <div class="form-group-corp">
         <label for="categoria" class="form-label-corp" style="display:flex; align-items:center; gap:6px;">
-          <i data-lucide="alert-octagon" style="width:14px; height:14px; color:#e11d48;"></i>
+          <i data-lucide="alert-octagon" style="width:14px; height:14px; color:var(--danger, #dc2626);"></i>
           <span>Motivo de la revisión o causal de controversia <span class="disp-required">*</span></span>
         </label>
         <select name="categoria" id="categoria" class="form-input-corp" required>
@@ -114,7 +114,7 @@
       <div class="form-group-corp">
         <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
           <label for="motivo" class="form-label-corp" style="margin-bottom:0; display:flex; align-items:center; gap:6px;">
-            <i data-lucide="file-text" style="width:14px; height:14px; color:#e11d48;"></i>
+            <i data-lucide="file-text" style="width:14px; height:14px; color:var(--danger, #dc2626);"></i>
             <span>Descripción fundamentada de los hechos <span class="disp-required">*</span></span>
           </label>
           <span id="char-counter" class="disp-counter">
@@ -177,7 +177,7 @@
         {% else %}
           <a href="{% url 'dashboard_empresa' %}?section=desarrollo" class="btn-corp-action secondary">Cancelar</a>
         {% endif %}
-        <button type="submit" id="btn-submit-disputa" class="btn-corp-primary" style="background:#e11d48; border-color:#e11d48; color:#ffffff;">
+        <button type="submit" id="btn-submit-disputa" class="btn-corp-primary" style="background:#dc2626; border-color:var(--danger, #dc2626); color:#ffffff;">
           <i data-lucide="gavel"></i>
           <span>Iniciar Mediación Formal</span>
         </button>

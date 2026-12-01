@@ -124,9 +124,7 @@ DATABASES = {
     }
 }
 
-# ---------------------------------------------------------------------------
 # RNF-14 (Disponibilidad): respaldos y recuperación de la base de datos
-# ---------------------------------------------------------------------------
 # Directorio donde se escriben los respaldos (fuera de control de versiones).
 BACKUP_DIR = Path(os.environ.get('DJANGO_BACKUP_DIR', BASE_DIR / 'backups'))
 # Política de retención: capa diaria (se conservan todos), capa semanal
@@ -184,7 +182,14 @@ if os.environ.get('USE_REDIS_CHANNEL_LAYER', '1' if _cache_backend == 'redis' el
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
             'CONFIG': {
-                'hosts': [REDIS_URL],
+                # redis-py >=8 usa socket_timeout=5 por defecto, que compite
+                # con BZPOPMIN (5 s) de Channels y corta sockets inactivos.
+                # Mantener timeout de conexión sin limitar la lectura bloqueante.
+                'hosts': [{
+                    'address': REDIS_URL,
+                    'socket_timeout': None,
+                    'socket_connect_timeout': 5,
+                }],
             },
         },
     }
@@ -243,10 +248,9 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Media Files Settings
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+PRIVATE_MEDIA_ROOT = Path(os.environ.get('DJANGO_PRIVATE_MEDIA_ROOT') or (BASE_DIR / 'private_media'))
 
-# ==============================================================================
 # Observabilidad: logs técnicos del servidor (SCRUM-317 / HU-A18)
-# ==============================================================================
 # Los logs rotativos viven fuera de control de versiones (var/ está en .gitignore).
 LOGS_DIR = BASE_DIR / 'var' / 'log'
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
@@ -261,6 +265,9 @@ LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
     'filters': {
+        'redact_sensitive_tokens': {
+            '()': 'config.log_filters.SensitiveTokenRedactionFilter',
+        },
         'datadog_trace': {
             '()': 'config.logging_utils.DatadogTraceFilter',
         },
@@ -278,7 +285,8 @@ LOGGING = {
         'console': {
             'class': 'logging.StreamHandler',
             'formatter': LOG_FORMAT,
-            'filters': ['datadog_trace'],
+            # La redaccion va primero: ningun token llega al JSON ni al formato verbose.
+            'filters': ['redact_sensitive_tokens', 'datadog_trace'],
         },
         'file': {
             'class': 'logging.handlers.RotatingFileHandler',
@@ -286,7 +294,8 @@ LOGGING = {
             'maxBytes': 5 * 1024 * 1024,
             'backupCount': 3,
             'formatter': LOG_FORMAT,
-            'filters': ['datadog_trace'],
+            # La redaccion va primero: ningun token llega al JSON ni al formato verbose.
+            'filters': ['redact_sensitive_tokens', 'datadog_trace'],
             'encoding': 'utf-8',
         },
     },
@@ -336,9 +345,7 @@ elif DEBUG:
 else:
     CSRF_TRUSTED_ORIGINS = []
 
-# ==============================================================================
 # Hardening de Seguridad HTTP, SSL/TLS, Cookies y Cargas (SCRUM-475)
-# ==============================================================================
 # Capa 1: Transporte y Red (SSL/TLS & HSTS) — seguros por defecto cuando DEBUG=False (override por env)
 _prod_default = 'False' if DEBUG else 'True'
 SECURE_SSL_REDIRECT = os.environ.get('DJANGO_SECURE_SSL_REDIRECT', _prod_default) == 'True'
@@ -394,16 +401,12 @@ EMAIL_HOST_USER = os.environ.get('EMAIL_HOST_USER', '')
 EMAIL_HOST_PASSWORD = os.environ.get('EMAIL_HOST_PASSWORD', '')
 DEFAULT_FROM_EMAIL = os.environ.get('DEFAULT_FROM_EMAIL', 'JobDevs <noreply@jobdevs.edu.co>')
 
-# ==============================================================================
 # Reglas de negocio del panel administrador
-# ==============================================================================
 # SCRUM-315 (HU-A07): días sin avances tras los cuales un proyecto en desarrollo
 # se marca como inactivo en las alertas del panel de administración.
 PROYECTO_DIAS_ALERTA_RETRASO = int(os.environ.get('PROYECTO_DIAS_ALERTA_RETRASO', '15'))
 
-# ==============================================================================
 # Celery Configuration (SCRUM-196 / SCRUM-197)
-# ==============================================================================
 CELERY_BROKER_URL = os.environ.get('CELERY_BROKER_URL', REDIS_URL)
 CELERY_RESULT_BACKEND = os.environ.get('CELERY_RESULT_BACKEND', REDIS_URL)
 CELERY_ACCEPT_CONTENT = ['json']
@@ -436,9 +439,7 @@ CELERY_BEAT_SCHEDULE = {
     },
 }
 
-# ==============================================================================
 # Cloudflare R2 — Almacenamiento privado con URLs prefirmadas
-# ==============================================================================
 # Soporte para almacenamiento de documentos privados en Cloudflare R2 mediante
 # URLs prefirmadas temporales. Si las credenciales no están configuradas, el
 # servicio degrada de forma transparente al almacenamiento local (MEDIA_ROOT).

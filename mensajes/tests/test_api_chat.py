@@ -86,7 +86,14 @@ class TestApiConversacion:
         assert len(data['mensajes']) == 1
         assert data['mensajes'][0]['contenido'] == 'Hola dev'
         assert data['mensajes'][0]['es_propio'] is False
+        assert data['mensajes_no_leidos_conversacion'] == 1
 
+        # M-05: GET no muta estado de lectura; se confirma por POST protegido
+        mensaje.refresh_from_db()
+        assert mensaje.leido is False
+
+        mark_resp = client.post(data['marcar_leido_url'])
+        assert mark_resp.status_code == 200
         mensaje.refresh_from_db()
         assert mensaje.leido is True
 
@@ -156,9 +163,21 @@ class TestApiConversacion:
                 args=[empresa_user.id, contratacion.proyecto.id],
             )
         )
-
         assert response.status_code == 200
-        data = response.json()
+        assert response.json()['mensajes_no_leidos'] == 2
+        m1.refresh_from_db()
+        m2.refresh_from_db()
+        assert m1.leido is False
+        assert m2.leido is False
+
+        mark_resp = client.post(
+            reverse(
+                'api_marcar_leidos_proyecto',
+                args=[empresa_user.id, contratacion.proyecto.id],
+            )
+        )
+        assert mark_resp.status_code == 200
+        data = mark_resp.json()
         assert data['mensajes_no_leidos'] == 0
         m1.refresh_from_db()
         m2.refresh_from_db()
@@ -186,9 +205,9 @@ class TestApiConversacion:
         )
         client.force_login(desarrollador_user)
 
-        response = client.get(
+        response = client.post(
             reverse(
-                'api_conversacion_proyecto',
+                'api_marcar_leidos_proyecto',
                 args=[empresa_user.id, contratacion.proyecto.id],
             )
         )

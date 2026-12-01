@@ -21,10 +21,10 @@
      class="funnel-tab-card {% if filtros.estado == 'pendiente' %}is-active{% endif %}"
      title="Filtrar por evaluar">
     <div>
-      <div class="funnel-tab-label" style="color:var(--corp-warning,#d97706);">2. Por Evaluar</div>
+      <div class="funnel-tab-label" style="color:var(--corp-warning,#b45309);">2. Por Evaluar</div>
       <div class="funnel-tab-sub">Acción requerida</div>
     </div>
-    <span class="funnel-tab-count" style="color:var(--corp-warning,#d97706);">{{ conteos_funnel.pendientes }}</span>
+    <span class="funnel-tab-count" style="color:var(--corp-warning,#b45309);">{{ conteos_funnel.pendientes }}</span>
   </a>
 
   <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}?estado=en_negociacion"
@@ -35,10 +35,10 @@
      class="funnel-tab-card {% if filtros.estado == 'en_negociacion' %}is-active{% endif %}"
      title="Filtrar en negociación">
     <div>
-      <div class="funnel-tab-label" style="color:var(--corp-info,#0284c7);">3. En Negociación</div>
+      <div class="funnel-tab-label" style="color:var(--corp-info,var(--info, #64748b));">3. En Negociación</div>
       <div class="funnel-tab-sub">Términos y acuerdos</div>
     </div>
-    <span class="funnel-tab-count" style="color:var(--corp-info,#0284c7);">{{ conteos_funnel.en_negociacion }}</span>
+    <span class="funnel-tab-count" style="color:var(--corp-info,var(--info, #64748b));">{{ conteos_funnel.en_negociacion }}</span>
   </a>
 
   <a href="{% url 'ver_postulaciones_empresa' proyecto.id %}?estado=aceptada"
@@ -58,9 +58,15 @@
 
 <div class="drawer-candidates-body" style="transition:opacity 0.15s ease;">
   {% if postulaciones %}
-    <div class="drawer-candidates-list">
+    {% include 'postulaciones/_buscador_candidatos.html' with prefijo='drawer' %}
+    <div class="drawer-candidates-list" id="listaCandidatos">
       {% for post in postulaciones %}
-        <div class="drawer-candidate-card">
+        <div class="drawer-candidate-card candidate-card{% if post.desarrollador.es_verificado_sena %} candidato-verificado{% endif %}"
+             data-candidato
+             data-nombre="{{ post.desarrollador.nombre }}"
+             data-ficha="{{ post.desarrollador.ficha|default:'' }}"
+             data-habilidades="{{ post.habilidades|default:'' }}"
+             data-verificado-sena="{% if post.desarrollador.es_verificado_sena %}1{% else %}0{% endif %}">
           <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:14px; padding-bottom:12px; border-bottom:1px solid var(--border);">
             <div>
               <h3 style="font-size:17px; font-weight:700; color:var(--text-primary); margin:0;">
@@ -81,7 +87,7 @@
               </div>
             </div>
             <div style="text-align:right;">
-              <div style="font-size:14px; font-weight:700; color:#f59e0b;">★ {{ post.calificacion_promedio|default:"0.0" }}</div>
+              <div style="font-size:14px; font-weight:700; color:var(--warning, #b45309);">★ {{ post.calificacion_promedio|default:"0.0" }}</div>
               <div style="font-size:11px; color:var(--text-muted);">{{ post.proyectos_completados }} proyectos</div>
             </div>
           </div>
@@ -120,7 +126,7 @@
 
           <div style="display:flex; flex-direction:column; gap:8px; border-top:1px solid var(--border); padding-top:14px;">
             {% if post.estado == 'en_negociacion' %}
-              <div style="font-size:12px; color:var(--corp-info,#0284c7); font-weight:600; margin-bottom:2px;">
+              <div style="font-size:12px; color:var(--corp-info,var(--info, #64748b)); font-weight:600; margin-bottom:2px;">
                 <i data-lucide="handshake" style="width:14px; height:14px; vertical-align:middle;"></i> En Negociación Activa
                 {% if post.fecha_limite_negociacion %} · Vence el {{ post.fecha_limite_negociacion|date:"d M Y" }}{% endif %}
               </div>

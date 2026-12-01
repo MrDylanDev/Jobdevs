@@ -1,8 +1,3 @@
-/**
- * JobDevs — Popover de notificaciones para los dashboards de administrador
- * y desarrollador. Abre/cierra la campana y permite marcar leídas o limpiar
- * sin recargar la página.
- */
 (function () {
     'use strict';
 

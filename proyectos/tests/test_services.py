@@ -3,6 +3,7 @@
 
 from datetime import timedelta
 from decimal import Decimal
+from types import SimpleNamespace
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -163,13 +164,12 @@ class TestValorarYFinalizar:
         ).exists()
 
     def test_rechaza_valoracion_despues_de_treinta_dias(
-        self, empresa_user, proyecto, contratacion, hitos_completos
+        self, empresa_user, proyecto, contratacion, hitos_completos, monkeypatch
     ):
         """RF 5.3.3 oficial: la ventana para valorar termina a los 30 días."""
         finalizar_proyecto(proyecto.id, empresa_user)
-        proyecto.historial_estados.filter(estado_nuevo='finalizado').update(
-            fecha=timezone.now() - timedelta(days=31)
-        )
+        ahora = timezone.now() + timedelta(days=31)
+        monkeypatch.setattr('proyectos.services.timezone', SimpleNamespace(now=lambda: ahora))
 
         with pytest.raises(ValidationError) as exc:
             valorar_y_finalizar_si_ultima(

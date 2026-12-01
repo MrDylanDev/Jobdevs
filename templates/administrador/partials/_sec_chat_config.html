@@ -173,8 +173,8 @@
                     </div>
                     <div style="font-size:11px; color:var(--text-muted); display:flex; align-items:center; gap:4px; margin-top:2px;">
                       {% if p.empresa_reputacion > 0 %}
-                        <i data-lucide="star" style="width:11px; height:11px; color:#f59e0b; fill:#f59e0b;"></i>
-                        <span style="color:#f59e0b; font-weight:600;">{{ p.empresa_reputacion|floatformat:1 }}</span>
+                        <i data-lucide="star" style="width:11px; height:11px; color:var(--warning, #b45309); fill:var(--warning, #b45309);"></i>
+                        <span style="color:var(--warning, #b45309); font-weight:600;">{{ p.empresa_reputacion|floatformat:1 }}</span>
                       {% else %}
                         <span>Empresa nueva</span>
                       {% endif %}

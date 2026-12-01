@@ -1,6 +1,3 @@
-/* ============================================================
-   MIS CONTRATOS DIGITALES (ESTILO LINEAR / STRIPE)
-   ============================================================ */
 .contratos-security-banner {
   background: var(--bg-card);
   border: 1px solid var(--border);
@@ -21,17 +18,17 @@
   width: 40px;
   height: 40px;
   border-radius: var(--radius-sm);
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  background: rgba(var(--success-rgb, 22, 163, 74), 0.08);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.2);
   display: flex;
   align-items: center;
   justify-content: center;
-  color: #10b981;
+  color: var(--success, #22c55e);
   flex-shrink: 0;
 }
 
 [data-theme="light"] .contratos-security-icon {
-  background: #e6faf0;
+  background: var(--success-light, #e6faf0);
   border-color: rgba(0, 113, 63, 0.3);
   color: #00713f;
 }
@@ -119,9 +116,6 @@
   color: #ffffff !important;
 }
 
-/* ============================================================
-   REDISEÑO CONTRATOS DIGITALES (RIBBON EJECUTIVO CONTINUO)
-   ============================================================ */
 .contratos-ribbon {
   display: grid;
   grid-template-columns: 1fr auto 1fr auto 1fr;
@@ -203,7 +197,7 @@
 }
 
 .ribbon-unit.alert {
-  color: #f87171;
+  color: var(--danger, #dc2626);
   font-weight: 600;
 }
 
@@ -271,7 +265,7 @@
 }
 
 .contract-card.needs-signature {
-  border-color: rgba(248, 113, 113, 0.35) !important;
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.35) !important;
 }
 
 .contract-card-header {
@@ -547,7 +541,7 @@
 }
 
 .contract-urgent-badge {
-  color: #f87171;
+  color: var(--danger, #dc2626);
   font-weight: 700;
   display: inline-flex;
   align-items: center;
@@ -583,14 +577,12 @@
   }
 }
 
-/* ============================================================
-   CENTRO DE MENSAJES (#centro-chat) — heredado de dashboard.css
-   ============================================================ */
+/* CENTRO DE MENSAJES (#centro-chat) — heredado de dashboard.css */
 
-/* ============================================================
+/*
    CENTRO DE MEDIACIÓN Y DISPUTAS (#disputas)
    Estilo Linear/Stripe integrado en el panel del desarrollador
-   ============================================================ */
+*/
 #disputas .page-subtitle {
   color: var(--text-muted);
 }
@@ -628,7 +620,7 @@
 }
 
 [data-theme="light"] #disputas .disputas-protocol-icon {
-  background: #e6faf0;
+  background: var(--success-light, #e6faf0);
   border-color: rgba(0, 113, 63, 0.3);
   color: #00713f;
 }
@@ -696,7 +688,7 @@
 }
 
 #disputas .disputas-kpi-val.is-warning {
-  color: #f59e0b;
+  color: #b45309;
 }
 
 #disputas .disputas-kpi-val.is-brand {
@@ -791,8 +783,8 @@
 }
 
 #disputas .disputas-pill-badge.is-warning {
-  background: rgba(245, 158, 11, 0.12);
-  color: #f59e0b;
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.12);
+  color: #b45309;
 }
 
 #disputas .disputas-toolbar-note {
@@ -1069,8 +1061,8 @@
 }
 
 #modalNuevaDisputa .disp-notice-danger {
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.28);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.08);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.28);
   border-radius: var(--radius-sm);
   padding: 12px 16px;
   font-size: 12.5px;
@@ -1094,13 +1086,13 @@
 }
 
 [data-theme="light"] #modalNuevaDisputa .disp-notice-danger {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #991b1b;
+  background: var(--danger-light, #fef2f2);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.3);
+  color: color-mix(in srgb, var(--danger, #dc2626) 82%, #000);
 }
 
 [data-theme="light"] #modalNuevaDisputa .disp-notice-danger strong {
-  color: #7f1d1d;
+  color: color-mix(in srgb, var(--danger, #dc2626) 60%, #000);
 }
 
 #modalNuevaDisputa .form-label-corp {
@@ -1193,7 +1185,7 @@
 }
 
 [data-theme="light"] #modalNuevaDisputa .disp-select-btn {
-  background: #e6faf0 !important;
+  background: var(--success-light, #e6faf0) !important;
   border-color: rgba(0, 113, 63, 0.3) !important;
   color: #00713f !important;
 }

@@ -1,8 +1,3 @@
-/**
- * JobDevs - Cliente WebSocket para Salas de Chat (SCRUM-189)
- * Soporta chat grupal y chat directo 1:1 con reconexión exponencial y fallback HTTP.
- */
-
 document.addEventListener('DOMContentLoaded', () => {
   const container = document.getElementById('chat-container');
   const chatForm = document.querySelector('.chat-input-form');
@@ -18,6 +13,21 @@ document.addEventListener('DOMContentLoaded', () => {
   const esGrupal = chatForm.dataset.esGrupal === 'true';
   const proyectoId = chatForm.dataset.proyectoId || '';
   const receptorId = chatForm.dataset.receptorId || '';
+  const markReadUrl = chatForm.dataset.markReadUrl || '';
+  const tieneNoLeidos = chatForm.dataset.tieneNoLeidos === 'true';
+  const csrfInput = chatForm.querySelector('[name=csrfmiddlewaretoken]');
+  const csrfToken = csrfInput ? csrfInput.value : '';
+
+  if (!esGrupal && markReadUrl && tieneNoLeidos && csrfToken) {
+    fetch(markReadUrl, {
+      method: 'POST',
+      credentials: 'same-origin',
+      headers: {
+        'X-CSRFToken': csrfToken,
+        Accept: 'application/json',
+      },
+    }).catch(() => {});
+  }
 
   // Determinar URL de WebSocket
   const protocol = window.location.protocol === 'https:' ? 'wss://' : 'ws://';

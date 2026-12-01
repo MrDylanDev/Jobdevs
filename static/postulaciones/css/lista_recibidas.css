@@ -4,12 +4,12 @@
 [data-theme="dark"] .form-input, [data-theme="dark"] .form-select { background: #0f0f0f !important; border-color: #1a1a1a !important; color: #ffffff !important; }
 [data-theme="dark"] .candidate-row-corp { background: #0a0a0a !important; border-color: #1a1a1a !important; }
 [data-theme="dark"] .candidate-row-corp:hover { background: #141414 !important; border-color: #333 !important; }
-[data-theme="dark"] .candidate-row-corp.is-selected { background: rgba(0, 230, 118, 0.12) !important; border-color: #00e676 !important; }
+[data-theme="dark"] .candidate-row-corp.is-selected { background: rgba(22, 163, 74, 0.12) !important; border-color: #16a34a !important; }
 [data-theme="dark"] .candidato-inspector-panel { background: #0a0a0a !important; border: 1px solid #1a1a1a !important; color: #ffffff; }
 [data-theme="dark"] .candidato-inspector-panel .btn-secondary { background: #1a1a1a; color: #ffffff; border-color: #444444; }
 [data-theme="dark"] .candidato-inspector-panel .btn-secondary:hover { background: #262626; }
 [data-theme="dark"] .funnel-tab-card { background: #0a0a0a !important; border: 1px solid #1a1a1a !important; color: #ffffff; }
-[data-theme="dark"] .funnel-tab-card.is-active { background: rgba(0, 230, 118, 0.12) !important; border-color: #00e676 !important; }
+[data-theme="dark"] .funnel-tab-card.is-active { background: rgba(22, 163, 74, 0.12) !important; border-color: #16a34a !important; }
 [data-theme="dark"] .funnel-tab-count { color: #ffffff !important; }
 [data-theme="dark"] .funnel-tab-label { color: #e2e8f0 !important; }
 
@@ -110,8 +110,8 @@
 }
 
 /* ---- Extracted semantic classes for _lista_recibidas_split.html ---- */
-.funnel-tone-warning { color: var(--corp-warning, #d97706); }
-.funnel-tone-info { color: var(--corp-info, #0284c7); }
+.funnel-tone-warning { color: var(--corp-warning, #b45309); }
+.funnel-tone-info { color: var(--corp-info, var(--info, #64748b)); }
 .funnel-tone-brand { color: var(--corp-brand, #00713f); }
 
 .postulaciones-filter-bar {
@@ -180,7 +180,7 @@
 .inspector-name-link { text-decoration: none; color: inherit; }
 .inspector-subtitle { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
 .inspector-rating-col { text-align: right; }
-.inspector-rating-val { font-size: 14px; font-weight: 700; color: var(--warning, #f59e0b); }
+.inspector-rating-val { font-size: 14px; font-weight: 700; color: var(--warning, #b45309); }
 .inspector-rating-sub { font-size: 11px; color: var(--text-muted); }
 
 .inspector-block { margin-bottom: 14px; }
@@ -226,7 +226,7 @@
 }
 .inspector-neg-note {
   font-size: 12px;
-  color: var(--corp-info, #0284c7);
+  color: var(--corp-info, var(--info, #64748b));
   font-weight: 600;
   margin-bottom: 2px;
 }

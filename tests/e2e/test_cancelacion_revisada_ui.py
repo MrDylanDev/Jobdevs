@@ -59,6 +59,7 @@ def test_conflicto_se_media_y_libera_cupo_solo_tras_fallo(
         page.get_by_role('button', name='Iniciar Mediación Formal').click()
     assert enviada.value.status == 200
     assert 'jobdevs:disputa-creada' in (enviada.value.headers.get('hx-trigger') or '')
+
     disputa = Disputa.objects.get(contratacion=contrato)
     contrato.refresh_from_db()
     proyecto.refresh_from_db()
@@ -73,7 +74,13 @@ def test_conflicto_se_media_y_libera_cupo_solo_tras_fallo(
     page.locator('#resolucion').select_option('cancelar_contrato')
     page.locator('#dictamen').fill('Incumplimiento acreditado tras revisar el historial del hito.')
     page.locator(f'form[action="{reverse("disputas:resolver_disputa", args=[disputa.pk])}"] button[type="submit"]').click()
-    page.locator('#jdmConfirmBtnOk').click()
+    with page.expect_response(
+        lambda response: response.url == live_server.url + reverse(
+            'disputas:resolver_disputa', args=[disputa.pk],
+        ) and response.request.method == 'POST'
+    ) as resuelta:
+        page.locator('#jdmConfirmBtnOk').click()
+    assert resuelta.value.status == 302
     contrato.refresh_from_db()
     proyecto.refresh_from_db()
     disputa.refresh_from_db()

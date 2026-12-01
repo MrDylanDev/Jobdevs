@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador: Usuarios, Proyectos,
- * Categorías, Explorar Catálogo y Quick Search Barrel
- * ============================================================
- */
-
 import {
   openCreateUserModal,
   syncCreateUserDocField,

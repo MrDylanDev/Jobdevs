@@ -1,13 +1,7 @@
-/* ============================================================
-   JobDevs - Empresa Module: Modales, Datepicker, Contratos,
-   Cancelaciones, Hitos & Command Center
-   Loaded in parallel after empresa.css (before empresa_sober_overrides.css).
-   ============================================================ */
-
-/* ============================================================
+/*
    MODAL NUEVO PROYECTO (ENTERPRISE EDITION)
    Base .modal-overlay heredada de dashboard.css.
-   ============================================================ */
+*/
 .modal-box-corp {
   background: var(--corp-surface);
   border-radius: 6px;
@@ -171,9 +165,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
     display: none;
   }
 }
-/* ============================================================
-   MODAL DE CONFIRMACIÓN CORPORATIVO (CUSTOM CONFIRM DIALOG)
-   ============================================================ */
 .modal-confirm-box {
   background: var(--corp-surface);
   border-radius: var(--corp-radius-xl);
@@ -196,7 +187,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   align-items: center;
   justify-content: center;
   margin-bottom: 16px;
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.2);
 }
 
 .modal-confirm-icon .lucide {
@@ -229,19 +220,16 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   padding: 8px 18px;
   border-radius: var(--corp-radius-sm);
   font-size: 13px;
-  border: 1px solid #b91c1c;
+  border: 1px solid #dc2626;
   cursor: pointer;
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
 .btn-corp-danger:hover {
-  background: #b91c1c;
+  background: #dc2626;
   color: #ffffff;
 }
 
-/* ============================================================
-   CORPORATE DATEPICKER SUITE (CALENDARIO MODERNO)
-   ============================================================ */
 .corp-datepicker {
   position: relative;
   width: 100%;
@@ -440,12 +428,10 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   margin-top: 4px;
 }
 
-
-/* ============================================================
+/*
    MÓDULO 8 — CONTRATOS DIGITALES IN-SITU (BLANCO & VERDE)
-   Paleta: #00e676 / #00c853 / #ffffff / #e4e7e5
-   ============================================================ */
-
+   Paleta: #16a34a / #ffffff / #e4e7e5
+*/
 
 .contrato-row-title {
   font-size: 13.5px;
@@ -454,14 +440,12 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   line-height: 1.35;
 }
 
-
 .contrato-monto {
   font-size: 14px;
   font-weight: 800;
   color: var(--corp-brand);
   letter-spacing: -0.01em;
 }
-
 
 /* Sello de firma (empresa / desarrollador) */
 .signature-badge-corp {
@@ -485,7 +469,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
 
 .signature-badge-corp.is-signed {
   background: var(--corp-brand-light);
-  border-color: rgba(0, 200, 83, 0.35);
+  border-color: rgba(var(--success-rgb, 22, 163, 74), 0.35);
   color: var(--corp-brand);
 }
 
@@ -512,18 +496,11 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   white-space: nowrap;
 }
 
-
 .contract-estado-badge.estado-firmado {
   background: var(--corp-brand-light);
-  border-color: rgba(0, 200, 83, 0.35);
+  border-color: rgba(var(--success-rgb, 22, 163, 74), 0.35);
   color: var(--corp-brand);
 }
-
-
-/* ============================================================
-   SECCIÓN: CANCELACIONES DE CONTRATO (EMPRESA)
-   ============================================================ */
-
 
 .cancel-section-title {
   font-size: 15px;
@@ -668,7 +645,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   white-space: nowrap;
 }
 
-
 .cancel-pausa {
   display: flex;
   align-items: center;
@@ -725,10 +701,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   color: var(--corp-brand);
   flex-shrink: 0;
 }
-
-/* ============================================================
-   MODAL IN-SITU DE CONTRATO DIGITAL (DOCUSIGN CORPORATIVO)
-   ============================================================ */
 
 .contract-modal-box {
   max-width: 860px;
@@ -849,7 +821,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
 }
 
 .contract-term-box {
-  border: 1px solid rgba(0, 200, 83, 0.3);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.3);
   background: var(--corp-brand-light);
   border-radius: var(--corp-radius);
   padding: 12px 14px;
@@ -1117,7 +1089,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
 
 /* Formulario de firma electrónica */
 .contract-sign-form {
-  border: 1px solid rgba(0, 200, 83, 0.35);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.35);
   background: var(--corp-brand-light);
   border-radius: var(--corp-radius-lg);
   padding: 16px 18px;
@@ -1150,7 +1122,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   font-weight: 600;
   color: var(--corp-danger);
   background: var(--corp-danger-light);
-  border: 1px solid #fecaca;
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.3);
   border-radius: var(--corp-radius);
   padding: 8px 10px;
 }
@@ -1163,7 +1135,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  border: 1px solid rgba(0, 200, 83, 0.35);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.35);
   background: var(--corp-brand-light);
   border-radius: var(--corp-radius-lg);
   padding: 14px 16px;
@@ -1311,16 +1283,12 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   border-width: 0;
 }
 
-
 .roadmap-svg-box-corp {
   width: 100%;
   height: 180px;
   position: relative;
 }
 
-/* ============================================================
-   COMMAND CENTER - DASHBOARD EMPRESA (REDESIGN)
-   ============================================================ */
 .ledger-metrics-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -1693,7 +1661,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   position: relative;
 }
 
-
 @media (max-width: 1024px) {
   .ledger-metrics-grid {
     grid-template-columns: repeat(2, 1fr);
@@ -1705,7 +1672,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
     grid-template-columns: 1fr;
   }
 }
-
 
 .contracts-grid-corp {
   display: grid;
@@ -1726,7 +1692,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   box-shadow: var(--corp-shadow-sm);
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
-
 
 .contract-card-top {
   display: flex;
@@ -1768,15 +1733,14 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
 .contract-sig-chip.is-signed {
   background: var(--corp-brand-light);
   color: var(--corp-brand);
-  border-color: rgba(0, 230, 118, 0.3);
+  border-color: rgba(22, 163, 74, 0.3);
 }
 
 .contract-sig-chip.is-pending {
   background: var(--corp-warning-light);
   color: var(--corp-warning);
-  border-color: rgba(217, 119, 6, 0.3);
+  border-color: rgba(var(--warning-rgb, 180, 83, 9), 0.3);
 }
-
 
 .offer-mini-funnel-corp {
   background: var(--corp-surface-alt);
@@ -1815,7 +1779,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   height: 24px;
   background: var(--corp-border);
 }
-
 
 .roadmap-steps-grid {
   display: grid;
@@ -1981,7 +1944,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   transition: background-color 0.15s ease, color 0.15s ease, border-color 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease, opacity 0.15s ease;
 }
 
-
 .command-project-top {
   display: flex;
   justify-content: space-between;
@@ -2037,7 +1999,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   padding-bottom: 0;
 }
 
-
 .command-trust-card {
   background: var(--corp-surface);
   border: 1px solid var(--corp-border);
@@ -2067,7 +2028,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
 
 .donut-segment-slice:hover {
   stroke-width: 15 !important;
-  filter: drop-shadow(0 0 6px rgba(0, 200, 83, 0.45));
+  filter: drop-shadow(0 0 6px rgba(var(--success-rgb, 22, 163, 74), 0.45));
   opacity: 0.95;
 }
 
@@ -2082,9 +2043,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   transform: translateX(2px);
 }
 
-/* ============================================================
-   Bandeja de Entregables Pendientes de Aprobación (Command Center)
-   ============================================================ */
+/* Bandeja de Entregables Pendientes de Aprobación (Command Center) */
 .approval-queue-header-title {
   display: inline-flex;
   align-items: center;
@@ -2188,7 +2147,6 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   gap: 8px;
 }
 
-
 .approval-queue-empty span {
   display: block;
   font-size: 12.5px;
@@ -2215,9 +2173,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   }
 }
 
-/* ============================================================
-   Widget: Control Financiero & Custodia (Command Center)
-   ============================================================ */
+/* Widget: Control Financiero & Custodia (Command Center) */
 .command-financial-card {
   border-color: var(--corp-border);
   transition: border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease;
@@ -2336,7 +2292,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
 .financial-card-progress-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, var(--corp-brand), var(--corp-brand-neon));
+  background: linear-gradient(90deg, var(--corp-brand), var(--corp-brand-accent));
   transition: width 0.4s ease;
 }
 
@@ -2369,10 +2325,7 @@ input[type="date"].form-input-corp::-webkit-calendar-picker-indicator:hover {
   margin: 0;
 }
 
-
-/* ============================================================
-   FLAT-BY-DEFAULT & PRO SURFACE OVERRIDES (Contratos / Command Center)
-   ============================================================ */
+/* FLAT-BY-DEFAULT & PRO SURFACE OVERRIDES (Contratos / Command Center) */
 .command-financial-card,
 .command-donut-card,
 .datepicker-input-wrap .form-input-corp,

@@ -1,14 +1,15 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Candidatos Drawer & Chat Integration
- * ============================================================
- */
-
 import { t, ejecutarSwitchTabDOM } from './ui_core.js';
 import { abrirModalContrato } from './contratos_hitos.js';
 
 export function _limpiarCacheDrawerCandidatos() {
   // Mantenido por compatibilidad de contrato global; HTMX siempre consulta estado fresco del servidor.
+}
+
+function inicializarFiltroDrawer(container) {
+  if (!container || typeof window.inicializarFiltroCandidatos !== 'function') return;
+  const panel = container.querySelector('[data-candidato-panel]');
+  if (!panel) return;
+  window.inicializarFiltroCandidatos({ scope: container, panel: panel });
 }
 
 function bindDrawerCandidateLinks(container) {
@@ -81,6 +82,7 @@ export function abrirDrawerCandidatos(event, url, titulo) {
     .then(function (html) {
       contentEl.innerHTML = html;
       bindDrawerCandidateLinks(contentEl);
+      inicializarFiltroDrawer(contentEl);
     })
     .catch(function () {
       contentEl.innerHTML = '<div class="activity-empty" style="padding:40px 20px;"><i data-lucide="alert-triangle" style="color:var(--corp-danger);"></i><p>' + t('errorVistaPrevia', 'No se pudo cargar la vista previa in-situ.') + '</p></div>';
@@ -146,5 +148,6 @@ export function initCandidatos() {
       window._ultimoUrlCandidatos = xhr.responseURL;
     }
     bindDrawerCandidateLinks(target);
+    inicializarFiltroDrawer(target);
   });
 }

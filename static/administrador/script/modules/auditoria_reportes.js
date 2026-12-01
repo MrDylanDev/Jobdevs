@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador: Auditoría (Logs & Chats),
- * Gráficas Estadísticas (Donut & Líneas) y Reportes
- * ============================================================
- */
-
 import { adminNotify, registerSectionHook } from './ui_core.js';
 
 // --- Dashboard Bento Analytics Charts ---
@@ -67,7 +60,7 @@ function initAdminStatsCharts() {
   const proyectoItems = [
     { label: 'Disponibles', value: n('data-p-pub'), color: '#ededed' },
     { label: 'En Desarrollo', value: n('data-p-des'), color: '#ededed' },
-    { label: 'Finalizados', value: n('data-p-fin'), color: '#00e676' },
+    { label: 'Finalizados', value: n('data-p-fin'), color: '#16a34a' },
     { label: 'En Retraso', value: n('data-p-ret'), color: '#94a3b8' },
     { label: 'Postulaciones', value: n('data-post-pen'), color: '#ededed' },
   ];
@@ -110,12 +103,12 @@ function initAdminStatsCharts() {
         label: d.label,
         val: d.proyectos || 0,
         series: 'Proyectos',
-        color: '#00e676',
+        color: '#16a34a',
       }));
 
       let html =
         '<defs><linearGradient id="adminAreaGrad_tP" x1="0" y1="0" x2="0" y2="1">' +
-        '<stop offset="0%" stop-color="#00e676" stop-opacity="0.22"/><stop offset="100%" stop-color="#00e676" stop-opacity="0"/></linearGradient></defs>';
+        '<stop offset="0%" stop-color="#16a34a" stop-opacity="0.22"/><stop offset="100%" stop-color="#16a34a" stop-opacity="0"/></linearGradient></defs>';
 
       [0, 1, 2, 3].forEach((k) => {
         const gy = baseY - (k / 3) * spanY;
@@ -140,7 +133,7 @@ function initAdminStatsCharts() {
         '<polyline class="admin-line-path" fill="none" stroke="#94a3b8" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" points="' +
         ptsU.map((p) => p.x + ',' + p.y).join(' ') + '"/>';
       html +=
-        '<polyline class="admin-line-path" fill="none" stroke="#00e676" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' +
+        '<polyline class="admin-line-path" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' +
         ptsP.map((p) => p.x + ',' + p.y).join(' ') + '"/>';
 
       const allPts = ptsU.concat(ptsP);
@@ -154,7 +147,7 @@ function initAdminStatsCharts() {
           '<text x="' + xs[i] + '" y="188" text-anchor="middle" fill="#94a3b8" font-size="11">' +
           d.label + '</text>';
       });
-      html += '<circle cx="430" cy="12" r="4" fill="#00e676"/><text x="439" y="16" fill="#94a3b8" font-size="10.5">Proyectos</text>';
+      html += '<circle cx="430" cy="12" r="4" fill="#16a34a"/><text x="439" y="16" fill="#94a3b8" font-size="10.5">Proyectos</text>';
       html += '<circle cx="508" cy="12" r="4" fill="#94a3b8"/><text x="517" y="16" fill="#94a3b8" font-size="10.5">Usuarios</text>';
 
       svg.innerHTML = html;
@@ -195,8 +188,8 @@ function initAdminStatsCharts() {
 
     let html =
       '<defs><linearGradient id="adminAreaGrad_proyectos" x1="0" y1="0" x2="0" y2="1">' +
-      '<stop offset="0%" stop-color="#00e676" stop-opacity="0.28"/>' +
-      '<stop offset="100%" stop-color="#00e676" stop-opacity="0"/>' +
+      '<stop offset="0%" stop-color="#16a34a" stop-opacity="0.28"/>' +
+      '<stop offset="100%" stop-color="#16a34a" stop-opacity="0"/>' +
       '</linearGradient></defs>';
 
     [0, 1, 2, 3].forEach((k) => {
@@ -214,7 +207,7 @@ function initAdminStatsCharts() {
 
     html += '<path d="' + area + '" fill="url(#adminAreaGrad_proyectos)"/>';
     html +=
-      '<polyline class="admin-line-path" fill="none" stroke="#00e676" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' +
+      '<polyline class="admin-line-path" fill="none" stroke="#16a34a" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" points="' +
       poly + '"/>';
 
     pts.forEach((p, idx) => {

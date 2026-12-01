@@ -94,6 +94,8 @@ ignore = ["S603", "S607"]
 "**/tests/**" = ["S101", "S104", "S105", "S106", "S108", "S110"]
 "tests/**" = ["S101", "S104", "S105", "S106", "S108", "S110"]
 "scripts/**" = ["S101", "S105", "S106", "S314"]
+# Pruebas de integridad PostgreSQL: los nombres de tabla y columna son constantes del propio test.
+"logs/tests/test_integridad_postgresql.py" = ["S608"]
 
 [dependency-groups]
 dev = [

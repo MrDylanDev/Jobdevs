@@ -28,7 +28,7 @@
 .star-rating label:hover,
 .star-rating label:hover ~ label,
 .star-rating input:checked ~ label {
-  background: #fef3c7;
-  border-color: #f59e0b;
-  color: #f59e0b;
+  background: var(--warning-light, #fef3c7);
+  border-color: var(--warning, #b45309);
+  color: var(--warning, #b45309);
 }

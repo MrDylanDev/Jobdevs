@@ -4,7 +4,7 @@
 
 {% block email_content %}
   <div style="text-align: center; margin-bottom: 24px;">
-    <span style="display: inline-block; background-color: #dcfce7; color: #166534; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 9999px;">
+    <span style="display: inline-block; background-color: #dcfce7; color: #00713f; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 9999px;">
       ¡Postulación Aceptada!
     </span>
   </div>
@@ -15,7 +15,7 @@
 
   <p>La empresa <strong>{% if empresa.nombre %}{{ empresa.nombre }}{% else %}{{ empresa.username }}{% endif %}</strong> ha aceptado tu postulación para integrarte al equipo del proyecto:</p>
 
-  <div style="background-color: #f8fafc; border-left: 4px solid #2563eb; border-radius: 6px; padding: 16px 20px; margin: 20px 0;">
+  <div style="background-color: #f8fafc; border-left: 4px solid #16a34a; border-radius: 6px; padding: 16px 20px; margin: 20px 0;">
     <div style="font-size: 16px; font-weight: 700; color: #0f172a;">{{ proyecto.titulo }}</div>
     <div style="font-size: 13px; color: #64748b; margin-top: 4px;">Tipo de solución: {{ proyecto.get_tipo_solucion_display|default:proyecto.tipo_solucion }}</div>
   </div>

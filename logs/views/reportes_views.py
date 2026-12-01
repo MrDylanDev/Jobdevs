@@ -5,7 +5,9 @@ import sys
 from datetime import datetime
 
 from django.contrib.auth.decorators import login_required
+from django.db import connections
 from django.db.models import Avg, Count, FloatField, Q, Value
+from django.db.models.expressions import RawSQL
 from django.db.models.functions import Coalesce
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import render
@@ -101,9 +103,17 @@ def reporte_proyectos_csv(request):
     fecha_hasta = request.GET.get('fecha_hasta', '').strip()
 
     # Traemos proyectos con su empresa y calculamos métricas en una sola ráfaga SQL
-    proyectos = Proyecto.objects.select_related('empresa', 'empresa__perfil_empresa', 'categoria').annotate(
-        num_devs=Count('contrataciones', filter=Q(contrataciones__estado='activa'))
-    ).order_by('-fecha_publicacion')
+    proyectos = Proyecto.objects.select_related('empresa', 'empresa__perfil_empresa', 'categoria')
+    if connections[proyectos.db].vendor == 'postgresql':
+        proyectos = proyectos.annotate(num_devs=RawSQL(
+            '(SELECT v.activos FROM public.jobdevs_v_proyectos v WHERE v.proyecto_id = proyectos.id)',
+            [],
+        ))
+    else:
+        proyectos = proyectos.annotate(
+            num_devs=Count('contrataciones', filter=Q(contrataciones__estado='activa'))
+        )
+    proyectos = proyectos.order_by('-fecha_publicacion')
     if estado:
         proyectos = proyectos.filter(estado=estado)
     fecha_desde_parsed, fecha_hasta_parsed, error_fechas = _parsear_rango_fechas(
@@ -222,7 +232,16 @@ def reporte_aprendices_csv(request):
         {'fecha_desde': fecha_desde, 'fecha_hasta': fecha_hasta},
     )
 
-    encabezados = ['Usuario', 'Nombre', 'Programa', 'Ficha', 'Promedio', 'Proyectos']
+    from proyectos.services import obtener_metricas_reputacion_desarrolladores
+
+    aprendices_lista = list(aprendices)
+    metricas_por_dev = obtener_metricas_reputacion_desarrolladores(
+        [a.usuario_id for a in aprendices_lista]
+    )
+    encabezados = [
+        'Usuario', 'Nombre', 'Programa', 'Ficha', 'Promedio', 'Proyectos',
+        'Reputación Bayesiana', 'Cantidad Valoraciones',
+    ]
 
     if formato == 'pdf':
         filas_datos = [
@@ -233,8 +252,10 @@ def reporte_aprendices_csv(request):
                 a.ficha or '-',
                 round(a.promedio_estrellas, 2),
                 a.num_proyectos_completados,
+                str(metricas_por_dev[a.usuario_id]['reputacion']),
+                metricas_por_dev[a.usuario_id]['cantidad'],
             ]
-            for a in aprendices
+            for a in aprendices_lista
         ]
         filtros_txt = ', '.join(
             f'{k}={v}' for k, v in (('desde', fecha_desde), ('hasta', fecha_hasta)) if v
@@ -255,7 +276,7 @@ def reporte_aprendices_csv(request):
             encabezados=encabezados,
             filas=filas_datos,
             filename='reporte_aprendices.pdf',
-            numeric_cols=(4, 5),
+            numeric_cols=(4, 5, 6, 7),
         )
 
     response = HttpResponse(content_type='text/csv; charset=utf-8')
@@ -264,7 +285,8 @@ def reporte_aprendices_csv(request):
 
     writer = csv.writer(response)
     writer.writerow(encabezados)
-    for a in aprendices.iterator(chunk_size=500):
+    for a in aprendices_lista:
+        m = metricas_por_dev[a.usuario_id]
         writer.writerow([
             _csv_safe(a.usuario.username),
             _csv_safe(a.usuario.nombre),
@@ -272,6 +294,8 @@ def reporte_aprendices_csv(request):
             _csv_safe(a.ficha or '-'),
             round(a.promedio_estrellas, 2),
             a.num_proyectos_completados,
+            str(m['reputacion']),
+            m['cantidad'],
         ])
     return response
 
@@ -283,9 +307,16 @@ def reporte_vista_impresion(request):
 
     _registrar_auditoria_reporte(request.user, 'Vista de impresión de reportes')
 
+    from proyectos.services import obtener_metricas_reputacion_desarrolladores
+
+    aprendices = list(PerfilDesarrollador.objects.select_related('usuario').order_by('-calificacion_promedio'))
+    metricas_devs = obtener_metricas_reputacion_desarrolladores([a.usuario_id for a in aprendices])
+    for a in aprendices:
+        a.metricas_reputacion = metricas_devs.get(a.usuario_id)
+
     context = {
         'proyectos': Proyecto.objects.select_related('empresa', 'categoria').order_by('-fecha_publicacion'),
-        'aprendices': PerfilDesarrollador.objects.all().order_by('-calificacion_promedio'),
+        'aprendices': aprendices,
         'total_usuarios': Usuario.objects.count(),
         'total_proyectos': Proyecto.objects.count(),
     }
@@ -329,7 +360,16 @@ def reporte_empresas_csv(request):
         {'fecha_desde': fecha_desde, 'fecha_hasta': fecha_hasta},
     )
 
-    encabezados = ['Empresa', 'NIT', 'Sector', 'Ciudad', 'Telefono', 'Email', 'Proyectos Publicados', 'Reputación (★)']
+    from proyectos.services import obtener_metricas_reputacion_empresas
+
+    empresas_lista = list(empresas)
+    metricas_por_emp = obtener_metricas_reputacion_empresas(
+        [e.usuario_id for e in empresas_lista]
+    )
+    encabezados = [
+        'Empresa', 'NIT', 'Sector', 'Ciudad', 'Telefono', 'Email',
+        'Proyectos Publicados', 'Reputación (★)', 'Reputación Bayesiana', 'Cantidad Valoraciones',
+    ]
 
     if formato == 'pdf':
         filas_datos = [
@@ -342,8 +382,10 @@ def reporte_empresas_csv(request):
                 e.usuario.email,
                 e.proyectos_count,
                 round(e.promedio_estrellas, 2),
+                str(metricas_por_emp[e.usuario_id]['reputacion']),
+                metricas_por_emp[e.usuario_id]['cantidad'],
             ]
-            for e in empresas
+            for e in empresas_lista
         ]
         filtros_txt = ', '.join(
             f'{k}={v}' for k, v in (('desde', fecha_desde), ('hasta', fecha_hasta)) if v
@@ -364,7 +406,7 @@ def reporte_empresas_csv(request):
             encabezados=encabezados,
             filas=filas_datos,
             filename='reporte_empresas.pdf',
-            numeric_cols=(6, 7),
+            numeric_cols=(6, 7, 8, 9),
         )
 
     response = HttpResponse(content_type='text/csv; charset=utf-8')
@@ -373,7 +415,8 @@ def reporte_empresas_csv(request):
 
     writer = csv.writer(response)
     writer.writerow(encabezados)
-    for e in empresas.iterator(chunk_size=500):
+    for e in empresas_lista:
+        m = metricas_por_emp[e.usuario_id]
         writer.writerow([
             _csv_safe(e.nombre_empresa or e.usuario.username),
             _csv_safe(e.usuario.identificacion or '-'),
@@ -383,6 +426,8 @@ def reporte_empresas_csv(request):
             _csv_safe(e.usuario.email),
             e.proyectos_count,
             round(e.promedio_estrellas, 2),
+            str(m['reputacion']),
+            m['cantidad'],
         ])
 
     return response

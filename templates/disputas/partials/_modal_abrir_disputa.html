@@ -15,7 +15,7 @@
 
   <div class="form-group-corp">
     <label for="{% if is_jdm %}jdmCatDisputa{% else %}categoria{% endif %}" class="form-label-corp" style="display:flex; align-items:center; gap:6px;">
-      <i data-lucide="alert-octagon" style="width:14px; height:14px; color:#e11d48;"></i>
+      <i data-lucide="alert-octagon" style="width:14px; height:14px; color:var(--danger, #dc2626);"></i>
       <span>Motivo de la revisión o causal de controversia <span class="disp-required">*</span></span>
     </label>
     <select name="categoria" id="{% if is_jdm %}jdmCatDisputa{% else %}categoria{% endif %}" class="form-input-corp" required>
@@ -29,7 +29,7 @@
   <div class="form-group-corp">
     <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:6px;">
       <label for="{% if is_jdm %}jdmMotivoDisputa{% else %}motivo{% endif %}" class="form-label-corp" style="margin-bottom:0; display:flex; align-items:center; gap:6px;">
-        <i data-lucide="file-text" style="width:14px; height:14px; color:#e11d48;"></i>
+        <i data-lucide="file-text" style="width:14px; height:14px; color:var(--danger, #dc2626);"></i>
         <span>Descripción fundamentada de los hechos <span class="disp-required">*</span></span>
       </label>
       <span id="char-counter" class="disp-counter">
@@ -96,7 +96,7 @@
     {% else %}
       <button type="button" class="btn-corp-action secondary" data-call="cerrarModalDisputa">Cancelar</button>
     {% endif %}
-    <button type="submit" id="{% if is_jdm %}jdmBtnConfirmarDisputa{% else %}btn-submit-disputa{% endif %}" class="btn-corp-primary" style="background:#e11d48; border-color:#e11d48; color:#ffffff;">
+    <button type="submit" id="{% if is_jdm %}jdmBtnConfirmarDisputa{% else %}btn-submit-disputa{% endif %}" class="btn-corp-primary" style="background:#dc2626; border-color:var(--danger, #dc2626); color:#ffffff;">
       <i data-lucide="gavel"></i>
       <span>Iniciar Mediación Formal</span>
     </button>

@@ -158,15 +158,18 @@ def admin_crear_excepcion_ficha_sena(request):
     except (PerfilDesarrollador.DoesNotExist, ValueError, TypeError):
         return _error_resp('El desarrollador indicado no existe.')
 
-    fecha_expiracion = None
-    if dias_vigencia_raw:
-        try:
-            dias = int(dias_vigencia_raw)
-        except (TypeError, ValueError):
-            return _error_resp('Los días de vigencia deben ser un número entero.')
-        if dias <= 0:
-            return _error_resp('Los días de vigencia deben ser mayores que cero.')
+    if not dias_vigencia_raw:
+        return _error_resp('Los días de vigencia son obligatorios para una excepción temporal.')
+    try:
+        dias = int(dias_vigencia_raw)
+    except (TypeError, ValueError):
+        return _error_resp('Los días de vigencia deben ser un número entero.')
+    if dias <= 0:
+        return _error_resp('Los días de vigencia deben ser mayores que cero.')
+    try:
         fecha_expiracion = timezone.now() + timedelta(days=dias)
+    except OverflowError:
+        return _error_resp('Los días de vigencia exceden el rango de fechas permitido.')
 
     with transaction.atomic():
         excepcion = ExcepcionFichaSena.objects.create(
@@ -211,8 +214,8 @@ def admin_revocar_excepcion_ficha_sena(request, excepcion_id):
             ExcepcionFichaSena.objects.select_for_update().select_related('desarrollador__usuario'),
             id=excepcion_id,
         )
-        excepcion.activa = False
-        excepcion.save(update_fields=['activa'])
+        from logs.db_maintenance import revocar_excepcion
+        revocar_excepcion(excepcion.pk)
 
         registrar_auditoria(
             usuario=request.user,

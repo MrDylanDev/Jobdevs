@@ -7,10 +7,11 @@ import zipfile
 from typing import Any
 
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.db import IntegrityError, transaction
 from django.db.models import Q, QuerySet
 from PIL import Image
 
+from contrataciones.models import Contratacion
 from notificaciones.models import Notificacion
 from notificaciones.services import notificar_usuario
 from proyectos.models import Entregable, Proyecto
@@ -95,12 +96,42 @@ def registrar_avance_proyecto(
     descripcion: str,
     archivo_url: str | None = None,
     archivo_adjunto: Any = None,
+    archivo_r2_key: str = '',
 ) -> tuple[Avance, bool]:
     """Atomically register an advance, update deliverable state, notify company, and transition project.
 
     Returns ``(avance, paso_a_revision_final)``.
     """
     proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id)
+    # M-03: orden de bloqueo Proyecto -> Entregable. of=('self',) evita FOR UPDATE sobre el
+    # lado nullable del LEFT JOIN (equipo es opcional).
+    entregable = (
+        Entregable.objects.select_for_update(of=('self',))
+        .select_related('equipo')
+        .filter(id=entregable.id, proyecto=proyecto)
+        .first()
+    )
+    if entregable is None:
+        raise ValidationError("El hito ya no existe en este proyecto.")
+    if not Contratacion.objects.filter(
+        proyecto=proyecto, desarrollador=desarrollador, estado='activa'
+    ).exists():
+        raise ValidationError("No tienes un contrato activo para registrar avances en este proyecto.")
+    if entregable.estado != Entregable.Estado.PENDIENTE or Avance.objects.filter(
+        entregable=entregable, estado__in=('pendiente', 'aceptado')
+    ).exists():
+        raise ValidationError(
+            f"El hito '{entregable.titulo}' ya no se encuentra pendiente y no admite nuevos avances."
+        )
+    if entregable.desarrollador_id and entregable.desarrollador_id != desarrollador.id:
+        raise ValidationError(
+            f"El hito '{entregable.titulo}' está asignado a otro desarrollador y no puedes registrar avances sobre él."
+        )
+    if entregable.equipo_id and not entregable.equipo.miembros.filter(id=desarrollador.id).exists():
+        raise ValidationError(
+            f"No eres miembro del equipo '{entregable.equipo.nombre}' asignado al hito "
+            f"'{entregable.titulo}', por lo que no puedes registrar avances."
+        )
     hitos_pendientes_count = Entregable.objects.filter(
         proyecto=proyecto, estado=Entregable.Estado.PENDIENTE
     ).count()
@@ -117,15 +148,22 @@ def registrar_avance_proyecto(
             f"El proyecto '{proyecto.titulo}' ya no se encuentra en estado de desarrollo."
         )
 
-    avance = Avance.objects.create(
-        proyecto=proyecto,
-        desarrollador=desarrollador,
-        entregable=entregable,
-        descripcion=descripcion,
-        archivo_url=archivo_url or None,
-        archivo_adjunto=archivo_adjunto,
-        estado=Avance.Estado.PENDIENTE,
-    )
+    try:
+        with transaction.atomic():
+            avance = Avance.objects.create(
+                proyecto=proyecto,
+                desarrollador=desarrollador,
+                entregable=entregable,
+                descripcion=descripcion,
+                archivo_url=archivo_url or None,
+                archivo_adjunto=archivo_adjunto,
+                archivo_r2_key=archivo_r2_key or '',
+                estado=Avance.Estado.PENDIENTE,
+            )
+    except IntegrityError as exc:
+        raise ValidationError(
+            f"El hito '{entregable.titulo}' ya tiene un avance registrado en curso."
+        ) from exc
 
     entregable.estado = Entregable.Estado.EN_REVISION
     entregable.save()

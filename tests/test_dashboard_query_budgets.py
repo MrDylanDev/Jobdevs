@@ -39,7 +39,9 @@ class TestDashboardQueryBudgets:
     ):
         cache.clear()
         self._seed_projects(empresa_user, desarrollador_user, count=5)
-        with django_assert_max_num_queries(50):
+        # +1 respecto al presupuesto anterior: la reputación bayesiana (RF 5.3) se lee en
+        # bloque para empresas y desarrollador en vez de promediar por fila.
+        with django_assert_max_num_queries(51):
             resp = dev_client.get(reverse('dashboard_desarrollador'))
         assert resp.status_code == 200
 

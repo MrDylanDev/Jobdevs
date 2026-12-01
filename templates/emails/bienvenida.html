@@ -4,7 +4,7 @@
 
 {% block email_content %}
   <div style="text-align: center; margin-bottom: 24px;">
-    <span style="display: inline-block; background-color: #e0f2fe; color: #0369a1; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 9999px;">
+    <span style="display: inline-block; background-color: #f1f5f9; color: #64748b; font-size: 13px; font-weight: 700; padding: 6px 16px; border-radius: 9999px;">
       ¡Cuenta Creada con Éxito!
     </span>
   </div>
@@ -16,7 +16,7 @@
   <p>Nos alegra que hagas parte de <strong>JobDevs</strong>, el ecosistema oficial que conecta el talento técnico del <strong>SENA</strong> con proyectos reales de la industria tecnológica.</p>
 
   {% if usuario.rol == 'empresa' %}
-    <div style="background-color: #f8fafc; border-left: 4px solid #0284c7; border-radius: 8px; padding: 20px; margin: 24px 0;">
+    <div style="background-color: #f8fafc; border-left: 4px solid #64748b; border-radius: 8px; padding: 20px; margin: 24px 0;">
       <h3 style="margin-top: 0; margin-bottom: 10px; font-size: 16px; color: #0f172a;">Como Empresa, en tu panel podrás:</h3>
       <ul style="margin: 0; padding-left: 20px; color: #475569; font-size: 14px; line-height: 1.8;">
         <li>Publicar proyectos de software, diseño y tecnología para aprendices.</li>
@@ -30,7 +30,7 @@
       <a href="{{ dashboard_url|default:'/empresa/dashboard/' }}" class="btn-cta" target="_blank">Ir a mi Panel de Empresa</a>
     </div>
   {% else %}
-    <div style="background-color: #f8fafc; border-left: 4px solid #10b981; border-radius: 8px; padding: 20px; margin: 24px 0;">
+    <div style="background-color: #f8fafc; border-left: 4px solid #16a34a; border-radius: 8px; padding: 20px; margin: 24px 0;">
       <h3 style="margin-top: 0; margin-bottom: 10px; font-size: 16px; color: #0f172a;">Como Desarrollador, en tu panel podrás:</h3>
       <ul style="margin: 0; padding-left: 20px; color: #475569; font-size: 14px; line-height: 1.8;">
         <li>Explorar el catálogo de proyectos activos y postularte con un solo clic.</li>

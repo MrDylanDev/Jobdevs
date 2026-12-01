@@ -64,6 +64,9 @@ class Usuario(AbstractUser):
         # Sincronizar is_superuser con el rol: True solo si es administrador,
         # False en cualquier otro caso (evita que ex-admins conserven acceso elevado)
         self.is_superuser = (self.rol == 'administrador')
+        update_fields = kwargs.get('update_fields')
+        if update_fields is not None and 'rol' in update_fields:
+            kwargs['update_fields'] = set(update_fields) | {'is_superuser'}
         super().save(*args, **kwargs)
 
     @property

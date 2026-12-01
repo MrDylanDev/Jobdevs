@@ -46,7 +46,6 @@
               {% endif %}
 
               {% if proyecto.avance_pendiente %}
-              <!-- ALERTA DE ENTREGA PENDIENTE DE REVISIÓN -->
               <div class="deliverable-alert-corp" id="avance-inline-desarrollo-{{ proyecto.avance_pendiente.id }}" data-testid="alerta-avance-pendiente-empresa">
                 <div style="display:flex; justify-content:space-between; align-items:flex-start; gap:16px; flex-wrap:wrap;">
                   <div>
@@ -114,7 +113,6 @@
               {% endif %}
 
               {% if proyecto.lista_hitos %}
-              <!-- MINI-ROADMAP DE HITOS -->
               <div class="roadmap-box-corp">
                 <div style="font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; color:var(--corp-slate-500); display:flex; justify-content:space-between; align-items:center;">
                   <span><i data-lucide="map" style="width:13px; height:13px; vertical-align:middle; margin-right:4px;"></i>{% trans "Roadmap de Hitos del Proyecto" %}</span>

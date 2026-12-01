@@ -1,4 +1,4 @@
-/* ========== EXPLORAR CATÁLOGO (base de tag-solucion, project-desc y lucide en dashboard.css) ========== */
+/* EXPLORAR CATÁLOGO (base de tag-solucion, project-desc y lucide en dashboard.css) */
 .tag-solucion {
   color: var(--text-muted);
   background: transparent;
@@ -7,9 +7,6 @@
   border-radius: 0;
 }
 
-/* ============================================================
-   EXPLORAR CATÁLOGO DE PROYECTOS (ESTILO LINEAR / RAYCAST)
-   ============================================================ */
 .explore-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -225,7 +222,7 @@
 }
 
 .explore-meta-item.prio-alta {
-  color: #f87171;
+  color: var(--danger, #dc2626) !important;
   font-weight: 600;
 }
 
@@ -319,9 +316,6 @@
   flex-shrink: 0;
 }
 
-/* ============================================================
-   PAGINACIÓN CYBER TECH PARA CATÁLOGO DE EXPLORAR
-   ============================================================ */
 .dev-pagination-wrap {
   display: flex;
   flex-direction: column;
@@ -399,9 +393,6 @@
 
 /* .fav-toggle-btn y @keyframes heartPop heredados de dashboard.css */
 
-/* ============================================================
-   MIS POSTULACIONES (REDISEÑO LINEAR / GITHUB)
-   ============================================================ */
 .post-kpi-bar {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -475,9 +466,9 @@
 }
 
 .post-kpi-icon.warning {
-  color: var(--warning);
-  background: rgba(245, 158, 11, 0.08);
-  border-color: rgba(245, 158, 11, 0.25);
+  color: #b45309;
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.08);
+  border-color: rgba(var(--warning-rgb, 180, 83, 9), 0.25);
 }
 
 /* Lista de Postulaciones Vigentes */
@@ -805,8 +796,8 @@
 }
 
 .post-contract-banner.is-signed {
-  background: rgba(0, 176, 255, 0.08);
-  border: 1px solid rgba(0, 176, 255, 0.3);
+  background: rgba(var(--info-rgb, 148, 163, 184), 0.08);
+  border: 1px solid rgba(var(--info-rgb, 148, 163, 184), 0.3);
   color: var(--info);
   font-weight: 600;
 }
@@ -1006,7 +997,7 @@
 }
 
 .post-status-dot.is-pendiente {
-  background: var(--warning);
+  background: #b45309;
 }
 
 .post-row-date {
@@ -1084,9 +1075,6 @@
   padding-top: 16px;
 }
 
-/* ============================================================
-   PROYECTOS EN DESARROLLO (DISEÑO LIMPIO Y PROFESIONAL)
-   ============================================================ */
 .active-project-card {
   background: var(--bg-card);
   border: 1px solid var(--border-dim);
@@ -1357,7 +1345,7 @@
   font-family: var(--font-mono, monospace);
   font-size: 11.5px;
   font-weight: 500;
-  color: #f87171;
+  color: var(--danger, #dc2626) !important;
   text-decoration: none;
   display: inline-flex;
   align-items: center;
@@ -1372,19 +1360,19 @@
 .active-project-dispute-link i {
   width: 13px;
   height: 13px;
-  color: #f87171;
+  color: var(--danger, #dc2626) !important;
 }
 
 .active-project-dispute-link:hover {
-  background: transparent;
-  border: none;
-  color: #fca5a5;
+  background: transparent !important;
+  border: none !important;
+  color: var(--danger, #dc2626) !important;
   opacity: 0.85;
 }
 
 .active-project-dispute-link:hover svg,
 .active-project-dispute-link:hover i {
-  color: #fca5a5;
+  color: var(--danger, #dc2626) !important;
 }
 
 /* Historial Section Cards & Details */
@@ -1432,9 +1420,6 @@
   color: var(--text-primary);
 }
 
-/* ============================================================
-   CENTRO DE HISTORIAL (TABS UNIFICADAS)
-   ============================================================ */
 .historial-tabs {
   display: flex;
   align-items: center;
@@ -1513,7 +1498,7 @@
 }
 
 .historial-rating-stars {
-  color: #fbbf24;
+  color: #b45309;
   font-size: 14px;
 }
 

@@ -58,7 +58,7 @@
         <span>{% trans "Dashboard" %}</span>
         <span class="nav-badge" data-notif-badge{% if notificaciones_pendientes_count == 0 %} hidden{% endif %}>{{ notificaciones_pendientes_count }}</span>
       </button>
-      <button class="nav-item" data-call="switchTab" data-arg-0="centro-chat" data-arg-1="$el" title="{% trans "Mensajes" %}">
+      <button class="nav-item" data-mensajes-sse data-call="switchTab" data-arg-0="centro-chat" data-arg-1="$el" title="{% trans "Mensajes" %}">
         <i data-lucide="message-square"></i>
         <span>{% trans "Mensajes" %}</span>
         {% if mensajes_no_leidos > 0 %}
@@ -380,6 +380,7 @@
   </div>
 </div>
 
+<script src="{% static 'empresa/script/candidatos_filtro.js' %}?v=20261130_v1"></script>
 <script type="module" src="{% static 'empresa/script/empresa.js' %}?v=20261126_mod1"></script>
 <script type="module" src="{% static 'mensajes/script/chat_inline.js' %}?v=20261121_v10"></script>
 <script type="module" src="{% static 'dashboard/script/file_validator_async.js' %}"></script>

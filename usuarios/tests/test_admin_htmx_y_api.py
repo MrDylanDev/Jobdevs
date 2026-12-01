@@ -182,7 +182,8 @@ class TestApiUsuariosYActualizarAdmin:
         ).order_by('-id').first()
         assert log is not None
         assert 'identificacion' in log.accion
-        assert 'identificacion=1020304050' in log.valor_nuevo
+        # Solo se conserva una referencia parcial del documento (nunca el número completo).
+        assert 'identificacion=******4050' in log.valor_nuevo
 
     def test_api_actualizar_usuario_rechaza_cc_invalida(self, admin_client, desarrollador_user):
         """Point 2: api_actualizar_usuario retorna 400 con CC inválida sin modificar BD."""
@@ -780,10 +781,5 @@ class TestAdminHtmxPhase4S1:
         assert 'hx-target="#configSection"' in html
         assert 'hx-swap="outerHTML"' in html
         assert 'hx-disabled-elt="find button[type=\'submit\']"' in html
-
-
-
-
-
 
 

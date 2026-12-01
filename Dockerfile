@@ -1,7 +1,5 @@
-# ============================================================
 # JobDevs - Dockerfile Multi-Stage
 # Proyecto Django + PostgreSQL 16 + Gunicorn
-# ============================================================
 
 # -------------------- STAGE 1: Builder --------------------
 FROM python:3.14-slim AS builder
@@ -57,11 +55,15 @@ ENV DEBIAN_FRONTEND=noninteractive \
 # Un cliente de versión mayor genera respaldos que un servidor 16 no puede
 # restaurar (por ejemplo el parámetro "transaction_timeout", que existe desde
 # PostgreSQL 17), y eso rompería la recuperación.
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    libffi-dev \
+# Actualizar también paquetes heredados de la base, no solo nuevas dependencias.
+# La biblioteca compartida de FFI basta en runtime; compiladores/cabeceras quedan en builder.
+# APT acepta la clave ASCII indicada por signed-by sin instalar herramientas de importación.
+RUN apt-get update \
+    && apt-get upgrade -y --no-install-recommends \
+    && apt-get install -y --no-install-recommends \
+    libffi8 \
     curl \
     ca-certificates \
-    gnupg \
     && install -d /usr/share/postgresql-common/pgdg \
     && curl -fsSL https://www.postgresql.org/media/keys/ACCC4CF8.asc \
         -o /usr/share/postgresql-common/pgdg/apt.postgresql.org.asc \
@@ -71,8 +73,12 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     postgresql-client-16 \
     tesseract-ocr \
     tesseract-ocr-spa \
-    && apt-get purge -y --auto-remove gnupg \
     && rm -rf /var/lib/apt/lists/*
+
+# Las dependencias se instalan solo en builder. Retirar el instalador del runtime
+# elimina también sus copias vendorizadas vulnerables y la rueda de reinstalación.
+RUN /usr/local/bin/python -m pip uninstall --yes pip \
+    && /usr/local/bin/python -c 'import shutil, sysconfig; from pathlib import Path; shutil.rmtree(Path(sysconfig.get_path("stdlib")) / "ensurepip")'
 
 # Crear usuario no-root para seguridad
 RUN groupadd -r appuser && useradd -r -g appuser -d /app -s /sbin/nologin appuser

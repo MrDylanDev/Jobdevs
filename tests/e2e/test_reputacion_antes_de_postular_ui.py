@@ -57,8 +57,17 @@ def test_reputacion_desde_catalogo_filtrado_antes_de_postular(
     perfil_url = reverse('detalle_empresa', args=[empresa.id])
     enlace_empresa = tarjeta.get_by_role('link', name='Empresa Reputada')
     expect(enlace_empresa).to_have_attribute('href', perfil_url)
+    solicitudes_blur = []
+    page.on(
+        'request',
+        lambda req: solicitudes_blur.append(req.url)
+        if '/proyectos/?' in req.url else None,
+    )
     enlace_empresa.click()
     expect(page).to_have_url(live_server.url + perfil_url)
+    assert not solicitudes_blur, (
+        f'Click en empresa disparó recarga concurrente espuria del catálogo: {solicitudes_blur}'
+    )
     expect(page.get_by_text('Desarrollamos tecnología responsable.')).to_be_visible()
     page.wait_for_function('() => window.__jobdevsActionDelegateBound === true')
     page.get_by_role('button', name='Opiniones & Reputación (1)').click()

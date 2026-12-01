@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -32,7 +33,7 @@ class TestAdminMetricasUsuariosSCRUM226:
         assert response.context['usuarios_suspendidos'] == 1
 
     def test_dashboard_admin_total_usuarios_preservado_con_metricas(self, admin_client, empresa_user, desarrollador_user):
-        """Las nuevas métricas no alteran el cálculo de total_usuarios (empresas + devs activos)."""
+        """RF 1.3.1: total_usuarios cuenta a todos los usuarios, también inactivos, suspendidos y administradores."""
         inactivo = User.objects.create_user(
             username='inactivo_preserva', email='inactivop@test.jobdevs',
             nombre='Inactivo Preserva', rol='desarrollador',
@@ -43,7 +44,7 @@ class TestAdminMetricasUsuariosSCRUM226:
 
         response = admin_client.get(reverse('dashboard_admin'))
 
-        assert response.context['total_usuarios'] == 2
+        assert response.context['total_usuarios'] == User.objects.count()
         assert response.context['usuarios_inactivos'] == 1
 
     def test_template_muestra_metricas_de_usuarios(self, admin_client, db):
@@ -235,21 +236,6 @@ class TestAdminExcepcionesFichaSenaSCRUM225:
         assert LogAuditoria.objects.filter(
             tabla_afectada='excepciones_ficha_sena', registro_id=excepcion.id
         ).exists()
-
-    def test_admin_crea_excepcion_sin_vigencia(self, admin_client, desarrollador_user):
-        """Sin dias_vigencia la excepción queda sin fecha de expiración."""
-        from usuarios.models import ExcepcionFichaSena
-
-        perfil = desarrollador_user.perfil_desarrollador
-        response = admin_client.post(reverse('admin_crear_excepcion_ficha_sena'), {
-            'desarrollador_id': perfil.id,
-            'numero_ficha': '3000456',
-            'justificacion': 'Excepción permanente aprobada por el comité.',
-        })
-
-        assert response.status_code == 302
-        excepcion = ExcepcionFichaSena.objects.get(numero_ficha='3000456')
-        assert excepcion.fecha_expiracion is None
 
     def test_admin_no_crea_excepcion_sin_desarrollador_valido(self, admin_client, db):
         """Un desarrollador inexistente no genera excepción."""
@@ -616,15 +602,17 @@ class TestApiAuditoria:
         hoy = timezone.now()
         hace_10_dias = hoy - timedelta(days=10)
 
-        log_viejo = LogAuditoria.objects.create(
-            usuario=admin_user,
-            accion='Suspendió cuenta antigua',
-            tabla_afectada='usuarios',
-            registro_id=101,
-            valor_anterior='activo',
-            valor_nuevo='suspendido',
-        )
-        LogAuditoria.objects.filter(pk=log_viejo.pk).update(fecha_hora=hace_10_dias)
+        # La bitácora es inmutable (trigger en PostgreSQL): el log antiguo se crea con la
+        # fecha del pasado en vez de retroceder la fecha de una fila ya guardada.
+        with patch('django.utils.timezone.now', return_value=hace_10_dias):
+            log_viejo = LogAuditoria.objects.create(
+                usuario=admin_user,
+                accion='Suspendió cuenta antigua',
+                tabla_afectada='usuarios',
+                registro_id=101,
+                valor_anterior='activo',
+                valor_nuevo='suspendido',
+            )
 
         log_reciente = LogAuditoria.objects.create(
             usuario=empresa_user,

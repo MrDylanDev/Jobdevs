@@ -1,5 +1,6 @@
 from datetime import date
 
+import pytest
 from django.contrib.auth import get_user_model
 from django.urls import reverse
 
@@ -11,6 +12,27 @@ User = get_user_model()
 
 class TestRegistroView:
     """Tests for registro_view at /registro/"""
+
+    @pytest.mark.parametrize('campo', ['ficha', 'programa_formacion'])
+    def test_registro_dev_exige_datos_academicos(self, client, campo):
+        datos = {
+            'nombre': 'Aprendiz Obligatorio',
+            'tipo_documento': 'cedula',
+            'identificacion': '1234567898',
+            'email': 'aprendiz.obligatorio@test.jobdevs',
+            'fecha_nacimiento': '2000-01-01',
+            'rol': 'desarrollador',
+            'ficha': '2670123',
+            'programa_formacion': 'ADSO',
+            'password1': 'TestPass123!',
+            'password2': 'TestPass123!',
+            'acepta_terminos': 'on',
+        }
+        datos[campo] = ''
+        response = client.post(reverse('registro'), datos)
+        assert response.status_code == 200
+        assert campo in response.context['form'].errors
+        assert not User.objects.filter(email=datos['email']).exists()
 
     def test_registro_page_loads(self, client):
         """GET /registro/ returns 200 and registration form."""
@@ -27,6 +49,7 @@ class TestRegistroView:
             'email': 'nuevodev@test.jobdevs',
             'fecha_nacimiento': '2000-01-01',
             'rol': 'desarrollador',
+            'ficha': '2670123', 'programa_formacion': 'ADSO',
             'password1': 'TestPass123!',
             'password2': 'TestPass123!',
             'acepta_terminos': 'on',
@@ -38,7 +61,7 @@ class TestRegistroView:
         assert user.rol == 'desarrollador'
         assert user.estado == 'activo'
 
-    def test_registro_dev_guarda_habilidades_programa_sin_ficha(self, client):
+    def test_registro_dev_guarda_habilidades_programa_y_ficha(self, client):
         response = client.post(reverse('registro'), {
             'nombre': 'Aprendiz Uno',
             'tipo_documento': 'cedula',
@@ -48,6 +71,7 @@ class TestRegistroView:
             'rol': 'desarrollador',
             'habilidades': '  Python, Django  ',
             'programa_formacion': 'ADSO',
+            'ficha': '2670123',
             'password1': 'TestPass123!',
             'password2': 'TestPass123!',
             'acepta_terminos': 'on',
@@ -56,7 +80,7 @@ class TestRegistroView:
         perfil = User.objects.get(email='aprendiz.uno@test.jobdevs').perfil_desarrollador
         assert perfil.habilidades == 'Python, Django'
         assert perfil.programa_formacion == 'ADSO'
-        assert not perfil.ficha
+        assert perfil.ficha == '2670123'
 
     def test_registro_muestra_datos_academicos_solo_para_dev(self, client):
         response = client.get(reverse('registro'))
@@ -183,7 +207,7 @@ class TestRegistroView:
         assert user.perfil_desarrollador.es_verificado_sena is True
         assert user.perfil_desarrollador.ficha == '2670123'
 
-    def test_registro_desarrollador_sin_ficha_queda_sin_verificar(self, client):
+    def test_registro_desarrollador_sin_ficha_es_rechazado(self, client):
         response = client.post(reverse('registro'), {
             'username': 'devsinficha',
             'nombre': 'Dev Sin Ficha',
@@ -196,10 +220,9 @@ class TestRegistroView:
             'password2': 'TestPass123!',
             'acepta_terminos': 'on',
         })
-        assert response.status_code == 302
-        user = User.objects.get(username='devsinficha')
-        assert user.perfil_desarrollador.estado_verificacion == 'sin_verificar'
-        assert user.perfil_desarrollador.es_verificado_sena is False
+        assert response.status_code == 200
+        assert 'ficha' in response.context['form'].errors
+        assert not User.objects.filter(username='devsinficha').exists()
 
     def test_registro_desarrollador_con_ficha_no_en_lista_blanca_queda_sin_verificar(self, client):
         response = client.post(reverse('registro'), {
@@ -309,8 +332,8 @@ class TestRegistroView:
         assert 'programa_formacion' in response.context['form'].errors
         assert 'válido' in response.context['form'].errors['programa_formacion'][0]
 
-    def test_registro_desarrollador_sin_ficha_programa_catalogo_es_aceptado(self, client):
-        """SCRUM-229: sin ficha, un programa del catálogo es aceptado y queda sin verificar."""
+    def test_registro_desarrollador_sin_ficha_programa_catalogo_es_rechazado(self, client):
+        """Un programa válido no sustituye la ficha obligatoria."""
         response = client.post(reverse('registro'), {
             'username': 'devvideojuegos',
             'nombre': 'Dev Videojuegos',
@@ -324,9 +347,9 @@ class TestRegistroView:
             'password2': 'TestPass123!',
             'acepta_terminos': 'on',
         })
-        assert response.status_code == 302
-        user = User.objects.get(username='devvideojuegos')
-        assert user.perfil_desarrollador.estado_verificacion == 'sin_verificar'
+        assert response.status_code == 200
+        assert 'ficha' in response.context['form'].errors
+        assert not User.objects.filter(username='devvideojuegos').exists()
 
     def test_registro_identificacion_duplicada_muestra_error(self, client):
         """RF 1.1.1 (SCRUM-37): El NIT o número de identificación debe ser único en el sistema."""
@@ -364,6 +387,7 @@ class TestRegistroView:
             'email': 'soloemail@test.jobdevs',
             'fecha_nacimiento': '2001-08-10',
             'rol': 'desarrollador',
+            'ficha': '2670123', 'programa_formacion': 'ADSO',
             'password1': 'EmailPass123!',
             'password2': 'EmailPass123!',
             'acepta_terminos': 'on',
@@ -410,6 +434,7 @@ class TestRegistroView:
             'email': 'juan_bienvenida@test.jobdevs',
             'fecha_nacimiento': '2001-05-20',
             'rol': 'desarrollador',
+            'ficha': '2670123', 'programa_formacion': 'ADSO',
             'password1': 'BienvenidoPass123!',
             'password2': 'BienvenidoPass123!',
             'acepta_terminos': 'on',
@@ -457,9 +482,6 @@ class TestRegistroView:
         assert 'empresa/dashboard' in html_body
 
 
-
-
-
     def test_registro_no_falla_si_broker_celery_no_esta_disponible(self, client):
         """Regresión: un broker caído no debe romper el registro ya persistido."""
         from unittest import mock
@@ -476,6 +498,7 @@ class TestRegistroView:
                 'email': 'devbrokercaido@test.jobdevs',
                 'fecha_nacimiento': '2000-01-01',
                 'rol': 'desarrollador',
+                'ficha': '2670123', 'programa_formacion': 'ADSO',
                 'password1': 'TestPass123!',
                 'password2': 'TestPass123!',
                 'acepta_terminos': 'on',
@@ -530,6 +553,7 @@ class TestRegistroView:
             'email': 'devccpuntos@test.jobdevs',
             'fecha_nacimiento': '2000-01-01',
             'rol': 'desarrollador',
+            'ficha': '2670123', 'programa_formacion': 'ADSO',
             'password1': 'TestPass123!',
             'password2': 'TestPass123!',
             'acepta_terminos': 'on',
@@ -547,6 +571,7 @@ class TestRegistroView:
             'email': 'devtivalido@test.jobdevs',
             'fecha_nacimiento': '2000-01-01',
             'rol': 'desarrollador',
+            'ficha': '2670123', 'programa_formacion': 'ADSO',
             'password1': 'TestPass123!',
             'password2': 'TestPass123!',
             'acepta_terminos': 'on',
@@ -655,6 +680,7 @@ class TestRegistroView:
             'email': 'conterminos@test.jobdevs',
             'fecha_nacimiento': '2000-01-01',
             'rol': 'desarrollador',
+            'ficha': '2670123', 'programa_formacion': 'ADSO',
             'password1': 'TestPass123!',
             'password2': 'TestPass123!',
             'acepta_terminos': 'on',

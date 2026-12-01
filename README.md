@@ -160,7 +160,6 @@ JobDevs/
 ├── avances/           # Registro y revisión de avances
 ├── config/            # Configuración de Django (settings, urls, wsgi)
 ├── contrataciones/    # Gestión de contratos
-├── database/          # Schema DDL y triggers MySQL
 ├── docker/            # Configuración de contenedores
 │   ├── entrypoint.sh
 │   ├── .env.docker.example
@@ -186,7 +185,6 @@ JobDevs/
 ├── requirements.txt
 ├── conftest.py        # Fixtures de pytest
 ├── pytest.ini         # Configuración de tests
-├── .browserslistrc    # Política de compatibilidad de navegadores (RNF-12)
 ├── README.md
 └── LICENSE
 ```

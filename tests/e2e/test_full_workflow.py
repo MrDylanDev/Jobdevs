@@ -59,7 +59,7 @@ class TestFullWorkflowE2E:
             perfil.habilidades = 'Python E2E'
             perfil.save(update_fields=['estado_verificacion', 'habilidades'])
 
-        # ── Empresa publishes ──
+        # Empresa publishes
         from datetime import timedelta
 
         from django.utils import timezone
@@ -72,7 +72,7 @@ class TestFullWorkflowE2E:
         proyecto = Proyecto.objects.get(titulo='Full Test Project')
         assert proyecto.estado == 'publicado'
 
-        # ── Both devs apply ──
+        # Both devs apply
         from postulaciones.models import Postulacion
         for dev in [dev1, dev2]:
             c = Client()
@@ -83,7 +83,7 @@ class TestFullWorkflowE2E:
             })
         assert Postulacion.objects.filter(proyecto=proyecto).count() == 2
 
-        # ── Empresa inicia negociación; ambas partes firman cada contrato ──
+        # Empresa inicia negociación; ambas partes firman cada contrato
         client.login(username='full_emp', password='FullPass123!')
         for post in Postulacion.objects.filter(proyecto=proyecto):
             assert client.post(reverse('iniciar_negociacion', args=[post.id])).status_code == 302
@@ -101,7 +101,7 @@ class TestFullWorkflowE2E:
         proyecto.refresh_from_db()
         assert proyecto.estado == 'en_desarrollo'
 
-        # ── Groups ──
+        # Groups
         grupo_a = Equipo.objects.create(proyecto=proyecto, nombre='Grupo Frontend')
         grupo_a.miembros.add(dev1)
         grupo_b = Equipo.objects.create(proyecto=proyecto, nombre='Grupo Backend')
@@ -109,7 +109,7 @@ class TestFullWorkflowE2E:
         eq, _ = Equipo.objects.get_or_create(proyecto=proyecto, nombre=f'Equipo {proyecto.titulo}')
         eq.miembros.add(dev1, dev2)
 
-        # ── Hitos ──
+        # Hitos
         hito_general = Entregable.objects.create(
             proyecto=proyecto, titulo='Hito General: README',
             descripcion='Documentacion', estado='pendiente',
@@ -123,7 +123,7 @@ class TestFullWorkflowE2E:
             descripcion='Crear API REST', estado='pendiente', equipo=grupo_b,
         )
 
-        # ═══ BROWSER: Dev1 submits avance for Frontend ═══
+        # BROWSER: Dev1 submits avance for Frontend
         page.goto(live_server.url + reverse('login'))
         page.wait_for_timeout(2000)
         # Login page redirects to landing with modal
@@ -152,7 +152,7 @@ class TestFullWorkflowE2E:
         hito_frontend.refresh_from_db()
         assert hito_frontend.estado == 'en_revision'
 
-        # ═══ BROWSER: Dev2 submits avance for Backend ═══
+        # BROWSER: Dev2 submits avance for Backend
         page.goto(live_server.url + reverse('login'))
         page.wait_for_timeout(2000)
         page.locator('#username').wait_for(state='visible', timeout=5000)
@@ -174,7 +174,7 @@ class TestFullWorkflowE2E:
         hito_backend.refresh_from_db()
         assert hito_backend.estado == 'en_revision'
 
-        # ═══ Empresa accepts Frontend, rejects Backend ═══
+        # Empresa accepts Frontend, rejects Backend
         client.login(username='full_emp', password='FullPass123!')
         client.post(reverse('revisar_avance', args=[avance_f.id]), {
             'accion': 'aceptar', 'comentario': 'Buen trabajo!',
@@ -195,7 +195,7 @@ class TestFullWorkflowE2E:
         proyecto.refresh_from_db()
         assert proyecto.estado == 'en_desarrollo'
 
-        # ── Dev2 re-submits + general hito ──
+        # Dev2 re-submits + general hito
         c = Client()
         c.login(username='full_dev2', password='FullPass123!')
         c.post(reverse('registrar_avance', args=[proyecto.id]), {
@@ -209,7 +209,7 @@ class TestFullWorkflowE2E:
             'archivo_url': 'https://github.com/test/docs/1',
         })
 
-        # ═══ BROWSER: Chat in workspace before the last hito closes the project ═══
+        # BROWSER: Chat in workspace before the last hito closes the project
         page.goto(live_server.url + reverse('login'))
         page.wait_for_timeout(2000)
         page.locator('#username').wait_for(state='visible', timeout=5000)
@@ -225,7 +225,7 @@ class TestFullWorkflowE2E:
         page.wait_for_timeout(1500)
         assert Mensaje.objects.filter(proyecto=proyecto, receptor__isnull=True).count() >= 1
 
-        # ── Empresa accepts remaining; the last acceptance finalizes automatically ──
+        # Empresa accepts remaining; the last acceptance finalizes automatically
         client.login(username='full_emp', password='FullPass123!')
         for avance in Avance.objects.filter(proyecto=proyecto, estado='pendiente'):
             client.post(reverse('revisar_avance', args=[avance.id]), {
@@ -233,7 +233,7 @@ class TestFullWorkflowE2E:
             })
         assert Entregable.objects.filter(proyecto=proyecto, estado='completado').count() == 3
 
-        # ── Rate both devs after automatic project finalization ──
+        # Rate both devs after automatic project finalization
         client.login(username='full_emp', password='FullPass123!')
         proyecto.refresh_from_db()
         assert proyecto.estado == 'finalizado'
@@ -245,7 +245,7 @@ class TestFullWorkflowE2E:
                 'puntuacion': puntuacion, 'comentario': comentario,
             }, follow=True)
 
-        # ── Both devs rate empresa ──
+        # Both devs rate empresa
         for dev in [dev1, dev2]:
             c = Client()
             c.login(username=dev.username, password='FullPass123!')
@@ -253,7 +253,6 @@ class TestFullWorkflowE2E:
                 'puntuacion': '5', 'comentario': f'Buena experiencia con {empresa.nombre}',
             })
 
-        # ── FINAL VERIFICATION ──
         assert proyecto.estado == 'finalizado'
         assert Valoracion.objects.filter(proyecto=proyecto, rol_evaluador='empresa').count() == 2
         assert Valoracion.objects.filter(proyecto=proyecto, rol_evaluador='desarrollador').count() == 2

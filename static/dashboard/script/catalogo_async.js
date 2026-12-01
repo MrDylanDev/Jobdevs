@@ -1,8 +1,3 @@
-/**
- * JobDevs - Integración HTMX del Catálogo de Proyectos (SCRUM-195 / Phase 2 S1)
- * Re-hidrata favoritos e iconos tras swaps parciales y mantiene el contrato
- * programático window.JobDevsCatalogo = { filtrar, inicializar }.
- */
 (function () {
     'use strict';
 

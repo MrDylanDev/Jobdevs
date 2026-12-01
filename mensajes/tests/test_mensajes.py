@@ -299,7 +299,7 @@ class TestIndicadorMensajesNoLeidos:
         assert 'badge-mensajes-no-leidos' in html
 
     def test_abrir_chat_marca_leido_y_limpia_badge(self, auth_client, empresa_user, admin_user):
-        """Al abrir la sala de chat con el admin, los mensajes se marcan leídos y el badge se limpia."""
+        """GET sala_chat no muta lectura (M-05); confirmar lectura por POST limpia el badge."""
         Mensaje.objects.create(
             remitente=admin_user, receptor=empresa_user, contenido='Hola Empresa', leido=False
         )
@@ -309,6 +309,14 @@ class TestIndicadorMensajesNoLeidos:
         url_chat = reverse('sala_chat_general', args=[admin_user.id])
         res_chat = auth_client.get(url_chat)
         assert res_chat.status_code == 200
+
+        # GET puro no debe mutar el estado de lectura
+        res_sin_post = auth_client.get(reverse('dashboard_empresa'))
+        assert 'badge-mensajes-no-leidos' in res_sin_post.content.decode()
+
+        # Confirmación explícita de lectura vía POST
+        res_mark = auth_client.post(reverse('api_marcar_leidos', args=[admin_user.id]))
+        assert res_mark.status_code == 200
 
         res_despues = auth_client.get(reverse('dashboard_empresa'))
         assert 'badge-mensajes-no-leidos' not in res_despues.content.decode()
@@ -354,8 +362,5 @@ class TestAislamientoSalasChat:
         assert 'Exclusivo Proyecto 1' in html
         assert 'Mensaje General Sin Proyecto' not in html  # SCRUM-221
         assert 'Exclusivo Proyecto 2' not in html
-
-
-
 
 

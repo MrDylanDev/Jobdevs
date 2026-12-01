@@ -5,6 +5,7 @@ from django.contrib.auth.decorators import login_required
 from django.db.models import Count, Prefetch, Q
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, render
+from django.urls import reverse
 from django.utils import timezone
 
 from avances.models import Avance
@@ -106,8 +107,8 @@ def dashboard_empresa(request):
             'entregable_titulo': a.entregable.titulo if a.entregable else '',
             'desarrollador_nombre': (a.desarrollador.nombre or a.desarrollador.username) if a.desarrollador else '',
             'descripcion': a.descripcion,
-            'archivo_url': a.archivo_url,
-            'archivo_adjunto': a.archivo_adjunto.url if a.archivo_adjunto else None,
+            'archivo_url': a.evidencia_url,
+            'archivo_adjunto': reverse('descargar_archivo_avance', args=[a.id]) if a.archivo_adjunto else None,
             'fecha_hora': a.fecha_hora,
         }
         for a in avances_pendientes
@@ -145,8 +146,8 @@ def dashboard_empresa(request):
                 'entregable_titulo': ap.entregable.titulo if ap.entregable else '',
                 'desarrollador_nombre': ap.desarrollador.nombre if ap.desarrollador else '',
                 'descripcion': ap.descripcion,
-                'archivo_url': ap.archivo_url,
-                'archivo_adjunto': ap.archivo_adjunto.url if ap.archivo_adjunto else None,
+                'archivo_url': ap.evidencia_url,
+                'archivo_adjunto': reverse('descargar_archivo_avance', args=[ap.id]) if ap.archivo_adjunto else None,
                 'fecha_hora': ap.fecha_hora,
             } if ap else None,
             'ultimo_avance': None,
@@ -158,7 +159,7 @@ def dashboard_empresa(request):
             'ids': ','.join(map(str, dev_ids)),
             'primer_dev_id': dev_ids[0] if dev_ids else None,
             'num_desarrolladores': len(dev_ids),
-            'permite_edicion_basica': not dev_ids,
+            'permite_edicion_basica': p.estado in ('en_desarrollo', 'en_revision'),
             'vacantes_totales': p.vacantes,
             'vacantes_disponibles': vacantes_disponibles,
         })
@@ -466,12 +467,14 @@ def detalle_empresa(request, empresa_id):
         .order_by('-fecha')
     )
 
-    total_resenas = len(resenas)
-    promedio = (
-        sum(r.puntuacion for r in resenas) / total_resenas
-        if total_resenas > 0
-        else 0.0
+    from proyectos.services import (
+        obtener_metricas_reputacion_empresa,
+        serializar_metricas_reputacion,
     )
+
+    total_resenas = len(resenas)
+    metricas_reputacion = obtener_metricas_reputacion_empresa(empresa.id)
+    promedio = float(metricas_reputacion['promedio_simple']) if metricas_reputacion['cantidad'] else 0.0
 
     # Desglose de estrellas para barra de distribución
     conteo_estrellas = {5: 0, 4: 0, 3: 0, 2: 0, 1: 0}
@@ -526,6 +529,7 @@ def detalle_empresa(request, empresa_id):
                 'badge_label': perfil.badge_info['label'] if perfil.badge_info else 'Sin verificar',
                 'logo_url': logo_url,
                 'promedio_reputacion': promedio_redondeado,
+                'metricas_reputacion': metricas_reputacion,
                 'total_resenas': total_resenas,
                 'proyectos_activos_count': proyectos_activos_count,
                 'proyectos_finalizados_count': proyectos_finalizados_count,
@@ -544,6 +548,8 @@ def detalle_empresa(request, empresa_id):
                 'es_verificada': perfil.es_verificada,
                 'badge_label': perfil.badge_info['label'] if perfil.badge_info else 'Sin Verificar',
                 'reputacion': promedio_redondeado,
+                'reputacion_bayesiana': float(metricas_reputacion['reputacion']),
+                'metricas_reputacion': serializar_metricas_reputacion(metricas_reputacion),
                 'total_resenas': total_resenas,
                 'proyectos_activos': proyectos_activos_count,
                 'proyectos_finalizados': proyectos_finalizados_count,
@@ -558,6 +564,7 @@ def detalle_empresa(request, empresa_id):
         'resenas': resenas,
         'total_resenas': total_resenas,
         'promedio_reputacion': round(float(promedio), 1),
+        'metricas_reputacion': metricas_reputacion,
         'conteo_estrellas': conteo_estrellas,
         'proyectos_abiertos': proyectos_abiertos,
         'total_proyectos_abiertos': len(proyectos_abiertos),

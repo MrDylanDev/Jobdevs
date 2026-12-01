@@ -118,9 +118,7 @@ class TestGetTipoSolucionDisplay:
         assert p.get_tipo_solucion_display() == 'desconocido'
 
 
-# ---------------------------------------------------------------------------
 # API administrativa y consumo dinámico
-# ---------------------------------------------------------------------------
 import json
 
 from django.core.cache import cache

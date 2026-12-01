@@ -4,10 +4,16 @@ import os
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
-from django.core.exceptions import ValidationError
+from django.core.exceptions import PermissionDenied, ValidationError
 from django.core.validators import URLValidator
 from django.db.models import Count, Q
-from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
+from django.http import (
+    FileResponse,
+    Http404,
+    HttpResponse,
+    HttpResponseRedirect,
+    JsonResponse,
+)
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils.html import escape
@@ -59,6 +65,18 @@ def _htmx_error(msg, status=400):
         f'<div class="jdm-error"><i data-lucide="alert-triangle"></i><span>{escape(msg)}</span></div>',
         status=status,
     )
+
+
+def _clave_r2_evidencia_valida(clave, usuario):
+    """La clave debe pertenecer al espacio de evidencias del propio usuario."""
+    prefijo = f"avances/evidencias/{usuario.id}/"
+    return (
+        len(clave) <= 255
+        and clave.startswith(prefijo)
+        and '..' not in clave
+        and len(clave) > len(prefijo)
+    )
+
 
 @login_required
 def registrar_avance(request, proyecto_id):
@@ -182,6 +200,13 @@ def registrar_avance(request, proyecto_id):
             archivo_url = (request.POST.get('archivo_url') or '').strip()
             archivo_adjunto = request.FILES.get('archivo_adjunto')
             entregable_id = (request.POST.get('entregable_id') or '').strip()
+            r2_file_key = (request.POST.get('r2_file_key') or '').strip()
+
+            if r2_file_key:
+                if not _clave_r2_evidencia_valida(r2_file_key, request.user):
+                    return _responder_error("La clave del archivo subido a almacenamiento no es válida.")
+                # El archivo ya vive en R2: se ignora el binario multipart para no duplicarlo.
+                archivo_adjunto = None
 
             form_data = {
                 'entregable_id': entregable_id,
@@ -230,12 +255,15 @@ def registrar_avance(request, proyecto_id):
                 descripcion=descripcion,
                 archivo_url=archivo_url or None,
                 archivo_adjunto=archivo_adjunto,
+                archivo_r2_key=r2_file_key,
             )
             if paso_a_revision_final:
                 messages.info(
                     request,
                     "¡Felicidades! Has enviado el último hito. El proyecto ha pasado a Revisión Final.",
                 )
+                if not entregable:
+                    raise Http404("El hito no existe en este proyecto.")
 
             redirect_target = reverse('dashboard_desarrollador') + '?section=activos'
             msg_exito = '¡Hito completado y avance registrado exitosamente!'
@@ -483,8 +511,8 @@ def ver_avances(request, proyecto_id):
                 'entregable_titulo': a.entregable.titulo if a.entregable else 'Avance general',
                 'desarrollador': a.desarrollador.nombre or a.desarrollador.username,
                 'descripcion': a.descripcion,
-                'archivo_url': a.archivo_url or '',
-                'archivo_adjunto_url': a.archivo_adjunto.url if a.archivo_adjunto else '',
+                'archivo_url': a.evidencia_url,
+                'archivo_adjunto_url': reverse('descargar_archivo_avance', args=[a.id]) if a.archivo_adjunto else '',
                 'archivo_adjunto_nombre': os.path.basename(a.archivo_adjunto.name) if a.archivo_adjunto else '',
                 'fecha': a.fecha_hora.strftime('%d/%m/%Y %H:%M'),
                 'estado': a.estado,
@@ -564,3 +592,38 @@ def ver_avances(request, proyecto_id):
         'hitos_completados': hitos_completados,
         'hitos_totales': hitos_totales
     })
+
+
+@login_required
+def descargar_archivo_avance(request, avance_id):
+    """Sirve el archivo adjunto privado de un avance solo a participantes autorizados (H-01)."""
+    avance = get_object_or_404(
+        Avance.objects.select_related('proyecto'),
+        pk=avance_id,
+    )
+    user = request.user
+    proyecto = avance.proyecto
+    es_admin = user.rol == 'administrador'
+    es_empresa_duena = user.rol == 'empresa' and proyecto.empresa_id == user.id
+    es_dev_autorizado = (
+        user.rol == 'desarrollador'
+        and Contratacion.objects.filter(
+            proyecto=proyecto,
+            desarrollador=user,
+            estado__in=('activa', 'finalizada', 'en_disputa'),
+        ).exists()
+    )
+    if not (es_admin or es_empresa_duena or es_dev_autorizado):
+        raise PermissionDenied('No tienes permisos para descargar esta evidencia.')
+    if not avance.archivo_adjunto:
+        raise Http404('El avance no tiene archivo adjunto.')
+    try:
+        archivo = avance.archivo_adjunto.open('rb')
+    except FileNotFoundError as exc:
+        raise Http404('El archivo adjunto no está disponible.') from exc
+    nombre = os.path.basename(avance.archivo_adjunto.name)
+    response = FileResponse(archivo, as_attachment=True, filename=nombre)
+    response['Cache-Control'] = 'private, no-store, no-cache, must-revalidate'
+    response['Pragma'] = 'no-cache'
+    response['X-Content-Type-Options'] = 'nosniff'
+    return response

@@ -2,7 +2,7 @@
 :root {
     --bg: #000; --bg-card: #0a0a0a; --fg: #fff; --fg-dim: #a0a0a0;
     --muted: #555; --border-dim: #1a1a1a; --border-mid: #333;
-    --accent: #00e676; --accent-rgb: 0,230,118; --accent-bright: #69f0ae;
+    --accent: #16a34a; --accent-rgb: 22,163,74; --accent-bright: #22c55e;
     --font-main: 'Space Grotesk', sans-serif; --font-mono: 'JetBrains Mono', monospace;
 }
 body {
@@ -55,5 +55,5 @@ button[type="submit"]:hover { opacity: 0.85; }
 .alert { padding: 12px 16px; border-left: 3px solid; font-family: var(--font-mono); font-size: 0.75rem; margin-bottom: 20px; display: flex; align-items: center; gap: 10px; }
 .icono-linea { vertical-align: -0.125em; }
 .alert-success { background: rgba(var(--accent-rgb), 0.08); border-color: var(--accent); color: var(--accent-bright); }
-.alert-error, .alert-danger { background: rgba(239,68,68,0.08); border-color: #ef4444; color: #f87171; }
+.alert-error, .alert-danger { background: rgba(var(--danger-rgb, 220, 38, 38),0.08); border-color: var(--danger, #dc2626); color: var(--danger, #dc2626); }
 @media (max-width: 480px) { .container { padding: 28px 20px; } .form-header h2 { font-size: 1.1rem; } }

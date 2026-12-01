@@ -5,14 +5,14 @@ from django.urls import reverse
 class TestDashboardAccess:
     """Tests for role-based dashboard access control."""
 
-    # --- Landing page (public) ---
+    # Landing page (public)
 
     def test_inicio_accessible_anonymous(self, client):
         """Landing page accessible without login."""
         response = client.get(reverse('inicio'))
         assert response.status_code == 200
 
-    # --- Dashboard: empresa ---
+    # Dashboard: empresa
 
     def test_empresa_dashboard_accessible(self, auth_client):
         """Empresa user can access their dashboard."""
@@ -199,7 +199,7 @@ class TestDashboardAccess:
         # Redirects to inicio because role check fails
         assert response.status_code == 302
 
-    # --- Dashboard: desarrollador ---
+    # Dashboard: desarrollador
 
     def test_dev_dashboard_accessible(self, dev_client):
         """Dev user can access their dashboard."""
@@ -245,7 +245,7 @@ class TestDashboardAccess:
         response = auth_client.get(reverse('dashboard_desarrollador'))
         assert response.status_code == 302
 
-    # --- Dashboard: admin ---
+    # Dashboard: admin
 
     def test_admin_dashboard_accessible(self, admin_client):
         """Admin user can access their dashboard."""
@@ -262,7 +262,7 @@ class TestDashboardAccess:
         response = auth_client.get(reverse('dashboard_admin'))
         assert response.status_code == 302
 
-    # --- Profile editing ---
+    # Profile editing
 
     def test_editar_perfil_accessible(self, auth_client):
         """Authenticated user can access profile edit."""
@@ -645,11 +645,7 @@ def test_dev_dashboard_separa_contratos_vigentes_e_historial(dev_client, desarro
     assert not ({contrato_finalizada.id, contrato_cancelada.id} & vigentes_ids)
 
 
-
-
-# ---------------------------------------------------------------------------
 # SCRUM-228 (RF 2.2.1): historial de proyectos de empresa por estado
-# ---------------------------------------------------------------------------
 
 def _crear_proyectos_historial(empresa_user):
     from proyectos.models import Proyecto

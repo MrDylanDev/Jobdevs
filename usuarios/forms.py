@@ -53,13 +53,13 @@ class RegistroUsuarioForm(UserCreationForm):
         max_length=50,
         required=False,
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Número de Ficha SENA (ej: 2670123)'}),
-        label="Ficha SENA (Opcional)"
+        label="Ficha SENA"
     )
     programa_formacion = forms.CharField(
         max_length=200,
         required=False,
         widget=forms.TextInput(attrs={'class': 'form-control', 'placeholder': 'Programa de formación (ADSO, etc)'}),
-        label="Programa de Formación (Opcional)"
+        label="Programa de Formación"
     )
     habilidades = forms.CharField(
         required=False,
@@ -139,6 +139,10 @@ class RegistroUsuarioForm(UserCreationForm):
         if rol == 'desarrollador':
             programa = (cleaned_data.get('programa_formacion') or '').strip()
             ficha_texto = (cleaned_data.get('ficha') or '').strip()
+            if not ficha_texto and not self.has_error('ficha'):
+                self.add_error('ficha', 'La ficha SENA es obligatoria para desarrolladores.')
+            if not programa and not self.has_error('programa_formacion'):
+                self.add_error('programa_formacion', 'El programa de formación es obligatorio para desarrolladores.')
             if programa:
                 if ficha_texto:
                     ficha_obj = FichaSena.objects.filter(

@@ -1,8 +1,6 @@
 #!/bin/bash
-# ============================================================
 # JobDevs - Docker Entrypoint
 # Inicializacion automatica del contenedor web
-# ============================================================
 
 set -e
 
@@ -11,8 +9,8 @@ set -e
 # bajamos privilegios antes de cualquier otra cosa. Asi collectstatic no depende
 # de como se poblo el volumen (docker cp, corridas previas, restauraciones).
 if [ "$(id -u)" -eq 0 ]; then
-    mkdir -p /app/staticfiles /app/media /app/backups
-    chown -R appuser:appuser /app/staticfiles /app/media /app/backups 2>/dev/null || true
+    mkdir -p /app/staticfiles /app/media /app/private_media /app/backups
+    chown -R appuser:appuser /app/staticfiles /app/media /app/private_media /app/backups 2>/dev/null || true
     # HOME apunta al home de appuser: si queda en /root, gunicorn no puede crear
     # su control socket (~/.gunicorn) y ensucia el log con PermissionError.
     export HOME=/app
@@ -98,6 +96,7 @@ echo "============================================"
 echo ""
 
 exec $DD_PREFIX gunicorn config.asgi:application \
+    --config config/gunicorn.conf.py \
     --bind 0.0.0.0:8000 \
     --workers 3 \
     --worker-class uvicorn.workers.UvicornWorker \

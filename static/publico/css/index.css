@@ -47,13 +47,13 @@
   color-scheme: dark;
 }
 
-/* ==========================================================================
+/*
    TEMA CLARO
    Se activa con <html data-theme="light">. Invierte la capa semántica: los
    velos oscuros pasan a blancos y la "tinta" clara pasa a oscura. Los tokens
    de componente (--accent, --slate-*) se redefinen con su propia paleta claro,
    no se heredan, porque un verde fosforescente sobre blanco es ilegible.
-   ========================================================================== */
+*/
 [data-theme="light"] {
   --bg: #ffffff;
   --bg-darker: #f7f8f7;
@@ -103,7 +103,6 @@ body {
   line-height: 1.5;
 }
 
-/* ========== CUSTOM SCROLLBAR ========== */
 ::-webkit-scrollbar { width: 8px; height: 8px; }
 ::-webkit-scrollbar-track { background: var(--bg-darker); }
 ::-webkit-scrollbar-thumb { background: var(--accent-dim); }
@@ -114,7 +113,6 @@ body {
   html { scrollbar-width: thin; scrollbar-color: var(--accent-dim) var(--bg-darker); }
 }
 
-/* ========== GRAIN OVERLAY ========== */
 .grain {
   position: fixed; inset: -10%; pointer-events: none; z-index: 200;
   opacity: 0.045;
@@ -122,13 +120,11 @@ body {
   mix-blend-mode: overlay; will-change: transform;
 }
 
-/* ========== SCAN LINE ========== */
 .scan-line {
   position: fixed; inset: 0; z-index: 199; pointer-events: none;
   background: repeating-linear-gradient(0deg, transparent 0px, transparent 3px, rgba(var(--scrim-rgb), 0.25) 3px, rgba(var(--scrim-rgb), 0.25) 4px);
 }
 
-/* ========== BLUEPRINT GRID ========== */
 .tech-bg {
   position: fixed; inset: 0; z-index: -1; pointer-events: none;
   background-size: 50px 50px;
@@ -144,14 +140,13 @@ body {
     linear-gradient(to bottom, rgba(var(--ink-rgb), 0.008) 1px, transparent 1px);
 }
 
-/* ========== ANIMATIONS ========== */
 @keyframes marquee { 0% { transform: translateX(0); } 100% { transform: translateX(-50%); } }
 @keyframes pulse-cta {
   0%, 100% { box-shadow: 0 0 0 0 var(--accent-glow), 0 0 40px var(--accent-glow); }
   50% { box-shadow: 0 0 0 14px rgba(var(--scrim-rgb), 0), 0 0 40px var(--accent-glow); }
 }
 
-/* ========== UTILS ========== */
+/* UTILS */
 .hidden { display: none; }
 
 /* desc mono paragraph */
@@ -163,13 +158,11 @@ body {
 /* hero strip helpers */
 .hero-strip-side { display: flex; align-items: center; gap: 16px; }
 
-/* ========== TEXT STROKE ========== */
 .text-stroke {
   -webkit-text-stroke: 1.5px var(--fg-dim);
   color: transparent;
 }
 
-/* ========== HEADLINE CHAR REVEAL ========== */
 .headline-line {
   overflow: hidden;
   display: block;
@@ -183,7 +176,7 @@ body {
 .headline-line:nth-child(2) span { transition-delay: 0.1s; }
 .headline-line:nth-child(3) span { transition-delay: 0.2s; }
 
-/* ========== BUTTONS ========== */
+/* BUTTONS */
 .btn-tech {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   background: var(--bg); color: var(--fg);
@@ -200,10 +193,9 @@ body {
 .btn-tech span { position: relative; z-index: 2; transition: color 0.25s; }
 .btn-tech:hover span { color: var(--bg); }
 
-
 .pulse-btn { animation: pulse-cta 2.8s ease-out infinite; }
 
-/* ========== TECH FRAME (4-corner crosshairs) ========== */
+/* TECH FRAME (4-corner crosshairs) */
 .tech-frame {
   position: relative; border: 1px solid var(--border-dim); background: rgba(var(--scrim-rgb), 0.6);
   padding: 40px; transition: border-color 0.3s;
@@ -215,7 +207,6 @@ body {
 .tech-frame::before { top: -1px; left: -1px; border-top: 1px solid var(--accent); border-left: 1px solid var(--accent); }
 .tech-frame::after { bottom: -1px; right: -1px; border-bottom: 1px solid var(--accent); border-right: 1px solid var(--accent); }
 
-/* ========== SECTION MARKER ========== */
 .section-marker {
   display: inline-flex; align-items: center; gap: 0.75rem;
   font-family: var(--font-mono); font-size: 0.72rem;
@@ -225,7 +216,6 @@ body {
 .section-marker::before { content: ''; width: 32px; height: 1px; background: var(--accent); }
 .sh-title { font-family: var(--font-display); font-size: clamp(2rem, 4vw, 3.5rem); font-weight: 700; letter-spacing: -0.02em; line-height: 1.1; }
 
-/* ========== REVEAL ANIMATIONS ========== */
 .reveal {
   opacity: 0; transform: translateY(48px);
   transition: opacity 0.9s cubic-bezier(0.22, 1, 0.36, 1), transform 0.9s cubic-bezier(0.22, 1, 0.36, 1);
@@ -233,8 +223,7 @@ body {
 }
 .reveal.in-view { opacity: 1; transform: translateY(0); }
 
-
-/* ========== NAVBAR ========== */
+/* NAVBAR */
 .nav-tech {
   position: fixed; top: 0; left: 0; width: 100%; z-index: 1000;
   display: flex; justify-content: space-between; align-items: center;
@@ -441,7 +430,6 @@ body {
   border-left: 1px solid var(--border-dim); height: 100%;
 }
 
-/* ========== HERO SECTION ========== */
 .hero-section {
   min-height: 100vh; position: relative; overflow: hidden;
   display: flex; flex-direction: column; justify-content: center;

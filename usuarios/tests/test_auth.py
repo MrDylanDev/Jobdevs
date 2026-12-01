@@ -733,7 +733,6 @@ class TestRestablecerView:
         assert not user.is_active
 
 
-
 class TestApiSesion:
     """Comprobación ligera usada por el cliente del chat."""
 

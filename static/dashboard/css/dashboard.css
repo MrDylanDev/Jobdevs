@@ -1,9 +1,3 @@
-/* ==========================================================================
-   JobDevs — Design Tokens Compartidos (Dark default + Light override)
-   Fuente única de verdad para los dashboards (Empresa, Desarrollador,
-   Administrador). Los estilos de cada rol sólo declaran tokens propios o
-   overrides intencionales de rol.
-   ========================================================================== */
 :root {
   /* Surfaces & Backgrounds (Dark mode por defecto) */
   --bg:             #0a0a0a;
@@ -34,7 +28,6 @@
   --border-mid:     rgba(255, 255, 255, 0.16);
   --border-high:    rgba(255, 255, 255, 0.2);
 
-  /* Accent & Status (Identidad Esmeralda SENA / JobDevs) */
   --accent:         #16a34a;
   --accent-rgb:     22, 163, 74;
   --accent-bright:  #16a34a;
@@ -44,14 +37,18 @@
   --accent-muted:   rgba(22, 163, 74, 0.15);
   --accent-glow:    rgba(22, 163, 74, 0.25);
 
-  --danger:         #ef4444;
-  --danger-light:   rgba(239, 68, 68, 0.10);
-  --warning:        #f59e0b;
-  --warning-light:  rgba(245, 158, 11, 0.10);
+  --danger:         #dc2626;
+  --danger-light:   rgba(220, 38, 38, 0.10);
+  --danger-rgb:     220, 38, 38;
+  --warning:        #b45309;
+  --warning-light:  rgba(180, 83, 9, 0.10);
+  --warning-rgb:    180, 83, 9;
   --success:        #16a34a;
   --success-light:  rgba(22, 163, 74, 0.12);
-  --info:           #38bdf8;
-  --info-light:     rgba(56, 189, 248, 0.10);
+  --success-rgb:    22, 163, 74;
+  --info:           #94a3b8;
+  --info-light:     rgba(148, 163, 184, 0.10);
+  --info-rgb:       148, 163, 184;
 
   /* Fonts */
   --font-main:      'Space Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
@@ -130,6 +127,16 @@
   /* Status */
   --success:        #00713f;
   --success-light:  rgba(0, 113, 63, 0.08);
+  --success-rgb:    0, 113, 63;
+  --warning:        #b45309;
+  --warning-light:  rgba(180, 83, 9, 0.10);
+  --warning-rgb:    180, 83, 9;
+  --danger:         #dc2626;
+  --danger-light:   rgba(220, 38, 38, 0.08);
+  --danger-rgb:     220, 38, 38;
+  --info:           #64748b;
+  --info-light:     rgba(100, 116, 139, 0.08);
+  --info-rgb:       100, 116, 139;
 
   /* Shadows */
   --shadow-sm:      0 1px 3px rgba(0,0,0,0.08), 0 1px 2px rgba(0,0,0,0.04);
@@ -520,8 +527,8 @@ ul { list-style: none; }
 }
 
 /* Nav item de peligro (logout) */
-.nav-item.danger { color: rgba(239,68,68,0.7); }
-.nav-item.danger:hover { background: rgba(239,68,68,0.1); color: #ef4444; }
+.nav-item.danger { color: rgba(var(--danger-rgb, 220, 38, 38),0.7); }
+.nav-item.danger:hover { background: rgba(var(--danger-rgb, 220, 38, 38),0.1); color: var(--danger, #dc2626); }
 
 .main-wrapper {
   flex: 1;
@@ -826,13 +833,13 @@ ul { list-style: none; }
 .user-dropdown-item.is-danger,
 .user-dropdown-item.is-danger i,
 .user-dropdown-item.is-danger svg {
-  color: #ff5252;
+  color: var(--danger, #dc2626);
 }
 
 .user-dropdown-item.is-danger:hover {
-  background: rgba(239, 68, 68, 0.10);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.10);
   color: var(--danger);
-  border-color: rgba(239, 68, 68, 0.25);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.25);
 }
 
 .user-dropdown-divider {
@@ -841,9 +848,7 @@ ul { list-style: none; }
   margin: 4px 6px;
 }
 
-/* ============================================================
-   THEME TOGGLE MORPH (Sol / Luna compartido)
-   ============================================================ */
+/* THEME TOGGLE MORPH (Sol / Luna compartido) */
 .theme-toggle-morph {
   --morph-bg: var(--sidebar-bg);
   --morph-fg: var(--fg-dim);
@@ -1007,14 +1012,14 @@ ul { list-style: none; }
 
 /* Variantes de color por tipo */
 .metric-card.dark {
-  background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
+  background: linear-gradient(135deg, #0f172a 0%, #1e293b 100%);
   border-color: transparent;
-  border-top-color: #818cf8;
+  border-top-color: #94a3b8;
   color: white;
 }
 .metric-card.dark .mc-label { color: rgba(255,255,255,0.6); }
 .metric-card.dark .mc-value { color: #ffffff; }
-.metric-card.dark .mc-icon { background: rgba(255,255,255,0.12); color: #a5b4fc; }
+.metric-card.dark .mc-icon { background: rgba(255,255,255,0.12); color: #cbd5e1; }
 
 .metric-card.accent  { border-top-color: var(--accent);  }
 .metric-card.accent .mc-icon  { background: var(--accent-light); color: var(--accent); }
@@ -1026,10 +1031,10 @@ ul { list-style: none; }
 .metric-card.warning .mc-icon { background: var(--warning-light); color: #b45309; }
 
 .metric-card.danger  { border-top-color: var(--danger);  }
-.metric-card.danger .mc-icon  { background: var(--danger-light);  color: #dc2626; }
+.metric-card.danger .mc-icon  { background: var(--danger-light);  color: var(--danger, #dc2626); }
 
 .metric-card.info    { border-top-color: var(--info);    }
-.metric-card.info .mc-icon    { background: var(--info-light);    color: #1d4ed8; }
+.metric-card.info .mc-icon    { background: var(--info-light);    color: var(--info, #64748b); }
 
 .mc-header { display: flex; align-items: flex-start; justify-content: space-between; margin-bottom: 14px; }
 .mc-label { font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.5px; color: var(--text-secondary); }
@@ -1236,7 +1241,7 @@ svg.lucide {
 .badge-pending {
   background: var(--warning-light);
   color: var(--warning);
-  border-color: rgba(245, 158, 11, 0.30);
+  border-color: rgba(var(--warning-rgb, 180, 83, 9), 0.30);
 }
 
 .badge-danger,
@@ -1244,14 +1249,14 @@ svg.lucide {
 .badge-rejected {
   background: var(--danger-light);
   color: var(--danger);
-  border-color: rgba(239, 68, 68, 0.30);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.30);
 }
 
 .badge-info,
 .bg-info {
   background: var(--info-light);
   color: var(--info);
-  border-color: rgba(56, 189, 248, 0.30);
+  border-color: rgba(var(--info-rgb, 148, 163, 184), 0.30);
 }
 
 .btn {
@@ -1291,7 +1296,7 @@ svg.lucide {
 .btn-success:hover,
 .btn-success:focus,
 .btn-success:active {
-  background: #166534;
+  background: #005c33;
   border-color: transparent;
   color: #ffffff;
   box-shadow: none;
@@ -1310,23 +1315,23 @@ svg.lucide {
 }
 
 .btn-danger {
-  background: rgba(239, 68, 68, 0.12);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.12);
   color: var(--danger);
-  border: 1px solid rgba(239, 68, 68, 0.30);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.30);
 }
 .btn-danger:hover {
-  background: rgba(239, 68, 68, 0.22);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.22);
   border-color: var(--danger);
   color: #ffffff;
 }
 
 .btn-warning {
-  background: rgba(245, 158, 11, 0.12);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.12);
   color: var(--warning);
-  border: 1px solid rgba(245, 158, 11, 0.30);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.30);
 }
 .btn-warning:hover {
-  background: rgba(245, 158, 11, 0.22);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.22);
   border-color: var(--warning);
 }
 
@@ -1386,25 +1391,25 @@ svg.lucide {
 }
 
 .alert-warning {
-  background: rgba(255, 171, 0, 0.1);
-  border: 1px solid rgba(255, 171, 0, 0.35);
-  color: #ffab00;
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.1);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.35);
+  color: #b45309;
 }
 .alert-warning strong { color: #ffffff; }
 .alert-warning div { color: #e5e5e5; }
 
 .alert-info {
-  background: rgba(0, 176, 255, 0.1);
-  border: 1px solid rgba(0, 176, 255, 0.35);
-  color: #00b0ff;
+  background: rgba(var(--info-rgb, 148, 163, 184), 0.1);
+  border: 1px solid rgba(var(--info-rgb, 148, 163, 184), 0.35);
+  color: var(--info, #94a3b8);
 }
 .alert-info strong { color: #ffffff; }
 .alert-info div { color: #e5e5e5; }
 
 .msg-error {
   padding: 12px 16px;
-  background: rgba(239, 68, 68, 0.12);
-  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.12);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.35);
   border-radius: var(--radius-sm);
   color: var(--danger);
   font-family: var(--font-main);
@@ -1595,8 +1600,8 @@ svg.lucide {
 .mt-auto { margin-top: auto; }
 
 /* Indicador de alerta en tabla */
-.row-alert td { background: #fff8f8 !important; }
-.row-alert:hover td { background: #fee2e2 !important; }
+.row-alert td { background: var(--danger-light, #fef2f2) !important; }
+.row-alert:hover td { background: rgba(var(--danger-rgb, 220, 38, 38), 0.16) !important; }
 
 /* Progreso barra */
 .progress-bar-track {
@@ -1606,13 +1611,13 @@ svg.lucide {
   overflow: hidden;
 }
 .progress-bar-fill {
-  background: linear-gradient(90deg, var(--accent), #818cf8);
+  background: linear-gradient(90deg, var(--accent), var(--accent-hover));
   height: 100%;
   border-radius: 10px;
   transition: width 0.6s cubic-bezier(.4,0,.2,1);
 }
 .progress-bar-fill.success {
-  background: linear-gradient(90deg, var(--success), #4ade80);
+  background: linear-gradient(90deg, var(--success), #22c55e);
 }
 
 /* ---- Tema Claro Semántico (SCRUM-455 — tokens definidos al inicio) ---- */
@@ -1711,7 +1716,7 @@ svg.lucide {
 
 [data-theme="light"] .badge-info,
 [data-theme="light"] .bg-info {
-  color: #0369a1;
+  color: var(--info, #64748b);
 }
 
 [data-theme="light"] .btn-secondary {
@@ -1752,15 +1757,15 @@ svg.lucide {
 [data-theme="light"] .alert-info div { color: var(--text-secondary); }
 
 [data-theme="light"] .msg-error {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #991b1b;
+  background: var(--danger-light, #fef2f2);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.3);
+  color: color-mix(in srgb, var(--danger, #dc2626) 82%, #000);
 }
 
 [data-theme="light"] .msg-success {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #166534;
+  background: var(--success-light, #f0fdf4);
+  border-color: rgba(var(--success-rgb, 22, 163, 74), 0.35);
+  color: #00713f;
 }
 
 [data-theme="light"] .notif-item {
@@ -1851,10 +1856,10 @@ svg.lucide {
   .grid-2col, .grid-3col { grid-template-columns: 1fr; }
 }
 
-/* ============================================================
+/*
    Toasts unificados (UX-02)
    Sistema compartido por SSE y WebSocket en los tres roles.
-   ============================================================ */
+*/
 .jobdevs-toast-container {
   position: fixed;
   top: 20px;
@@ -1869,7 +1874,7 @@ svg.lucide {
 }
 
 .jobdevs-toast {
-  --jd-toast-accent: var(--info, #3b82f6);
+  --jd-toast-accent: var(--info, #64748b);
   position: relative;
   display: flex;
   align-items: flex-start;
@@ -1910,13 +1915,13 @@ svg.lucide {
   --jd-toast-accent: var(--corp-success, var(--success, #22c55e));
 }
 .jobdevs-toast--info {
-  --jd-toast-accent: var(--corp-info, var(--info, #3b82f6));
+  --jd-toast-accent: var(--corp-info, var(--info, #64748b));
 }
 .jobdevs-toast--warning {
-  --jd-toast-accent: var(--corp-warning, var(--warning, #f59e0b));
+  --jd-toast-accent: var(--corp-warning, var(--warning, #b45309));
 }
 .jobdevs-toast--error {
-  --jd-toast-accent: var(--corp-danger, var(--danger, #ef4444));
+  --jd-toast-accent: var(--corp-danger, #dc2626);
 }
 
 .jobdevs-toast__icon {
@@ -2058,9 +2063,6 @@ svg.lucide {
   }
 }
 
-/* ============================================================
-   BOTÓN Y ANIMACIÓN DE FAVORITOS (CORAZÓN REACTIVO)
-   ============================================================ */
 .fav-toggle-btn {
   background: none !important;
   border: none !important;
@@ -2077,7 +2079,7 @@ svg.lucide {
 
 .fav-toggle-btn:hover {
   transform: scale(1.22) !important;
-  background-color: rgba(239, 68, 68, 0.08) !important;
+  background-color: rgba(var(--danger-rgb, 220, 38, 38), 0.08) !important;
 }
 
 .fav-toggle-btn:active {
@@ -2095,8 +2097,8 @@ svg.lucide {
 
 .fav-toggle-btn.is-favorito svg,
 .fav-toggle-btn.is-favorito i {
-  color: var(--danger, #ef4444) !important;
-  fill: var(--danger, #ef4444) !important;
+  color: var(--danger, #dc2626) !important;
+  fill: var(--danger, #dc2626) !important;
 }
 
 .fav-toggle-btn:not(.is-favorito) svg,
@@ -2125,9 +2127,7 @@ svg.lucide {
   animation: heartPop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards !important;
 }
 
-/* ============================================================
-   OVERLAY DE SPINNER AL CERRAR SESIÓN (Compartido por los 3 roles)
-   ============================================================ */
+/* OVERLAY DE SPINNER AL CERRAR SESIÓN (Compartido por los 3 roles) */
 .logout-spinner-overlay {
   position: fixed;
   inset: 0;
@@ -2205,9 +2205,7 @@ svg.lucide {
   }
 }
 
-/* ============================================================
-   PREFERS-REDUCED-MOTION CONSOLIDADO (Compartido por los 3 roles)
-   ============================================================ */
+/* PREFERS-REDUCED-MOTION CONSOLIDADO (Compartido por los 3 roles) */
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
   .user-chip-chevron,

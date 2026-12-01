@@ -58,6 +58,14 @@
 
           <!-- Acciones -->
           <div style="border-top:1px solid var(--border); padding-top:20px; margin-top:24px; display:flex; gap:12px;">
+            {% if mensaje.receptor == user and not mensaje.leido %}
+              <form method="post" action="{% url 'marcar_mensaje_leido' mensaje.id %}" style="flex:1; display:flex;">
+                {% csrf_token %}
+                <button type="submit" class="btn btn-secondary" style="flex:1; justify-content:center;">
+                  <i data-lucide="check"></i> Marcar como leído
+                </button>
+              </form>
+            {% endif %}
             {% if mensaje.receptor == user and mensaje.proyecto %}
               <a href="{% url 'sala_chat' mensaje.remitente.id mensaje.proyecto.id %}" class="btn btn-primary" style="flex:1; justify-content:center;">
                 <i data-lucide="reply"></i> Responder vía Chat

@@ -172,7 +172,7 @@
               <tr>
                 <td>
                   <div>{{ e.usuario.nombre|default:e.usuario.username }}</div>
-                  <div style="font-size:11px;margin-top:2px;{% if e.intentos_verificacion >= 2 %}color:#dc2626;font-weight:600;{% else %}color:var(--text-muted);{% endif %}">
+                  <div style="font-size:11px;margin-top:2px;{% if e.intentos_verificacion >= 2 %}color:var(--danger, #dc2626);font-weight:600;{% else %}color:var(--text-muted);{% endif %}">
                     Rechazos: {{ e.intentos_verificacion }}/3{% if e.intentos_verificacion >= 2 %} (último intento){% endif %}
                   </div>
                 </td>
@@ -201,7 +201,7 @@
                       {% endif %}
                     </div>
                     <details style="margin-top:6px;font-size:12px;cursor:pointer;">
-                      <summary style="color:#2563eb;font-weight:600;">Ver comparación documental</summary>
+                      <summary style="color:var(--accent, #16a34a);font-weight:600;">Ver comparación documental</summary>
                       <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px;margin-top:4px;">
                         <div style="font-size:11px;"><strong>Estado:</strong> {{ e.dictamen_ia.estado_triaje }}</div>
                         <div style="font-size:11px;"><strong>Calidad:</strong> {{ e.dictamen_ia.calidad_imagen }}</div>
@@ -214,7 +214,7 @@
                           </table>
                         {% endif %}
                         {% if e.dictamen_ia.alertas %}
-                          <div style="margin-top:6px;color:#dc2626;font-size:11px;">
+                          <div style="margin-top:6px;color:var(--danger, #dc2626);font-size:11px;">
                             {% for alt in e.dictamen_ia.alertas %}
                               <div>• {{ alt.mensaje }}</div>
                             {% endfor %}
@@ -292,7 +292,7 @@
                 <td>
                   <div class="user-cell-username">{{ d.usuario.nombre|default:d.usuario.username }}</div>
                   <div class="user-cell-handle">@{{ d.usuario.username }} · {{ d.usuario.email }}</div>
-                  <div style="font-size:11px;margin-top:2px;{% if d.intentos_verificacion >= 2 %}color:#dc2626;font-weight:600;{% else %}color:var(--text-muted);{% endif %}">
+                  <div style="font-size:11px;margin-top:2px;{% if d.intentos_verificacion >= 2 %}color:var(--danger, #dc2626);font-weight:600;{% else %}color:var(--text-muted);{% endif %}">
                     Rechazos: {{ d.intentos_verificacion }}/3{% if d.intentos_verificacion >= 2 %} (último intento){% endif %}
                   </div>
                 </td>
@@ -330,7 +330,7 @@
                       {% endif %}
                     </div>
                     <details style="margin-top:6px;font-size:12px;cursor:pointer;">
-                      <summary style="color:#2563eb;font-weight:600;">Ver comparación documental</summary>
+                      <summary style="color:var(--accent, #16a34a);font-weight:600;">Ver comparación documental</summary>
                       <div style="background:#f8fafc;border:1px solid #e2e8f0;padding:8px;border-radius:6px;margin-top:4px;">
                         <div style="font-size:11px;"><strong>Estado:</strong> {{ d.dictamen_ia.estado_triaje }}</div>
                         <div style="font-size:11px;"><strong>Calidad:</strong> {{ d.dictamen_ia.calidad_imagen }}</div>
@@ -343,7 +343,7 @@
                           </table>
                         {% endif %}
                         {% if d.dictamen_ia.alertas %}
-                          <div style="margin-top:6px;color:#dc2626;font-size:11px;">
+                          <div style="margin-top:6px;color:var(--danger, #dc2626);font-size:11px;">
                             {% for alt in d.dictamen_ia.alertas %}
                               <div>• {{ alt.mensaje }}</div>
                             {% endfor %}
@@ -505,7 +505,7 @@
             </div>
             <div>
               <label class="form-label">Días de vigencia</label>
-              <input type="number" name="dias_vigencia" min="1" placeholder="Sin vencimiento" class="form-input" data-testid="input-dias-vigencia-excepcion">
+              <input type="number" name="dias_vigencia" min="1" required placeholder="Días de vigencia" class="form-input" data-testid="input-dias-vigencia-excepcion">
             </div>
             <div>
               <button type="submit" class="btn btn-primary" style="width:100%;" data-testid="btn-crear-excepcion-sena">

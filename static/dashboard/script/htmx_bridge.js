@@ -1,7 +1,3 @@
-/**
- * JobDevs — Puente global HTMX v2 (CSRF, Lucide icons, HX-Trigger toasts,
- * refresco parcial de secciones y recuperación centralizada 403 CSRF).
- */
 (function () {
   if (window.__jobdevsHtmxBridgeInit) return;
   window.__jobdevsHtmxBridgeInit = true;

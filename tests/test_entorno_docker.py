@@ -23,6 +23,39 @@ def dockerfile():
     return (RAIZ / 'Dockerfile').read_text(encoding='utf-8')
 
 
+class TestEndurecimientoImagen:
+    def test_runtime_usa_libffi_sin_cabeceras_de_compilacion(self, dockerfile):
+        runtime = dockerfile.split(' AS production', 1)[1]
+        assert 'libffi-dev' not in runtime
+        assert 'libffi8' in runtime
+
+    def test_runtime_actualiza_paquetes_heredados_de_la_base(self, dockerfile):
+        runtime = dockerfile.split(' AS production', 1)[1]
+        assert 'apt-get upgrade -y --no-install-recommends' in runtime
+
+    def test_no_instala_gnupg_si_solo_usa_clave_ascii_signed_by(self, dockerfile):
+        runtime = dockerfile.split(' AS production', 1)[1]
+        assert 'gnupg' not in runtime
+        assert 'signed-by=' in runtime
+        assert 'apt.postgresql.org.asc' in runtime
+
+    def test_runtime_retira_instaladores_y_copias_vendorizadas(self, dockerfile):
+        runtime = dockerfile.split(' AS production', 1)[1]
+        assert 'python -m pip uninstall --yes pip' in runtime
+        assert 'sysconfig.get_path("stdlib")' in runtime
+        assert '"ensurepip"' in runtime
+        assert 'shutil.rmtree' in runtime
+        # No borrar solo el SBOM para ocultar las copias de código.
+        assert 'bom.cdx.json' not in runtime
+
+    def test_contexto_excluye_media_privada_y_respaldos(self):
+        reglas = {
+            line.strip() for line in (RAIZ / '.dockerignore').read_text(encoding='utf-8').splitlines()
+            if line.strip() and not line.lstrip().startswith('#')
+        }
+        assert {'private_media/', 'backups/', '*.dump', '*.dump.sha256'} <= reglas
+
+
 class TestArranqueDelContenedorWeb:
     def test_normaliza_el_dueno_del_volumen_como_root(self, entrypoint):
         assert 'if [ "$(id -u)" -eq 0 ]' in entrypoint

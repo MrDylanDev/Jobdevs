@@ -10,7 +10,13 @@ os.environ.setdefault('DJANGO_ALLOW_ASYNC_UNSAFE', 'True')
 os.environ.setdefault('DJANGO_SECRET_KEY', 'django-insecure-test-key-jobdevs-postgresql-migration')
 os.environ.setdefault('DJANGO_DEBUG', 'True')
 
-from .settings import *
+from .settings import *  # noqa: F403
+from .settings import INSTALLED_APPS as _BASE_INSTALLED_APPS
+from .settings import MIDDLEWARE as _BASE_MIDDLEWARE
+
+# Desactivar recarga automática de desarrollo en tests (evita EventSource /__reload__/events/ en live_server)
+INSTALLED_APPS = [app for app in _BASE_INSTALLED_APPS if app != 'django_browser_reload']
+MIDDLEWARE = [mw for mw in _BASE_MIDDLEWARE if mw != 'django_browser_reload.middleware.BrowserReloadMiddleware']
 
 # Env-driven DB selection: use PostgreSQL ONLY when explicitly requested via
 # USE_POSTGRES=1 / USE_POSTGRESQL=1 or TEST_DB=postgres / TEST_DB=postgresql.
@@ -81,12 +87,12 @@ CHANNEL_LAYERS = {
 import tempfile
 
 MEDIA_ROOT = Path(tempfile.mkdtemp(prefix='jobdevs_test_media_'))
+PRIVATE_MEDIA_ROOT = Path(tempfile.mkdtemp(prefix='jobdevs_test_private_media_'))
 
 # Celery in eager mode for tests (SCRUM-197: ejecución síncrona sin workers externos)
 CELERY_TASK_ALWAYS_EAGER = True
 CELERY_TASK_EAGER_PROPAGATES = True
 CELERY_BROKER_URL = 'memory://'
 CELERY_RESULT_BACKEND = 'cache+memory://'
-
 
 

@@ -6,17 +6,13 @@ from datetime import timedelta
 from django.conf import settings
 from django.core.paginator import Paginator
 from django.db.models import (
-    Avg,
     Count,
-    FloatField,
     Max,
     OuterRef,
     Prefetch,
     Q,
     Subquery,
-    Value,
 )
-from django.db.models.functions import Coalesce
 from django.shortcuts import render
 from django.utils import timezone
 
@@ -30,6 +26,7 @@ from proyectos.models import (
     Proyecto,
     RegularizacionCierreProyecto,
 )
+from proyectos.services import obtener_metricas_reputacion_empresas
 
 from ..models import (
     ExcepcionFichaSena,
@@ -141,6 +138,7 @@ def _contexto_sec_verificaciones(active_section=None):
 def _contexto_sec_proyectos(request=None, proy_stats=None, p_ret=None, active_section=None):
     if proy_stats is None:
         proy_stats = Proyecto.objects.aggregate(
+            total_proyectos=Count('id'),
             p_pub=Count('id', filter=Q(estado='publicado')),
             p_des=Count('id', filter=Q(estado='en_desarrollo')),
             p_fin=Count('id', filter=Q(estado='finalizado')),
@@ -154,7 +152,7 @@ def _contexto_sec_proyectos(request=None, proy_stats=None, p_ret=None, active_se
     p_pub = proy_stats['p_pub']
     p_des = proy_stats['p_des']
     p_fin = proy_stats['p_fin']
-    total_proyectos = p_pub + p_des + p_fin
+    total_proyectos = proy_stats['total_proyectos']
 
     proy_q = request.GET.get('proy_q', '').strip() if request is not None else ''
     proy_estado = request.GET.get('proy_estado', '').strip() if request is not None else ''
@@ -261,15 +259,14 @@ def _contexto_sec_chat_config(incluir_catalogo_y_chat=False, admin_ids=None, act
         'empresa', 'empresa__perfil_empresa', 'categoria'
     ).annotate(
         num_postulaciones=Count('postulaciones', distinct=True),
-        empresa_reputacion=Coalesce(
-            Avg(
-                'empresa__valoraciones_como_empresa__puntuacion',
-                filter=Q(empresa__valoraciones_como_empresa__rol_evaluador='desarrollador'),
-            ),
-            Value(0.0),
-            output_field=FloatField(),
-        ),
     ).order_by('-fecha_publicacion')[:60])
+    metricas_catalogo_emp = obtener_metricas_reputacion_empresas(
+        [p.empresa_id for p in proyectos_catalogo]
+    )
+    for p in proyectos_catalogo:
+        m_emp = metricas_catalogo_emp.get(p.empresa_id)
+        p.empresa_metricas_reputacion = m_emp
+        p.empresa_reputacion = float(m_emp['reputacion']) if m_emp is not None else 0.0
 
     if admin_ids is None:
         admin_ids = get_admin_ids()

@@ -33,7 +33,7 @@
     <main class="main-content">
       <div class="page-header">
         <div>
-          <div class="page-title"><i style="margin-right:10px; color:#ef4444;" data-lucide="heart"></i>Proyectos Guardados</div>
+          <div class="page-title"><i style="margin-right:10px; color:var(--danger, #dc2626);" data-lucide="heart"></i>Proyectos Guardados</div>
           <div class="page-subtitle">Proyectos que marcaste como favoritos para postularte más tarde</div>
         </div>
         <a href="{% url 'dashboard_desarrollador' %}?seccion=explorar" class="btn btn-secondary"><i data-lucide="plus"></i> Explorar más</a>
@@ -47,7 +47,7 @@
                 <span class="badge badge-info">{{ fav.proyecto.get_tipo_solucion_display }}</span>
                 <form method="post" action="{% url 'toggle_favorito' fav.proyecto.id %}" style="display:inline; margin:0;">
                   {% csrf_token %}
-                  <button type="submit" title="Quitar de favoritos" aria-label="Quitar de favoritos" class="fav-toggle-btn is-favorito btn btn-secondary btn-sm" style="color:#ef4444; border-color:#fee2e2;">
+                  <button type="submit" title="Quitar de favoritos" aria-label="Quitar de favoritos" class="fav-toggle-btn is-favorito btn btn-secondary btn-sm" style="color:var(--danger, #dc2626); border-color:rgba(var(--danger-rgb, 220, 38, 38),0.3);">
                     <i data-lucide="heart"></i>
                   </button>
                 </form>

@@ -28,7 +28,11 @@ def test_empresa_crea_retira_y_recibe_avisos(page, live_server, empresa_user, ad
         'domain': host, 'path': '/',
     }])
     errores = []
+    en_vuelo = set()
     page.on('pageerror', lambda error: errores.append(str(error)))
+    page.on('request', lambda req: en_vuelo.add(req))
+    page.on('requestfinished', lambda req: en_vuelo.discard(req))
+    page.on('requestfailed', lambda req: en_vuelo.discard(req))
     page.goto(live_server.url + reverse('dashboard_empresa'))
     if page.locator('#modalBienvenidaEmpresa').is_visible():
         page.locator('#chkNoVolverAMostrarBienvenida').check()
@@ -54,10 +58,15 @@ def test_empresa_crea_retira_y_recibe_avisos(page, live_server, empresa_user, ad
     page.locator('#modalProyecto').screenshot(path=str(salida / 'creacion-fechas.png'))
     with page.expect_response(lambda r: '/proyectos/crear' in r.url and r.request.method == 'POST'):
         page.locator('#modalProyecto button[type="submit"]').click()
-    # El flujo HTMX refresca #ofertas e #inicio en paralelo; drenar todas las peticiones
-    # antes de escribir en la BD SQLite :memory: compartida con live_server.
+    # El flujo HTMX refresca #ofertas y #inicio en paralelo sin recargar; esperar
+    # a que terminen todas las peticiones en vuelo antes de ejecutar transacciones
+    # ORM directas sobre la conexión compartida SQLite :memory: de live_server.
     page.locator('#ofertas').get_by_text('Convocatoria QA de cumplimiento').first.wait_for(state='visible', timeout=15000)
-    page.wait_for_load_state('networkidle')
+    for _ in range(50):
+        if not en_vuelo:
+            break
+        page.wait_for_timeout(100)
+    assert not en_vuelo, f'Peticiones HTMX aún en vuelo: {[r.url for r in en_vuelo]}'
     proyecto = Proyecto.objects.get(titulo='Convocatoria QA de cumplimiento')
     assert proyecto.fecha_cumplimiento == timezone.localdate() + timedelta(days=30)
     assert page.get_by_text('Convocatoria QA de cumplimiento').count() >= 1
