@@ -256,6 +256,11 @@ LOGS_DIR = BASE_DIR / 'var' / 'log'
 LOGS_DIR.mkdir(parents=True, exist_ok=True)
 LOG_FILE_APP = Path(os.environ.get('DJANGO_LOG_FILE', LOGS_DIR / 'jobdevs.log'))
 
+DD_TRACE_ENABLED = os.environ.get('DD_TRACE_ENABLED', 'false').strip().lower() in ('1', 'true', 'yes')
+LOG_FORMAT = os.environ.get('LOG_FORMAT', 'json' if DD_TRACE_ENABLED else 'verbose').strip().lower()
+if LOG_FORMAT not in ('verbose', 'json'):
+    LOG_FORMAT = 'verbose'
+
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -263,28 +268,40 @@ LOGGING = {
         'redact_sensitive_tokens': {
             '()': 'config.log_filters.SensitiveTokenRedactionFilter',
         },
+        'datadog_trace': {
+            '()': 'config.logging_utils.DatadogTraceFilter',
+        },
     },
     'formatters': {
         'verbose': {
             'format': '{levelname} {asctime} {name} {module} {message}',
             'style': '{',
         },
+        'json': {
+            '()': 'config.logging_utils.JsonLogFormatter',
+        },
     },
     'handlers': {
         'console': {
             'class': 'logging.StreamHandler',
-            'formatter': 'verbose',
-            'filters': ['redact_sensitive_tokens'],
+            'formatter': LOG_FORMAT,
+            # La redaccion va primero: ningun token llega al JSON ni al formato verbose.
+            'filters': ['redact_sensitive_tokens', 'datadog_trace'],
         },
         'file': {
             'class': 'logging.handlers.RotatingFileHandler',
             'filename': str(LOG_FILE_APP),
             'maxBytes': 5 * 1024 * 1024,
             'backupCount': 3,
-            'formatter': 'verbose',
-            'filters': ['redact_sensitive_tokens'],
+            'formatter': LOG_FORMAT,
+            # La redaccion va primero: ningun token llega al JSON ni al formato verbose.
+            'filters': ['redact_sensitive_tokens', 'datadog_trace'],
             'encoding': 'utf-8',
         },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': os.environ.get('ROOT_LOG_LEVEL', 'WARNING'),
     },
     'loggers': {
         'django': {
@@ -295,6 +312,11 @@ LOGGING = {
         'usuarios': {
             'handlers': ['file', 'console'],
             'level': os.environ.get('USUARIOS_LOG_LEVEL', 'INFO'),
+            'propagate': False,
+        },
+        'config': {
+            'handlers': ['file', 'console'],
+            'level': os.environ.get('DJANGO_LOG_LEVEL', 'INFO'),
             'propagate': False,
         },
     },

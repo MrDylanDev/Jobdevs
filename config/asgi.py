@@ -8,7 +8,10 @@ import os
 
 from django.core.asgi import get_asgi_application
 
+from config.observability import init_datadog
+
 os.environ.setdefault('DJANGO_SETTINGS_MODULE', 'config.settings')
+init_datadog()
 
 # Inicializar Django ASGI antes de importar consumers y routing
 django_asgi_app = get_asgi_application()
