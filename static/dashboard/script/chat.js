@@ -1,8 +1,3 @@
-/**
- * JobDevs - Cliente WebSocket para Salas de Chat (SCRUM-189)
- * Soporta chat grupal y chat directo 1:1 con reconexión exponencial y fallback HTTP.
- */
-
 document.addEventListener('DOMContentLoaded', () => {
   const container = document.getElementById('chat-container');
   const chatForm = document.querySelector('.chat-input-form');

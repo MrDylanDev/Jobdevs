@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Micro-Animations, Chat Resizer
- * & Dialog Focus Trap
- * ============================================================
- */
-
 import { EASE_OUT_EXPO, prefersReducedMotion, t } from './ui_utils.js';
 
 // --- Motor Nativo de Micro-Animaciones (WAAPI + rAF) ---

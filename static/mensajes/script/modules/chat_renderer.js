@@ -1,7 +1,3 @@
-/**
- * JobDevs — Renderizado DOM y utilidades de formato del chat embebido.
- */
-
 export function dosDigitos(valor) {
   return valor < 10 ? '0' + valor : String(valor);
 }

@@ -1,9 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Candidatos Drawer & Chat Integration
- * ============================================================
- */
-
 import { t, ejecutarSwitchTabDOM } from './ui_core.js';
 import { abrirModalContrato } from './contratos_hitos.js';
 

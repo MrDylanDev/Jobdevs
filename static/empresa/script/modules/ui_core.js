@@ -1,11 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: UI Core Barrel
- * Re-exports utilities, navigation & animations, attaches
- * global window.* contracts, and initializes UI core listeners.
- * ============================================================
- */
-
 import {
   onReady,
   loadI18n,

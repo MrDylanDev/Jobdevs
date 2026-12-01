@@ -85,7 +85,6 @@
         </div>
         <div class="card-body">
           <div class="tab-content" id="metodoTabContent">
-            <!-- PESTAÑA AUTOMÁTICA -->
             <div class="tab-pane fade {% if valores.metodo != 'manual' %}show active{% endif %}" id="auto-pane" role="tabpanel" aria-labelledby="auto-tab">
               <form method="post" novalidate>
                 {% csrf_token %}
@@ -112,7 +111,6 @@
               </form>
             </div>
 
-            <!-- PESTAÑA MANUAL APRENDIZ -->
             <div class="tab-pane fade {% if valores.metodo == 'manual' and valores.condicion_sena != 'egresado' %}show active{% endif %}" id="manual-pane" role="tabpanel" aria-labelledby="manual-tab">
               <form method="post" enctype="multipart/form-data" novalidate>
                 {% csrf_token %}
@@ -151,7 +149,6 @@
               </form>
             </div>
 
-            <!-- PESTAÑA EGRESADO SENA -->
             <div class="tab-pane fade {% if valores.condicion_sena == 'egresado' %}show active{% endif %}" id="egresado-pane" role="tabpanel" aria-labelledby="egresado-tab">
               <form method="post" enctype="multipart/form-data" novalidate>
                 {% csrf_token %}

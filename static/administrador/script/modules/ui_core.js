@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador: UI Core, Navigation, Theme,
- * Sidebar/Drawer, User Dropdown, Toasts, Modals & Shared Helpers
- * ============================================================
- */
-
 // --- Shared Utilities ---
 
 export function onReady(fn) {

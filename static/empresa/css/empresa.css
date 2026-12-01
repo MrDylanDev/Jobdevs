@@ -1,16 +1,4 @@
-/* ============================================================
-   JobDevs - Dashboard Empresa (Enterprise Corporate Edition)
-   Sin dependencias externas ni Tailwind. 100% CSS puro moderno.
-   ============================================================ */
-
 :root {
-  /* ============================================================
-     Paleta Idéntica a la Landing Page (JobDevs Tech Brand)
-     - Verde de marca: #16a34a (rgb: 22, 163, 74)
-     - Blanco Puro: #ffffff (y #f7f8f7)
-     - Neutros / Slate: #0b0f0c / #4b5563 / #5f6673
-     - Bordes: #e4e7e5 (idéntico a index.css --border-dim)
-     ============================================================ */
   --corp-bg:             #eef1f4;
   --corp-surface:        #ffffff;
   --corp-surface-alt:    #f4f6f8;
@@ -85,11 +73,11 @@
   --corp-shadow-pop: 0 20px 25px -5px rgba(11, 15, 12, 0.12), 0 8px 10px -6px rgba(11, 15, 12, 0.06);
 }
 
-/* ============================================================
+/*
    TEMA OSCURO CORPORATIVO (Dark Mode - Idéntico a la Landing)
    Se activa con [data-theme="dark"] en <html>.
    Negro puro OLED #000000, tarjetas #0a0a0a y bordes #1a1a1a.
-   ============================================================ */
+*/
 [data-theme="dark"] {
   color-scheme: dark;
 
@@ -109,7 +97,6 @@
   --corp-slate-100:      #18181b;
   --corp-slate-50:       #111114;
 
-  /* Verde Esmeralda SENA / JobDevs (alineado con Admin y Desarrollador) */
   --corp-brand:          #16a34a;
   --corp-brand-accent:     #16a34a;
   --corp-brand-hover:    #15803d;
@@ -158,9 +145,6 @@ button {
   font-family: inherit;
 }
 
-/* ============================================================
-   LUCIDE ICONS STYLING (MODERN SVG SUITE)
-   ============================================================ */
 .lucide, [data-lucide] {
   width: 16px;
   height: 16px;
@@ -205,9 +189,7 @@ button {
   vertical-align: middle;
 }
 
-/* ============================================================
-   SIDEBAR CORPORATIVO (base y colapsado heredados de dashboard.css)
-   ============================================================ */
+/* SIDEBAR CORPORATIVO (base y colapsado heredados de dashboard.css) */
 .sidebar {
   background: var(--corp-sidebar-bg);
   position: relative;
@@ -350,10 +332,6 @@ button {
   overflow: visible;
 }
 
-/* ============================================================
-   TOPBAR / HEADER CORPORATIVO
-   ============================================================ */
-
 /* Botón menú móvil (hamburger) */
 .mobile-menu-toggle {
   display: none;
@@ -377,7 +355,6 @@ button {
   color: var(--corp-slate-900);
   letter-spacing: -0.01em;
 }
-
 
 .header-actions {
   margin-left: auto;
@@ -577,7 +554,6 @@ button {
   box-shadow: var(--corp-shadow-sm);
 }
 
-
 /* User chip corporativo & overrides sobre user-dropdown heredado de dashboard.css */
 .user-chip-corp {
   display: flex;
@@ -717,9 +693,6 @@ button {
   color: var(--corp-danger);
 }
 
-/* ============================================================
-   KPIS / MÉTRICAS CORPORATIVAS (INICIO)
-   ============================================================ */
 .kpi-grid-corp {
   display: grid;
   grid-template-columns: repeat(3, 1fr);
@@ -738,7 +711,6 @@ button {
   position: relative;
   transition: background-color 0.2s ease, color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease, transform 0.2s ease, opacity 0.2s ease;
 }
-
 
 .kpi-card-header {
   display: flex;
@@ -823,9 +795,6 @@ button {
   color: var(--corp-warning);
 }
 
-/* ============================================================
-   EMPTY STATES CORPORATIVOS
-   ============================================================ */
 .activity-empty {
   padding: 48px 24px;
   text-align: center;
@@ -852,10 +821,7 @@ button {
   margin: 0;
 }
 
-
-/* ============================================================
-   Accesibilidad: foco visible, skip link y movimiento reducido
-   ============================================================ */
+/* Accesibilidad: foco visible, skip link y movimiento reducido */
 .form-input-corp:focus-visible {
   outline: 2px solid var(--corp-brand);
   outline-offset: 1px;
@@ -885,14 +851,11 @@ button {
   transform: translateY(0);
 }
 
-
 h1.page-title {
   margin-top: 0;
 }
 
-/* ============================================================
-   Utilidades extraídas (distill de estilos inline repetidos)
-   ============================================================ */
+/* Utilidades extraídas (distill de estilos inline repetidos) */
 .text-corp-brand { color: var(--corp-brand); }
 .mb-0-corp { margin-bottom: 0; }
 .mr-1-corp { margin-right: 4px; }
@@ -992,14 +955,12 @@ h1.page-title {
 
 /* Secciones analíticas colapsables en Inicio */
 
-
 .form-error-inline {
   color: var(--corp-danger);
   font-size: 12px;
   font-weight: 500;
   margin: -4px 0 8px;
 }
-
 
 /* Dark-mode contrast fix: dark ink on bright #16a34a / #b45309 fills (WCAG AA) */
 [data-theme="dark"] .btn-corp-primary,
@@ -1076,7 +1037,6 @@ h1.page-title {
   color: #000000;
 }
 
-
 [data-theme="dark"] .kpi-card-corp:hover,
 [data-theme="dark"] .offer-card-corp:hover,
 [data-theme="dark"] .dev-card-corp:hover,
@@ -1088,14 +1048,14 @@ h1.page-title {
   box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(22, 163, 74, 0.14);
 }
 
-/* ============================================================
+/*
    SAAS OVERDRIVE LAYER (Linear / Vercel / Stripe Caliber)
    1. Tipografía Display ('Inter Tight') + Técnica ('JetBrains Mono')
    2. Atmósfera Arquitectónica (Grid Técnico + Lavado Radial Esmeralda)
    3. Topbar Frosted Glass + Indicador Activo de Navegación
    4. (reservado)
    5. Native View Transitions API
-   ============================================================ */
+*/
 
 ::selection {
   background: rgba(22, 163, 74, 0.22);
@@ -1236,13 +1196,12 @@ h1.page-title {
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-
-/* ============================================================
+/*
    PRO SURFACE SYSTEM (Linear / Stripe style)
-   - KPIs as one continuous metrics strip with hairline dividers
-   - No icon tiles, no filler copy, no nested boxes
-   - Flat rows for lists; instant, quiet hover (no lift, no glow)
-   ============================================================ */
+   KPIs as one continuous metrics strip with hairline dividers
+   No icon tiles, no filler copy, no nested boxes
+   Flat rows for lists; instant, quiet hover (no lift, no glow)
+*/
 .kpi-card-corp,
 .offer-card-corp,
 .dev-card-corp,
@@ -1497,10 +1456,10 @@ h1.page-title {
   font-family: inherit;
 }
 
-/* ============================================================
+/*
    PREFERS-REDUCED-MOTION CONSOLIDADO (Empresa)
    Complementa las reglas base compartidas de dashboard.css.
-   ============================================================ */
+*/
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

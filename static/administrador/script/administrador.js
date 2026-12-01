@@ -1,9 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador (ES Module Orchestrator)
- * ============================================================
- */
-
 import {
   onReady,
   initUiCore,

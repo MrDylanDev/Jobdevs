@@ -1,9 +1,3 @@
-/* ============================================================
-   JobDevs — Chat embebido tipo WhatsApp (paneles Admin y Dev)
-   Lista de conversaciones a la izquierda, conversación a la derecha.
-   Usa los tokens compartidos de admin.css / desarrollador.css.
-   ============================================================ */
-
 .jd-chat {
   display: grid;
   grid-template-columns: 300px minmax(0, 1fr);
@@ -677,9 +671,7 @@ body.is-chat-active #centro-chat.activa,
   }
 }
 
-/* ============================================================
-   LIGHT MODE ([data-theme="light"])
-   ============================================================ */
+/* LIGHT MODE ([data-theme="light"]) */
 
 [data-theme="light"] .jd-chat {
   background: #ffffff;

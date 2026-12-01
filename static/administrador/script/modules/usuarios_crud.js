@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador: CRUD de Usuarios y Modal
- * de Doble Confirmación de Suspensión / Reactivación
- * ============================================================
- */
-
 import {
   getCSRFToken,
   closeModal,

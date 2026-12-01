@@ -1,11 +1,4 @@
-/* =========================================
-   Jobdevs // SYSTEM.ROOT — Login Modal, Recovery & Auth Spinner
-   ========================================= */
-
 export function initLoginModal() {
-  /* ============================
-     TOGGLE PASSWORD
-     ============================ */
   const togglePassBtn = document.getElementById('togglePassTech');
   if (togglePassBtn) {
     togglePassBtn.addEventListener('click', function () {
@@ -17,9 +10,6 @@ export function initLoginModal() {
     });
   }
 
-  /* ============================
-     I18N & RECOVERY FORM STATE
-     ============================ */
   // Textos traducidos por el template: el JS no guarda copias en español.
   const TEXTOS_I18N = (function () {
     const nodo = document.getElementById('textos-i18n');
@@ -70,9 +60,7 @@ export function initLoginModal() {
     });
   }
 
-  /* ============================
-     MODAL DE LOGIN — controlador propio
-     ============================ */
+  /* MODAL DE LOGIN — controlador propio */
   // Bootstrap se cargaba entero (80 KB desde un segundo CDN) solo para abrir este
   // modal. Este controlador cubre lo que aportaba: ESC, clic en el fondo, bloqueo
   // del scroll del body, aria correcto, foco inicial, retorno del foco y trampa
@@ -157,9 +145,6 @@ export function initLoginModal() {
     }
   });
 
-  /* ============================
-     DJANGO MESSAGES MODAL
-     ============================ */
   const djangoMsgs = document.getElementById('django-messages');
   if (djangoMsgs) {
     const spans = djangoMsgs.querySelectorAll('span');
@@ -183,9 +168,6 @@ export function initLoginModal() {
     }
   }
 
-  /* ============================
-     URL PARAM MODAL
-     ============================ */
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('login') === '1' || urlParams.has('recuperar')) {
     abrirLoginModal();
@@ -205,9 +187,6 @@ export function initLoginModal() {
     recoveryLink.addEventListener('click', function (e) { e.preventDefault(); showRecovery(); });
   }
 
-  /* ============================
-     LOGIN SPINNER OVERLAY
-     ============================ */
   const loginFormEl = document.getElementById('loginFormElement');
   const loginSpinnerOverlay = document.getElementById('loginSpinnerOverlay');
   if (loginFormEl) {

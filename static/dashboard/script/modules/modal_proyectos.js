@@ -1,7 +1,3 @@
-/**
- * JobDevs — Modales de Dashboard: Contratos Digitales y Calificación de Empresa
- */
-
 import {
   escapeHtml,
   abrirModal,
@@ -12,9 +8,7 @@ import {
   setFooter,
 } from './modal_core.js';
 
-// ─────────────────────────────────────────────────────────────
 // 1. CONTRATO DIGITAL (HTMX partial)
-// ─────────────────────────────────────────────────────────────
 let activeContratoTrigger = null;
 let contratoHooksInit = false;
 
@@ -88,9 +82,7 @@ export async function cargarContratoDigital(url, triggerBtn) {
   }
 }
 
-// ─────────────────────────────────────────────────────────────
 // 4. CALIFICAR EMPRESA (HTMX partial)
-// ─────────────────────────────────────────────────────────────
 const RATING_CAPTIONS = [
   '',
   '1/5 - Muy insatisfactorio',

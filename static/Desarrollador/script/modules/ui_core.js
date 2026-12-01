@@ -5,9 +5,6 @@
  * chat sidebar/resizer, drawer móvil, colapso de sidebar y menú de usuario.
  */
 
-// ═══════════════════════════════════════════════
-// HELPERS BASE
-// ═══════════════════════════════════════════════
 export function onReady(fn) {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', fn, { once: true });
@@ -54,9 +51,7 @@ export function escapeHtml(val) {
     .replace(/'/g, '&#39;');
 }
 
-// ═══════════════════════════════════════════════
 // MODO CLARO / OSCURO (comparte preferencia con la landing)
-// ═══════════════════════════════════════════════
 export const DEV_THEME_STORAGE_KEY = 'jobdevs-theme';
 
 export function devTemaActual() {
@@ -85,9 +80,6 @@ export function toggleDevTheme() {
   actualizarBotonTemaDev(nuevoTema);
 }
 
-// ═══════════════════════════════════════════════
-// NAVEGACIÓN DE SECCIONES Y SUB-PESTAÑAS
-// ═══════════════════════════════════════════════
 export function switchContratosSubTab(tabId, btn) {
   document.querySelectorAll('#contratos .contratos-pane').forEach(function (p) {
     p.style.display = 'none';
@@ -181,9 +173,6 @@ export function verSeccion(id, btn) {
   }
 }
 
-// ═══════════════════════════════════════════════
-// EFECTO COUNT-UP (SUBIDA DE NÚMEROS) EN KPIS
-// ═══════════════════════════════════════════════
 export function animarContadorKpi(el, durationMs) {
   if (!el) return;
   if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
@@ -245,9 +234,6 @@ export function animarKpisDashboard() {
   });
 }
 
-// ═══════════════════════════════════════════════
-// FOCUS TRAP PARA MODALES
-// ═══════════════════════════════════════════════
 let _modalKeydownListener = null;
 
 export function _setupModalFocusTrap(modal, onEscapeCallback) {
@@ -299,9 +285,6 @@ export function _cleanupModalFocusTrap() {
   }
 }
 
-// ═══════════════════════════════════════════════
-// CHAT SIDEBAR & RESIZER
-// ═══════════════════════════════════════════════
 export function toggleChatContextSidebarDev() {
   const chat = document.querySelector('#centro-chat .jd-chat');
   if (!chat) return;
@@ -402,9 +385,6 @@ export function initChatListResizerDev() {
   });
 }
 
-// ═══════════════════════════════════════════════
-// DRAWER MÓVIL ACCESIBLE (SCRUM-411) & COLAPSO SIDEBAR
-// ═══════════════════════════════════════════════
 export function _syncDevDrawerAria(isOpen) {
   const toggleBtn = document.querySelector('.mobile-menu-toggle');
   if (!toggleBtn) return;
@@ -459,9 +439,6 @@ export function toggleSidebarCollapse() {
   }
 }
 
-// ═══════════════════════════════════════════════
-// MENÚ DESPLEGABLE DE USUARIO (NAVBAR / TOPBAR)
-// ═══════════════════════════════════════════════
 export function toggleUserMenu(e) {
   if (e) e.stopPropagation();
   const menu = document.getElementById('userDropdownMenu');
@@ -546,9 +523,6 @@ window.toggleUserMenu = toggleUserMenu;
 window.closeUserMenu = closeUserMenu;
 window.cerrarSesionConSpinner = cerrarSesionConSpinner;
 
-// ═══════════════════════════════════════════════
-// INICIALIZACIÓN UI CORE
-// ═══════════════════════════════════════════════
 export function initUiCore() {
   // Tema inicial y sincronización con preferencia del sistema
   actualizarBotonTemaDev(devTemaActual());

@@ -1,8 +1,3 @@
-/**
- * JobDevs — Modales de Dashboard: Core compartido
- * Utilidades HTML/CSRF/fetch, toasts, modal de confirmación, modal base y onReady.
- */
-
 export function onReady(fn) {
   if (document.readyState === 'loading') {
     document.addEventListener('DOMContentLoaded', fn, { once: true });
@@ -73,9 +68,7 @@ export function mostrarToast(mensaje, esError) {
   }, 4000);
 }
 
-// ─────────────────────────────────────────────────────────────
 // Modal Personalizado de Confirmación In-Situ (Reemplaza window.confirm)
-// ─────────────────────────────────────────────────────────────
 let confirmEl = null;
 let activeConfirmCleanup = null;
 
@@ -199,9 +192,7 @@ export function confirmarAccion(opciones) {
   });
 }
 
-// ─────────────────────────────────────────────────────────────
 // Modal Base Manager
-// ─────────────────────────────────────────────────────────────
 let modalEl = null;
 let lastFocusEl = null;
 

@@ -1,9 +1,3 @@
-/**
- * JobDevs - Toggle reactivo de Favoritos con Fetch API (SCRUM-192)
- * Permite guardar y remover proyectos de favoritos al instante, sin recarga ni saltos.
- * Soporta actualización optimista (0ms), desmarcado reactivo y sincronización en tiempo real
- * entre el catálogo/explorar y la sección de Favoritos del Dashboard.
- */
 (function() {
     'use strict';
 
