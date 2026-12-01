@@ -54,6 +54,10 @@ playwright-report/
 
 # ===== User Media (montado via volumen) =====
 media/
+private_media/
+backups/
+*.dump
+*.dump.sha256
 
 # ===== Editores e IDEs =====
 .vscode/

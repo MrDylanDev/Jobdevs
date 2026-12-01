@@ -1,0 +1,29 @@
+# ============================================================
+# JobDevs - Overlay Docker Compose para Producción con TLS (H-02)
+# Uso:
+#   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
+# Requiere certificados válidos en ./docker/nginx/certs/{fullchain.pem,privkey.pem}
+# ============================================================
+
+services:
+  web:
+    environment:
+      - DJANGO_DEBUG=False
+      - DJANGO_SECURE_SSL_REDIRECT=True
+      - DJANGO_SECURE_PROXY_SSL_HEADER=True
+      - DJANGO_SECURE_HSTS_SECONDS=31536000
+      - DJANGO_SECURE_HSTS_INCLUDE_SUBDOMAINS=True
+      - DJANGO_SECURE_HSTS_PRELOAD=${DJANGO_SECURE_HSTS_PRELOAD:-False}
+      - DJANGO_SESSION_COOKIE_SECURE=True
+      - DJANGO_CSRF_COOKIE_SECURE=True
+      - DJANGO_CSRF_TRUSTED_ORIGINS=${DJANGO_CSRF_TRUSTED_ORIGINS:?Debe configurar DJANGO_CSRF_TRUSTED_ORIGINS con origen https://}
+
+  nginx:
+    ports:
+      - "443:443"
+    # En producción definir NGINX_HTTP_PORT=80:80 en .env para exponer la redirección 80->443
+    volumes:
+      - ./docker/nginx/nginx.tls.conf:/etc/nginx/conf.d/default.conf:ro
+      - ./docker/nginx/certs:/etc/nginx/certs:ro
+      - static_files:/app/staticfiles:ro
+      - media_files:/app/media:ro
