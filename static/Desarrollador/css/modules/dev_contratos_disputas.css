@@ -577,12 +577,6 @@
   }
 }
 
-/* CENTRO DE MENSAJES (#centro-chat) — heredado de dashboard.css */
-
-/*
-   CENTRO DE MEDIACIÓN Y DISPUTAS (#disputas)
-   Estilo Linear/Stripe integrado en el panel del desarrollador
-*/
 #disputas .page-subtitle {
   color: var(--text-muted);
 }

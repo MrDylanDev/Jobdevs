@@ -4,7 +4,7 @@
   --corp-surface-alt:    #f4f6f8;
   --corp-border:         #d8dee4;
   --corp-border-subtle:  #e5e9ee;
-  
+
   --corp-slate-900:      #0f172a;
   --corp-slate-800:      #1f2328;
   --corp-slate-700:      #32383f;
@@ -73,11 +73,6 @@
   --corp-shadow-pop: 0 20px 25px -5px rgba(11, 15, 12, 0.12), 0 8px 10px -6px rgba(11, 15, 12, 0.06);
 }
 
-/*
-   TEMA OSCURO CORPORATIVO (Dark Mode - Idéntico a la Landing)
-   Se activa con [data-theme="dark"] en <html>.
-   Negro puro OLED #000000, tarjetas #0a0a0a y bordes #1a1a1a.
-*/
 [data-theme="dark"] {
   color-scheme: dark;
 
@@ -86,7 +81,7 @@
   --corp-surface-alt:    #0f0f0f;
   --corp-border:         rgba(255, 255, 255, 0.1);
   --corp-border-subtle:  rgba(255, 255, 255, 0.08);
-  
+
   --corp-slate-900:      #ffffff;
   --corp-slate-800:      #e4e4e7;
   --corp-slate-700:      #d4d4d8;
@@ -189,7 +184,6 @@ button {
   vertical-align: middle;
 }
 
-/* SIDEBAR CORPORATIVO (base y colapsado heredados de dashboard.css) */
 .sidebar {
   background: var(--corp-sidebar-bg);
   position: relative;
@@ -1048,15 +1042,6 @@ h1.page-title {
   box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(22, 163, 74, 0.14);
 }
 
-/*
-   SAAS OVERDRIVE LAYER (Linear / Vercel / Stripe Caliber)
-   1. Tipografía Display ('Inter Tight') + Técnica ('JetBrains Mono')
-   2. Atmósfera Arquitectónica (Grid Técnico + Lavado Radial Esmeralda)
-   3. Topbar Frosted Glass + Indicador Activo de Navegación
-   4. (reservado)
-   5. Native View Transitions API
-*/
-
 ::selection {
   background: rgba(22, 163, 74, 0.22);
   color: var(--corp-slate-900);
@@ -1196,12 +1181,6 @@ h1.page-title {
   animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-/*
-   PRO SURFACE SYSTEM (Linear / Stripe style)
-   KPIs as one continuous metrics strip with hairline dividers
-   No icon tiles, no filler copy, no nested boxes
-   Flat rows for lists; instant, quiet hover (no lift, no glow)
-*/
 .kpi-card-corp,
 .offer-card-corp,
 .dev-card-corp,
@@ -1451,10 +1430,6 @@ h1.page-title {
   font-family: inherit;
 }
 
-/*
-   PREFERS-REDUCED-MOTION CONSOLIDADO (Empresa)
-   Complementa las reglas base compartidas de dashboard.css.
-*/
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -182,7 +182,6 @@ export function initLandingAnimations() {
     }, { passive: true });
   }
 
-  /* HERO REEL — frame cycler */
   let heroVisible = true;
   let tickZoomId = null;
   let tickZoom = null;
@@ -300,10 +299,8 @@ export function initLandingAnimations() {
     }
   }, { passive: true });
 
-  /* STORIES CAROUSEL — drag/snap */
   new StoriesCarousel(document.getElementById('storyTrack'), { interval: 4500 });
 
-  /* HEADLINE CHAR REVEAL (triggers after 400ms) */
   setTimeout(function () {
     const heroContent = document.querySelector('.hero-content');
     if (heroContent) heroContent.classList.add('in-view');

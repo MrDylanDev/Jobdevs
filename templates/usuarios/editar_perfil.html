@@ -32,7 +32,7 @@
 
   <!-- Main Wrapper -->
   <div class="main-wrapper">
-    
+
     <header class="top-header">
       <div class="top-header-title">
         Ajustes
@@ -41,9 +41,9 @@
     </header>
 
     <main class="main-content" style="display:flex; justify-content:center; align-items:flex-start;">
-      
+
       <div class="profile-wrapper">
-        
+
         <div class="page-header">
           <div>
             <div class="page-title">Personaliza tu Perfil</div>
@@ -54,7 +54,7 @@
         <div class="card">
           <form method="post" enctype="multipart/form-data" style="display: flex; flex-direction: column; gap: 20px;">
             {% csrf_token %}
-            
+
             {% for field in form %}
               <div class="form-group">
                   <label for="{{ field.id_for_label }}">
@@ -62,13 +62,13 @@
                       {% if field.name == 'foto_perfil' %}<i style="margin-right:6px; color:var(--text-muted)" data-lucide="camera"></i>{% endif %}
                       {{ field.label }}
                   </label>
-                  
+
                   {{ field }}
-                  
+
                   {% if field.help_text %}
                       <div class="help-text">{{ field.help_text }}</div>
                   {% endif %}
-                  
+
                   {% for error in field.errors %}
                       <p class="error-msg"><i data-lucide="alert-circle"></i> {{ error }}</p>
                   {% endfor %}

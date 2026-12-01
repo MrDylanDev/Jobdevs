@@ -157,8 +157,6 @@ body.is-chat-active #centro-chat.activa,
   display: none !important;
 }
 
-/* ---------- Lista de conversaciones ---------- */
-
 .jd-chat-list {
   display: flex;
   flex-direction: column;
@@ -330,8 +328,6 @@ body.is-chat-active #centro-chat.activa,
   font-size: 24px;
   opacity: 0.35;
 }
-
-/* ---------- Panel de conversación ---------- */
 
 .jd-chat-panel {
   display: flex;
@@ -611,8 +607,6 @@ body.is-chat-active #centro-chat.activa,
   color: var(--text-muted);
 }
 
-/* ---------- Scrollbars ---------- */
-
 .jd-chat-items::-webkit-scrollbar,
 .jd-chat-messages::-webkit-scrollbar {
   width: 8px;
@@ -628,8 +622,6 @@ body.is-chat-active #centro-chat.activa,
 .jd-chat-messages::-webkit-scrollbar-track {
   background: transparent;
 }
-
-/* ---------- Responsive ---------- */
 
 @media (max-width: 900px) {
   #centro-chat.activa {
@@ -670,8 +662,6 @@ body.is-chat-active #centro-chat.activa,
     max-width: 85%;
   }
 }
-
-/* LIGHT MODE ([data-theme="light"]) */
 
 [data-theme="light"] .jd-chat {
   background: #ffffff;

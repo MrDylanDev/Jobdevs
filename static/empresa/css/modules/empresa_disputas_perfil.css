@@ -414,10 +414,9 @@
   .linkedin-info-grid {
     grid-template-columns: 1fr;
   }
-  
+
 }
 
-/* === Verification Page (verificacion.html) === */
 .verif-main {
   max-width: 880px;
   margin: 0 auto;
@@ -598,10 +597,6 @@
   font-variant-numeric: tabular-nums;
 }
 
-/*
-   MEDIACIÓN Y DISPUTAS (#disputas y vistas compartidas)
-   Bloque consolidado con estética rectangular sobria (sin óvalos).
-*/
 .disputas-filtros {
   display: flex;
   flex-wrap: wrap;

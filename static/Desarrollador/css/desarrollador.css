@@ -20,7 +20,6 @@
   --radius-sm:      6px;
 }
 
-/* ---- Tema Claro (overrides propios sobre dashboard.css [data-theme="light"]) ---- */
 [data-theme="light"] {
   --bg-card-hover:  #f0f4f1;
   --card-dark-bg:   #f4f6f5;
@@ -99,7 +98,6 @@
   html { transition: background-color 0.3s ease, color 0.3s ease; }
 }
 
-/* SELECTOR DE TEMA CLARO / OSCURO (1:1 con la landing) */
 .header-actions {
   display: flex;
   align-items: center;
@@ -192,7 +190,6 @@
 [data-theme="dark"] .theme-toggle:hover[aria-pressed="false"] .theme-toggle-icon--dark,
 [data-theme="dark"] .theme-toggle:hover[aria-pressed="true"] .theme-toggle-icon--light { opacity: 1; }
 
-/* BASE OVERRIDE (reset, ::selection, texturas y shell en dashboard.css) */
 html, body {
   background-color: var(--bg);
   color: var(--fg);
@@ -226,7 +223,6 @@ html, body {
   margin-bottom: 6px;
 }
 
-/* TOPBAR FLOATING OVERRIDE (base heredada de dashboard.css) */
 /* Top header flotante en la esquina superior derecha (Estilo Empresa: solo notificaciones y perfil) */
 .top-header {
   position: absolute;
@@ -526,12 +522,10 @@ body.is-chat-active .contrato-popup-overlay {
   font-family: var(--font-mono);
 }
 
-/* MAIN CONTENT AREA (page-header, metrics-grid y labels en dashboard.css) */
 .main-content {
   padding: 24px 28px;
 }
 
-/* CARDS, TABLES, ALERTS, BADGES & BUTTONS (base heredada de dashboard.css) */
 /* Details and Accordions */
 details {
   background: var(--bg-card);

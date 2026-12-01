@@ -1,6 +1,6 @@
 /**
  * JobDevs - Módulo de Tiempo Real y Experiencia Avanzada de Chat [FEAT][CHAT-01]
- * 
+ *
  * Características:
  * - Auto-scroll inteligente y fluido hacia el último mensaje.
  * - Soporte para carga asíncrona de imágenes e hidratación reactiva del scroll.
@@ -426,7 +426,7 @@
 
           const clientMsgId = 'msg-' + Date.now() + '-' + Math.random().toString(36).substr(2, 7);
           const bubble = this.renderOptimisticMessage(texto, clientMsgId);
-          
+
           const timeoutId = setTimeout(() => {
             this.markMessageFailed(clientMsgId, 'Tiempo de espera agotado');
           }, 12000);
@@ -525,7 +525,7 @@
       if (!bubble || bubble.dataset.hasPreviews === 'true') return;
 
       const text = bubble.innerText || bubble.textContent || '';
-      
+
       // 1. Patrón para repositorios GitHub: https://github.com/owner/repo
       const ghPattern = /https?:\/\/(?:www\.)?github\.com\/([a-zA-Z0-9_\-\.]+)\/([a-zA-Z0-9_\-\.]+)(?:\/[^\s<>"']*)?/i;
       const ghMatch = text.match(ghPattern);

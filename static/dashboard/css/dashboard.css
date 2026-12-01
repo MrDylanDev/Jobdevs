@@ -83,7 +83,6 @@
   --shadow-card-hover:  0 6px 20px rgba(0, 0, 0, 0.65);
 }
 
-/* ---- Tema Claro Compartido ([data-theme="light"]) ---- */
 [data-theme="light"] {
   color-scheme: light;
 
@@ -164,7 +163,6 @@
   --shadow-card-hover:  0 6px 20px rgba(0, 0, 0, 0.08);
 }
 
-/* ---- Reset & Base ---- */
 ::selection {
   background: var(--accent);
   color: #000000;
@@ -175,7 +173,6 @@
   box-sizing: border-box;
 }
 
-/* ---- Texturas Cyber Compartidas (Admin / Desarrollador) ---- */
 .grain {
   position: fixed;
   inset: -10%;
@@ -848,7 +845,6 @@ ul { list-style: none; }
   margin: 4px 6px;
 }
 
-/* THEME TOGGLE MORPH (Sol / Luna compartido) */
 .theme-toggle-morph {
   --morph-bg: var(--sidebar-bg);
   --morph-fg: var(--fg-dim);
@@ -1052,7 +1048,6 @@ ul { list-style: none; }
 .mc-value { font-size: 28px; font-weight: 700; color: var(--text-primary); line-height: 1; }
 .mc-sub { font-size: 12px; color: var(--text-muted); margin-top: 5px; }
 
-/* ---- Lucide Icons Base Compartido ---- */
 .lucide,
 svg.lucide {
   display: inline-block;
@@ -1620,7 +1615,6 @@ svg.lucide {
   background: linear-gradient(90deg, var(--success), #22c55e);
 }
 
-/* ---- Tema Claro Semántico (SCRUM-455 — tokens definidos al inicio) ---- */
 [data-theme="light"] .sidebar {
   background: var(--sidebar-bg);
   border-right: 0;
@@ -1780,7 +1774,6 @@ svg.lucide {
   box-shadow: var(--shadow-lg);
 }
 
-/* ---- Empty States Accionables (SCRUM-401) ---- */
 .empty-state-actionable {
   display: flex;
   flex-direction: column;
@@ -1790,7 +1783,6 @@ svg.lucide {
   gap: 6px;
 }
 
-/* ---- Drawer Móvil Accesible (SCRUM-411) ---- */
 .mobile-menu-toggle {
   display: none;
   align-items: center;
@@ -2127,7 +2119,6 @@ svg.lucide {
   animation: heartPop 0.35s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards !important;
 }
 
-/* OVERLAY DE SPINNER AL CERRAR SESIÓN (Compartido por los 3 roles) */
 .logout-spinner-overlay {
   position: fixed;
   inset: 0;
@@ -2205,7 +2196,6 @@ svg.lucide {
   }
 }
 
-/* PREFERS-REDUCED-MOTION CONSOLIDADO (Compartido por los 3 roles) */
 @media (prefers-reduced-motion: reduce) {
   .sidebar,
   .user-chip-chevron,

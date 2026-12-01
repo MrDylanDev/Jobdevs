@@ -540,7 +540,6 @@ section[id] { scroll-margin-top: 80px; }
 }
 .carousel-btn:hover { border-color: var(--accent); background: var(--accent); color: var(--on-accent); }
 
-/* FOOTER */
 .foot-tech { position: relative; overflow: hidden; border-top: 1px solid var(--gray-border-strong); background: var(--bg); padding: 80px 5% 40px; }
 .foot-grid { position: relative; z-index: 1; max-width: 1200px; margin: 0 auto; display: grid; grid-template-columns: 2fr 1fr 1fr 1fr; gap: 60px; }
 .foot-brand {

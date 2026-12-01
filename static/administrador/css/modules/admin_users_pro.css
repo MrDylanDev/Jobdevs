@@ -1,4 +1,4 @@
-/* CHAT CENTRAL AMPLIADO (base compartida en dashboard.css; ajustes móviles de Admin) */
+
 @media (max-width: 768px) {
   #chatSection.active {
     height: auto !important;
