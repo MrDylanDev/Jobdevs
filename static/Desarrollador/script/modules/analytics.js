@@ -169,7 +169,7 @@ function renderChart(mode) {
   // Trazos de curva y área
   const d = buildSmoothPath(coords);
   const isGold = metric === 'calificacion';
-  linePath.setAttribute('stroke', isGold ? '#f59e0b' : '#00e676');
+  linePath.setAttribute('stroke', isGold ? '#b45309' : '#16a34a');
   linePath.setAttribute('filter', isGold ? 'url(#goldGlow)' : 'url(#neonGlow)');
   areaPath.setAttribute('fill', isGold ? 'url(#goldAreaGradient)' : 'url(#neonAreaGradient)');
   linePath.setAttribute('d', d);
@@ -193,7 +193,7 @@ function renderChart(mode) {
     c.setAttribute('cy', pt.y.toFixed(2));
     c.setAttribute('r', pt.valor > 0 ? '4.5' : '3');
     c.setAttribute('class', 'chart-data-dot');
-    c.setAttribute('stroke', isGold ? '#f59e0b' : '#00e676');
+    c.setAttribute('stroke', isGold ? '#b45309' : '#16a34a');
     const ariaVal = metric === 'calificacion'
       ? (pt.valor > 0 ? Number(pt.valor).toFixed(1) + ' estrellas' : 'sin valoraciones')
       : String(pt.valor) + ' ' + labelText;

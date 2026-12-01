@@ -158,7 +158,7 @@
                     {% for dev in ranking_talento %}
                       <tr>
                         <td>{{ dev.0 }}</td>
-                        <td class="rating-cell rating-cell--top">★ {{ dev.2 }}</td>
+                        <td class="rating-cell rating-cell--top">{% if dev.4 %}Bayes: {{ dev.4.reputacion }} · Simple: ★ {{ dev.4.promedio_simple|floatformat:2 }} ({{ dev.4.cantidad }}){% else %}★ {{ dev.2 }}{% endif %}</td>
                       </tr>
                     {% empty %}
                       <tr><td colspan="2" style="text-align:center;color:var(--text-muted);">Sin datos</td></tr>
@@ -173,7 +173,7 @@
                     {% for dev in ranking_bajo %}
                       <tr>
                         <td>{{ dev.0 }}</td>
-                        <td class="rating-cell rating-cell--danger">★ {{ dev.2 }}</td>
+                        <td class="rating-cell rating-cell--danger">{% if dev.4 %}Bayes: {{ dev.4.reputacion }} · Simple: ★ {{ dev.4.promedio_simple|floatformat:2 }} ({{ dev.4.cantidad }}){% else %}★ {{ dev.2 }}{% endif %}</td>
                       </tr>
                     {% empty %}
                       <tr><td colspan="2" style="text-align:center;color:var(--text-muted);">Sin alertas</td></tr>
@@ -195,7 +195,7 @@
                     {% for emp in ranking_empresas %}
                       <tr>
                         <td>{{ emp.1|default:emp.0 }}</td>
-                        <td class="rating-cell rating-cell--info">★ {{ emp.2 }}</td>
+                        <td class="rating-cell rating-cell--info">{% if emp.5 %}Bayes: {{ emp.5.reputacion }} · Simple: ★ {{ emp.5.promedio_simple|floatformat:2 }} ({{ emp.5.cantidad }}){% else %}★ {{ emp.2 }}{% endif %}</td>
                         <td style="text-align:right;">
                           <button type="button" class="btn btn-secondary btn-sm"
                                   data-chat-open data-receptor="{{ emp.4 }}" data-proyecto="0"
@@ -215,7 +215,7 @@
                     {% for emp in ranking_empresas_bajo %}
                       <tr>
                         <td>{{ emp.1|default:emp.0 }}</td>
-                        <td class="rating-cell rating-cell--warning">★ {{ emp.2 }}</td>
+                        <td class="rating-cell rating-cell--warning">{% if emp.5 %}Bayes: {{ emp.5.reputacion }} · Simple: ★ {{ emp.5.promedio_simple|floatformat:2 }} ({{ emp.5.cantidad }}){% else %}★ {{ emp.2 }}{% endif %}</td>
                         <td style="text-align:right;">
                           <button type="button" class="btn btn-secondary btn-sm rating-cell--warning"
                                   data-chat-open data-receptor="{{ emp.4 }}" data-proyecto="0"

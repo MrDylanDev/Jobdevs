@@ -738,7 +738,7 @@ body.is-chat-active #centro-chat.activa,
 }
 
 [data-theme="light"] .jd-chat-item.active .jd-chat-avatar {
-  background: #e6faf0 !important;
+  background: var(--success-light, #e6faf0) !important;
   border-color: rgba(0, 113, 63, 0.35) !important;
   color: #00713f !important;
 }

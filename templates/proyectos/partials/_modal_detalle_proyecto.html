@@ -12,9 +12,7 @@
       {% if proyecto.empresa.verificada %}
         <span class="jdp-verified"><i data-lucide="badge-check"></i> {{ proyecto.empresa.badge|default:"Verificada" }}</span>
       {% endif %}
-      {% if proyecto.empresa.calificacion > 0 %}
-        <span class="jdp-rating"><i data-lucide="star"></i> {{ proyecto.empresa.calificacion|stringformat:".1f" }}</span>
-      {% endif %}
+      {% include 'proyectos/partials/_reputacion_transparente.html' with metricas=proyecto.empresa.metricas_reputacion cohorte='empresas' only %}
       {% if proyecto.modalidad %}
         <span class="jdp-modality">
           {% if proyecto.modalidad == 'remoto' %}
@@ -114,10 +112,11 @@
         </div>
         <div class="jdp-team">
           {% for c in proyecto.contrataciones %}
-            <span class="jdp-chip">
+            <div class="jdp-chip">
               <i data-lucide="code-2"></i> {{ c.desarrollador|default:c.username }}
               <span class="jdp-list-state">{{ c.estado_label }}</span>
-            </span>
+              {% include 'proyectos/partials/_reputacion_transparente.html' with metricas=c.metricas_reputacion cohorte='desarrolladores' only %}
+            </div>
           {% endfor %}
         </div>
       </section>

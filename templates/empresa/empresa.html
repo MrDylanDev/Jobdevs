@@ -58,7 +58,7 @@
         <span>{% trans "Dashboard" %}</span>
         <span class="nav-badge" data-notif-badge{% if notificaciones_pendientes_count == 0 %} hidden{% endif %}>{{ notificaciones_pendientes_count }}</span>
       </button>
-      <button class="nav-item" data-call="switchTab" data-arg-0="centro-chat" data-arg-1="$el" title="{% trans "Mensajes" %}">
+      <button class="nav-item" data-mensajes-sse data-call="switchTab" data-arg-0="centro-chat" data-arg-1="$el" title="{% trans "Mensajes" %}">
         <i data-lucide="message-square"></i>
         <span>{% trans "Mensajes" %}</span>
         {% if mensajes_no_leidos > 0 %}

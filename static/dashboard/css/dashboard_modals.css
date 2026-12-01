@@ -97,8 +97,8 @@
 }
 
 [data-theme="light"] .jdm-sign-callout {
-  background: var(--accent-light);
-  border-color: rgba(0, 113, 63, 0.3);
+  background: var(--success-light, #e6faf0) !important;
+  border-color: rgba(0, 113, 63, 0.3) !important;
 }
 
 [data-theme="light"] .jdm-sign-callout strong {
@@ -116,9 +116,9 @@
 }
 
 [data-theme="light"] .jdm-close:hover {
-  border-color: var(--accent);
-  color: var(--accent);
-  background: var(--accent-light);
+  border-color: #00713f !important;
+  color: #00713f !important;
+  background: var(--success-light, #e6faf0) !important;
 }
 
 [data-theme="light"] .jdm-progress-header {
@@ -161,10 +161,10 @@
 }
 
 [data-theme="light"] .jdm-advance-feedback {
-  background: transparent;
-  border: none;
-  border-left: 2px solid var(--warning);
-  color: #b45309;
+  background: transparent !important;
+  border: none !important;
+  border-left: 2px solid var(--warning, #b45309) !important;
+  color: #b45309 !important;
 }
 
 [data-theme="light"] .jdm-advance-attachment {
@@ -236,8 +236,8 @@
   background: var(--surface-base);
   border: 1px solid var(--border);
   border-radius: 14px;
-  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(0, 230, 118, 0.15);
-  color: var(--fg);
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.9), 0 0 0 1px rgba(22, 163, 74, 0.15);
+  color: #ededed;
   animation: jdmSlideUp 0.24s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
@@ -273,7 +273,7 @@
   font-weight: 600;
   letter-spacing: 0.1em;
   text-transform: uppercase;
-  color: var(--accent);
+  color: var(--accent, #16a34a);
   margin-bottom: 4px;
   display: flex;
   align-items: center;
@@ -376,9 +376,9 @@
 
 .jdm-error {
   padding: 18px;
-  border: 1px solid rgba(239, 68, 68, 0.4);
-  background: rgba(239, 68, 68, 0.08);
-  color: #fca5a5;
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.4);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.08);
+  color: var(--danger, #dc2626);
   font-size: 13px;
   border-radius: 4px;
   margin-bottom: 16px;
@@ -417,27 +417,27 @@
 }
 
 .jdm-badge-success {
-  background: rgba(16, 185, 129, 0.12);
-  color: #34d399;
-  border: 1px solid rgba(16, 185, 129, 0.3);
+  background: rgba(var(--success-rgb, 22, 163, 74), 0.12);
+  color: var(--success, #22c55e);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.3);
 }
 
 .jdm-badge-warning {
-  background: rgba(245, 158, 11, 0.12);
-  color: #fbbf24;
-  border: 1px solid rgba(245, 158, 11, 0.35);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.12);
+  color: #b45309;
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.35);
 }
 
 .jdm-badge-danger {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.35);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.12);
+  color: var(--danger, #dc2626);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.35);
 }
 
 .jdm-badge-info {
-  background: rgba(59, 130, 246, 0.12);
-  color: #60a5fa;
-  border: 1px solid rgba(59, 130, 246, 0.35);
+  background: rgba(var(--info-rgb, 148, 163, 184), 0.12);
+  color: var(--info, #94a3b8);
+  border: 1px solid rgba(var(--info-rgb, 148, 163, 184), 0.35);
 }
 
 .jdm-badge-gray {
@@ -491,13 +491,13 @@
 }
 
 .jdm-btn-danger {
-  background: rgba(239, 68, 68, 0.12);
-  color: #f87171;
-  border-color: rgba(239, 68, 68, 0.35);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.12);
+  color: var(--danger, #dc2626);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.35);
 }
 
 .jdm-btn-danger:hover {
-  background: var(--danger);
+  background: #dc2626;
   color: #ffffff;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
 }
@@ -527,7 +527,7 @@
 }
 
 .jdm-form-label span.req {
-  color: var(--danger);
+  color: var(--danger, #dc2626);
   margin-left: 2px;
 }
 

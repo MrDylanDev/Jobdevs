@@ -80,7 +80,7 @@
               <div><dt>Verificación</dt><dd>{{ post.desarrollador.badge_info.label|default:"Sin verificar" }}</dd></div>
               <div><dt>Programa / ficha</dt><dd>{{ post.desarrollador.programa_formacion|default:"No informado" }}{% if post.desarrollador.ficha %} · {{ post.desarrollador.ficha }}{% endif %}</dd></div>
               <div><dt>Habilidades</dt><dd>{{ post.habilidades|default:"No informadas" }}</dd></div>
-              <div><dt>Reputación</dt><dd>★ {{ post.calificacion_promedio|default:"0.0" }} · {{ post.proyectos_completados }} completados</dd></div>
+              <div><dt>Reputación</dt><dd>{% if post.metricas_reputacion %}Bayes: {{ post.metricas_reputacion.reputacion }} · Simple: ★ {{ post.metricas_reputacion.promedio_simple|floatformat:2 }} ({{ post.metricas_reputacion.cantidad }}){% else %}★ {{ post.calificacion_promedio|default:"0.0" }}{% endif %} · {{ post.proyectos_completados }} completados</dd></div>
               <div><dt>Carta</dt><dd>{{ post.mensaje|default:"Sin carta" }}</dd></div>
               <div><dt>Estado</dt><dd>{{ post.estado }}</dd></div>
             </dl>

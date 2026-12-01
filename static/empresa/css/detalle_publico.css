@@ -24,7 +24,7 @@
   color: #94a3b8;
 }
 [data-theme="dark"] .public-perfil-back:hover {
-  color: #00e676;
+  color: var(--accent, #16a34a);
 }
 [data-theme="dark"] .linkedin-profile-card,
 [data-theme="dark"] .linkedin-content-card,

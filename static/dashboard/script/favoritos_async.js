@@ -58,8 +58,8 @@
 
         const el = icon || btn.querySelector('svg, i');
         if (el) {
-            el.style.color = esFavorito ? 'var(--danger, #ef4444)' : 'var(--text-muted, #8f8f8f)';
-            el.style.fill = esFavorito ? 'var(--danger, #ef4444)' : 'none';
+            el.style.color = esFavorito ? 'var(--danger, #dc2626)' : 'var(--text-muted, #8f8f8f)';
+            el.style.fill = esFavorito ? 'var(--danger, #dc2626)' : 'none';
             if (el.tagName && el.tagName.toLowerCase() === 'svg') {
                 el.setAttribute('fill', esFavorito ? 'currentColor' : 'none');
             }

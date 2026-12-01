@@ -71,7 +71,7 @@
     {% if disputa.estado == 'resuelta' %}
       <div class="card" style="border-left:4px solid var(--success);">
         <div class="card-header">
-          <div class="card-title" style="color:#166534;"><i style="margin-right:8px;" data-lucide="check-circle"></i>Resolución</div>
+          <div class="card-title" style="color:#00713f;"><i style="margin-right:8px;" data-lucide="check-circle"></i>Resolución</div>
         </div>
         {% if disputa.resolucion %}<p style="font-weight:600;margin-bottom:6px;">{{ disputa.get_resolucion_display }}</p>{% endif %}
         <p style="margin-bottom:6px;">{{ disputa.notas_resolucion|linebreaksbr }}</p>

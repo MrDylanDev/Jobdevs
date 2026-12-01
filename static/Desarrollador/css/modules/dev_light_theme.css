@@ -292,7 +292,7 @@ html[data-theme="light"],
 .protocolo-banner-head i {
   width: 14px;
   height: 14px;
-  color: #f87171;
+  color: var(--danger, #dc2626);
 }
 .disputas-protocolo-banner p {
   font-size: 12.5px;
@@ -428,9 +428,9 @@ html[data-theme="light"],
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  color: #f87171;
-  border: 1px solid rgba(239, 68, 68, 0.25);
-  background: rgba(239, 68, 68, 0.06);
+  color: var(--danger, #dc2626);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.25);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.06);
   border-radius: 6px;
 }
 .contract-badge-formalizado {
@@ -555,7 +555,7 @@ html[data-theme="light"],
   border-color: var(--border-hover) !important;
 }
 [data-theme="light"] .contract-card.needs-signature {
-  border-color: rgba(220, 38, 38, 0.45) !important;
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.45) !important;
   background: #fffdfd !important;
 }
 [data-theme="light"] .contract-title {
@@ -595,7 +595,7 @@ html[data-theme="light"],
 }
 [data-theme="light"] .contract-badge-negociacion {
   background: #fef2f2;
-  border-color: rgba(239, 68, 68, 0.3);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.3);
   color: var(--danger);
 }
 [data-theme="light"] .contract-badge-formalizado {
@@ -643,7 +643,7 @@ html[data-theme="light"],
   border: 1px solid #fef08a;
 }
 [data-theme="light"] .post-status-text {
-  color: #854d0e;
+  color: #b45309;
 }
 [data-theme="light"] .post-tag {
   background: var(--surface-hover);

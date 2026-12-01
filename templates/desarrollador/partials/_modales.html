@@ -319,7 +319,7 @@
                 <div style="margin-top:12px; padding-top:10px; border-top:1px dashed var(--border);">
                   <form action="{% url 'resolver_solicitud_cancelacion' sol.id %}" method="post" style="display:flex; gap:8px; flex-wrap:wrap;">
                     {% csrf_token %}
-                    <button type="submit" name="decision" value="aprobar" class="btn-cockpit primary" style="background:var(--cancel-danger, #ef4444); border-color:var(--cancel-danger, #ef4444); color:#fff;">
+                    <button type="submit" name="decision" value="aprobar" class="btn-cockpit primary" style="background:var(--cancel-danger, #dc2626); border-color:var(--cancel-danger, #dc2626); color:#fff;">
                       <i data-lucide="check"></i> Confirmar acuerdo y finalizar contrato
                     </button>
                     <button type="submit" name="decision" value="rechazar" class="btn-cockpit">
@@ -362,7 +362,7 @@
           </div>
 
           <div style="display:flex; justify-content:flex-end; gap:8px; margin-top:14px;">
-            <button type="submit" class="btn-cockpit" style="color:var(--cancel-danger, #ef4444); border-color:rgba(239, 68, 68, 0.4);">
+            <button type="submit" class="btn-cockpit" style="color:var(--cancel-danger, #dc2626); border-color:rgba(var(--danger-rgb, 220, 38, 38), 0.4);">
               <i data-lucide="handshake"></i> Proponer acuerdo a la empresa
             </button>
           </div>

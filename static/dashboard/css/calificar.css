@@ -20,5 +20,5 @@
 .star-rating label:hover,
 .star-rating label:hover ~ label,
 .star-rating input:checked ~ label {
-  color: #f59e0b;
+  color: var(--warning, #b45309);
 }

@@ -8,9 +8,9 @@
   --cancel-fg: #ededed;
   --cancel-fg-dim: #94a3b8;
   --cancel-muted: #94a3b8;
-  --cancel-accent: #00e676;
-  --cancel-danger: #ff1744;
-  --cancel-warning: #ffab00;
+  --cancel-accent: #16a34a;
+  --cancel-danger: #dc2626;
+  --cancel-warning: #b45309;
 }
 
 [data-theme="light"],
@@ -26,7 +26,7 @@ body.theme-light {
   --cancel-muted: #64748b;
   --cancel-accent: #00713f;
   --cancel-danger: #dc2626;
-  --cancel-warning: #d97706;
+  --cancel-warning: #b45309;
 }
 
 body {
@@ -224,15 +224,15 @@ body {
   font-size: 13px;
   font-weight: 600;
   color: var(--cancel-danger);
-  background: rgba(239, 68, 68, 0.08);
-  border: 1px solid rgba(239, 68, 68, 0.3);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.08);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.3);
   cursor: pointer;
   transition: all 0.15s ease;
   width: 100%;
 }
 
 .btn-cancel-propose:hover {
-  background: rgba(239, 68, 68, 0.16);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.16);
   border-color: var(--cancel-danger);
   color: #ffffff;
 }
@@ -270,21 +270,21 @@ body {
 }
 
 .badge-pendiente {
-  background: rgba(245, 158, 11, 0.1);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.1);
   color: var(--cancel-warning);
-  border: 1px solid rgba(245, 158, 11, 0.25);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.25);
 }
 
 .badge-aprobada {
-  background: rgba(0, 230, 118, 0.1);
+  background: rgba(22, 163, 74, 0.1);
   color: var(--cancel-accent);
-  border: 1px solid rgba(0, 230, 118, 0.25);
+  border: 1px solid rgba(22, 163, 74, 0.25);
 }
 
 .badge-rechazada {
-  background: rgba(239, 68, 68, 0.1);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.1);
   color: var(--cancel-danger);
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.25);
 }
 
 .request-meta-box {
@@ -355,8 +355,8 @@ body {
 .force-majeure-box {
   margin-top: 12px;
   padding: 10px 14px;
-  background: rgba(245, 158, 11, 0.05);
-  border: 1px dashed rgba(245, 158, 11, 0.25);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.05);
+  border: 1px dashed rgba(var(--warning-rgb, 180, 83, 9), 0.25);
   border-radius: 6px;
   font-size: 12px;
 }

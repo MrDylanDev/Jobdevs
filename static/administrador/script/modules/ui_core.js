@@ -113,9 +113,9 @@ export function adminNotify(msg, typeOrIsError) {
 
   const borderColors = {
     success: 'var(--accent, #16a34a)',
-    error: 'var(--danger, #ef4444)',
-    warning: 'var(--warning, #f59e0b)',
-    info: 'var(--info, #38bdf8)',
+    error: 'var(--danger, #dc2626)',
+    warning: 'var(--warning, #b45309)',
+    info: 'var(--info, var(--info, #94a3b8))',
   };
   const t = document.createElement('div');
   t.style.cssText =

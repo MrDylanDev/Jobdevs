@@ -31,6 +31,7 @@
           {% with badge=perfil.badge_info %}
             <span class="badge-verification-corp {{ perfil.estado_verificacion|default:'sin_verificar' }}"
                   data-testid="badge-empresa"
+                  title="{{ badge.label }}{% if perfil.es_verificada and perfil.fecha_verificacion %} · Verificada el {{ perfil.fecha_verificacion|date:'d/m/Y' }}{% endif %}"
                   style="background:transparent; border:0; padding:0; font-size:12px; font-weight:700; text-transform:uppercase; letter-spacing:0.04em;">
               <i data-lucide="{% if perfil.es_verificada %}check-circle-2{% elif perfil.estado_verificacion == 'rechazada' %}x-circle{% else %}alert-triangle{% endif %}"></i>
               <span>{{ badge.label }}</span>
@@ -213,6 +214,7 @@
             {% if promedio_reputacion >= 5 %}★{% else %}☆{% endif %}
           </div>
           <div class="rep-summary-sub">{% blocktrans with count=total_resenas count counter=total_resenas %}Promedio sobre 5.0 ({{ count }} reseña){% plural %}Promedio sobre 5.0 ({{ count }} reseñas){% endblocktrans %}</div>
+          {% if metricas_reputacion %}{% include 'proyectos/partials/_reputacion_transparente.html' with metricas=metricas_reputacion cohorte='empresas' %}{% endif %}
         </div>
 
         <div class="reviews-list-corp" {% if resenas %}data-testid="lista-resenas"{% endif %}>

@@ -60,7 +60,7 @@
         <span>Inicio</span>
         <span class="nav-badge" data-notif-badge{% if notificaciones_pendientes_count == 0 %} hidden{% endif %}>{{ notificaciones_pendientes_count }}</span>
       </button>
-      <button class="nav-item" data-call="verSeccion" data-arg-0="centro-chat" data-arg-1="$el">
+      <button class="nav-item" data-mensajes-sse data-call="verSeccion" data-arg-0="centro-chat" data-arg-1="$el">
         <i data-lucide="message-square"></i>
         <span>Mensajes</span>
         {% if mensajes_no_leidos > 0 %}
@@ -82,7 +82,7 @@
         <i data-lucide="file-signature"></i>
         <span>Contratos & Postulaciones</span>
         {% if contratos_pendientes_firma_count > 0 %}
-          <span class="nav-badge" style="background:rgba(0, 230, 118, 0.15); color:var(--accent);">{{ contratos_pendientes_firma_count }}</span>
+          <span class="nav-badge" style="background:rgba(22, 163, 74, 0.15); color:var(--accent);">{{ contratos_pendientes_firma_count }}</span>
         {% elif postulaciones_vigentes_count > 0 %}
           <span class="nav-badge" style="background:rgba(255, 255, 255, 0.08); color:var(--text-secondary);">{{ postulaciones_vigentes_count }}</span>
         {% endif %}

@@ -17,8 +17,8 @@
   margin-bottom: 20px;
 }
 .jd-alert-warning {
-  border-color: rgba(255, 171, 0, 0.35);
-  background: linear-gradient(90deg, rgba(255, 171, 0, 0.08), transparent 70%);
+  border-color: rgba(var(--warning-rgb, 180, 83, 9), 0.35);
+  background: linear-gradient(90deg, rgba(var(--warning-rgb, 180, 83, 9), 0.08), transparent 70%);
 }
 .jd-alert-main { display: flex; align-items: center; gap: 14px; }
 .jd-alert-icon { font-size: 22px; color: var(--warning); }
@@ -46,14 +46,14 @@
 }
 .jd-btn:hover { border-color: var(--accent); color: var(--accent-bright); background: rgba(var(--accent-rgb), 0.06); }
 .jd-btn-warning {
-  border-color: rgba(255, 171, 0, 0.45);
+  border-color: rgba(var(--warning-rgb, 180, 83, 9), 0.45);
   color: var(--warning);
-  background: rgba(255, 171, 0, 0.08);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.08);
 }
 .jd-btn-warning:hover {
   border-color: var(--warning);
-  color: #ffd166;
-  background: rgba(255, 171, 0, 0.14);
+  color: #b45309;
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.14);
 }
 
 /* ============================================================
@@ -589,9 +589,9 @@
 }
 .jd-inline-feedback[hidden] { display: none; }
 .jd-inline-feedback.is-error {
-  border-color: rgba(255, 23, 68, 0.35);
-  background: rgba(255, 23, 68, 0.08);
-  color: #ff8a9b;
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.35);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.08);
+  color: var(--danger, #dc2626);
 }
 
 .jd-link {
@@ -975,9 +975,9 @@
 }
 
 .status-icon.active {
-  background: rgba(16, 185, 129, 0.08);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  background: rgba(var(--success-rgb, 22, 163, 74), 0.08);
+  color: var(--success, #22c55e);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.2);
 }
 
 .status-icon.post {
@@ -987,15 +987,15 @@
 }
 
 .status-icon.done {
-  background: rgba(16, 185, 129, 0.08);
-  color: #10b981;
-  border: 1px solid rgba(16, 185, 129, 0.2);
+  background: rgba(var(--success-rgb, 22, 163, 74), 0.08);
+  color: var(--success, #22c55e);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.2);
 }
 
 .status-icon.rep {
-  background: rgba(255, 171, 0, 0.12);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.12);
   color: var(--warning);
-  border: 1px solid rgba(255, 171, 0, 0.3);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.3);
 }
 
 .status-info {
@@ -1348,27 +1348,27 @@
 }
 
 .badge-sena.verified {
-  background: rgba(16, 185, 129, 0.08);
-  border: 1px solid rgba(16, 185, 129, 0.2);
-  color: #34d399;
+  background: rgba(var(--success-rgb, 22, 163, 74), 0.08);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.2);
+  color: var(--success, #22c55e);
 }
 
 .badge-sena.verified i {
-  color: #34d399;
+  color: var(--success, #22c55e);
   width: 14px;
   height: 14px;
 }
 
 .badge-sena.pending {
-  background: rgba(255, 171, 0, 0.1);
-  border: 1px solid rgba(255, 171, 0, 0.3);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.1);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.3);
   color: var(--warning);
 }
 
 .badge-sena.unverified {
-  background: rgba(255, 23, 68, 0.1);
-  border: 1px solid rgba(255, 23, 68, 0.25);
-  color: #ff5252;
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.1);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.25);
+  color: var(--danger, #dc2626);
 }
 
 .badge-sena-num {
@@ -1797,14 +1797,14 @@
 }
 
 .badge-status.pendiente {
-  background: rgba(255, 171, 0, 0.12);
-  border: 1px solid rgba(255, 171, 0, 0.3);
+  background: rgba(var(--warning-rgb, 180, 83, 9), 0.12);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.3);
   color: var(--warning);
 }
 
 .badge-status.en_negociacion {
-  background: rgba(0, 176, 255, 0.12);
-  border: 1px solid rgba(0, 176, 255, 0.3);
+  background: rgba(var(--info-rgb, 148, 163, 184), 0.12);
+  border: 1px solid rgba(var(--info-rgb, 148, 163, 184), 0.3);
   color: var(--info);
 }
 
@@ -1815,8 +1815,8 @@
 }
 
 .badge-status.rechazada {
-  background: rgba(255, 23, 68, 0.12);
-  border: 1px solid rgba(255, 23, 68, 0.3);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.12);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.3);
   color: var(--danger);
 }
 

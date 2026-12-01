@@ -120,7 +120,7 @@
             <div style="font-size:18px; font-weight:700; color:var(--corp-slate-900);">{{ proyecto.titulo }}</div>
             <p style="color:var(--corp-slate-600); font-size:13.5px; margin-top:6px; line-height:1.5;">{{ proyecto.descripcion }}</p>
             <div style="margin-top:12px;">
-              <span class="badge" style="background:{% if proyecto.estado == 'en_desarrollo' %}#e6faf0{% elif proyecto.estado == 'finalizado' %}#e6faf0{% elif proyecto.estado == 'en_revision' %}#fef9c3{% else %}#f1f5f9{% endif %}; color:{% if proyecto.estado == 'en_desarrollo' or proyecto.estado == 'finalizado' %}#007c34{% elif proyecto.estado == 'en_revision' %}#a16207{% else %}#475569{% endif %}; border:1px solid {% if proyecto.estado == 'en_desarrollo' or proyecto.estado == 'finalizado' %}rgba(0,200,83,0.3){% elif proyecto.estado == 'en_revision' %}#fde047{% else %}#e2e8f0{% endif %}; font-weight:700; font-size:11.5px; padding:3px 10px; border-radius:12px;">
+              <span class="badge" style="background:{% if proyecto.estado == 'en_desarrollo' %}#e6faf0{% elif proyecto.estado == 'finalizado' %}#e6faf0{% elif proyecto.estado == 'en_revision' %}#fef9c3{% else %}#f1f5f9{% endif %}; color:{% if proyecto.estado == 'en_desarrollo' or proyecto.estado == 'finalizado' %}#00713f{% elif proyecto.estado == 'en_revision' %}#b45309{% else %}#475569{% endif %}; border:1px solid {% if proyecto.estado == 'en_desarrollo' or proyecto.estado == 'finalizado' %}rgba(var(--success-rgb, 22, 163, 74),0.3){% elif proyecto.estado == 'en_revision' %}#fde047{% else %}#e2e8f0{% endif %}; font-weight:700; font-size:11.5px; padding:3px 10px; border-radius:12px;">
                 {{ proyecto.get_estado_display|upper }}
               </span>
             </div>
@@ -128,7 +128,7 @@
 
           <!-- Panel de moderación Admin -->
           {% if request.user.rol == 'administrador' and proyecto.estado == 'finalizado' %}
-            <div style="background:#fffbeb; border:1px dashed #f59e0b; padding:16px 20px; border-radius:var(--corp-radius-md); min-width:220px;">
+            <div style="background:#fffbeb; border:1px dashed var(--warning, #b45309); padding:16px 20px; border-radius:var(--corp-radius-md); min-width:220px;">
               <div style="font-size:11px; color:#b45309; font-weight:700; text-transform:uppercase; letter-spacing:0.5px; margin-bottom:10px; display:flex; align-items:center; gap:6px;">
                 <i data-lucide="shield" style="width:14px; height:14px;"></i>
                 <span>Continuación Administrativa</span>
@@ -139,7 +139,7 @@
                     data-confirm="¿Crear un proyecto sucesor? El cierre y los contratos originales permanecerán intactos.">
                 {% csrf_token %}
                 <button type="submit"
-                  class="btn-corp-action secondary btn-sm" style="width:100%; justify-content:center; color:#b45309; border-color:#f59e0b;">
+                  class="btn-corp-action secondary btn-sm" style="width:100%; justify-content:center; color:#b45309; border-color:var(--warning, #b45309);">
                   <i data-lucide="rotate-ccw"></i>
                   <span>Crear proyecto sucesor</span>
                 </button>

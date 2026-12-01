@@ -35,14 +35,14 @@
   border: 1px solid;
 }
 .disp-notice-warning {
-  background: #fffbeb;
-  border-color: #fde68a;
-  color: #92400e;
+  background: var(--warning-light, #fffbeb);
+  border-color: rgba(var(--warning-rgb, 180, 83, 9), 0.35);
+  color: var(--warning, #92400e);
 }
 .disp-notice-success {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #166534;
+  background: var(--success-light, #f0fdf4);
+  border-color: rgba(var(--success-rgb, 22, 163, 74), 0.35);
+  color: var(--success, #00713f);
 }
 
 .disp-hint {
@@ -54,14 +54,14 @@
 .disp-counter {
   font-size: 12px;
   font-weight: 700;
-  color: #e11d48;
+  color: var(--danger, #dc2626);
   transition: color 0.2s ease;
 }
 .disp-counter.ok {
-  color: #166534;
+  color: #00713f;
 }
 .disp-required {
-  color: #e11d48;
+  color: var(--danger, #dc2626);
   font-weight: 700;
 }
 
@@ -96,7 +96,7 @@
 .disp-check:last-child { margin-bottom: 0; }
 .disp-check input {
   margin-top: 3px;
-  accent-color: #00c853;
+  accent-color: #16a34a;
   width: 17px;
   height: 17px;
   flex-shrink: 0;
@@ -126,7 +126,7 @@
   transition: all .15s ease;
 }
 .disp-proyecto-item:hover {
-  border-color: #00c853;
+  border-color: #16a34a;
   box-shadow: var(--corp-shadow-sm, 0 1px 3px rgba(0,0,0,0.06));
 }
 .disp-proyecto-item strong { display: block; font-size: 14.5px; color: var(--fg, var(--corp-slate-900, #0f172a)); }
@@ -134,9 +134,9 @@
 
 .disp-chat { max-height: 480px; overflow-y: auto; display: flex; flex-direction: column; gap: 12px; padding: 4px; }
 .disp-msg { padding: 12px 16px; border-radius: var(--corp-radius-md, 8px); border-left: 4px solid var(--corp-border, #e4e7e5); background: #f8fafc; }
-.disp-msg-empresa { border-left-color: #00c853; background: #f0fdf4; }
-.disp-msg-dev { border-left-color: #0284c7; background: #f0f9ff; }
-.disp-msg-admin { border-left-color: #7c3aed; background: #faf5ff; }
+.disp-msg-empresa { border-left-color: #16a34a; background: var(--success-light, #f0fdf4); }
+.disp-msg-dev { border-left-color: #64748b; background: #f1f5f9; }
+.disp-msg-admin { border-left-color: #b45309; background: var(--warning-light, #fffbeb); }
 .disp-msg-head { display: flex; justify-content: space-between; gap: 8px; font-size: 12px; margin-bottom: 4px; color: var(--corp-slate-500, #64748b); }
 .disp-msg-head strong { color: var(--corp-slate-900, #0f172a); }
 .disp-msg-body { font-size: 14px; color: var(--corp-slate-800, #1e293b); word-break: break-word; line-height: 1.5; }

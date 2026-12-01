@@ -289,16 +289,16 @@
 }
 
 [data-theme="dark"] #inicio #inicioLinePath {
-  stroke: var(--corp-brand-neon);
+  stroke: var(--corp-brand-accent);
 }
 
 [data-theme="dark"] #inicio .inicio-data-dot {
-  stroke: var(--corp-brand-neon);
+  stroke: var(--corp-brand-accent);
 }
 
 [data-theme="dark"] #inicio .inicio-data-dot:hover,
 [data-theme="dark"] #inicio .inicio-data-dot:focus {
-  fill: var(--corp-brand-neon);
+  fill: var(--corp-brand-accent);
 }
 
 /* Layout principal 65% / 35% con tarjetas cuadradas */
@@ -1924,7 +1924,7 @@ body .app-layout .main-content.is-chat-active {
 .corp-star-rating label:hover,
 .corp-star-rating label:hover ~ label,
 .corp-star-rating input:checked ~ label {
-  color: var(--warning);
+  color: var(--warning, #b45309);
 }
 
 .corp-star-rating label:hover {

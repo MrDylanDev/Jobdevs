@@ -6,7 +6,7 @@
 :root {
   /* ============================================================
      Paleta Idéntica a la Landing Page (JobDevs Tech Brand)
-     - Verde Principal Landing: #00e676 (rgb: 0, 230, 118) / #00c853
+     - Verde de marca: #16a34a (rgb: 22, 163, 74)
      - Blanco Puro: #ffffff (y #f7f8f7)
      - Neutros / Slate: #0b0f0c / #4b5563 / #5f6673
      - Bordes: #e4e7e5 (idéntico a index.css --border-dim)
@@ -29,20 +29,24 @@
 
   /* Verde Oficial de la Landing Page (modo claro: 6.1:1 sobre blanco, AA) */
   --corp-brand:          #00713f;
-  --corp-brand-neon:     #00e676;
+  --corp-brand-accent:     #16a34a;
   --corp-brand-hover:    #005c33;
   --corp-brand-light:    #e6faf0;
-  --corp-brand-subtle:   rgba(0, 230, 118, 0.12);
-  --corp-brand-glow:     rgba(0, 230, 118, 0.35);
+  --corp-brand-subtle:   rgba(22, 163, 74, 0.12);
+  --corp-brand-glow:     rgba(22, 163, 74, 0.35);
 
   --corp-success:        #00713f;
   --corp-success-light:  #e6faf0;
   --corp-warning:        #b45309;
   --corp-warning-light:  #fffbeb;
-  --corp-danger:         #b91c1c;
+  --success-rgb:         0, 113, 63;
+  --danger-rgb:          220, 38, 38;
+  --info-rgb:            100, 116, 139;
+  --warning-rgb:         180, 83, 9;
+  --corp-danger:         #dc2626;
   --corp-danger-light:   #fef2f2;
-  --corp-info:           #0369a1;
-  --corp-info-light:     #f0f9ff;
+  --corp-info:           #64748b;
+  --corp-info-light:     #f1f5f9;
   --corp-gold:           #b45309;
 
   /* Sidebar Blanco Corporativo */
@@ -107,7 +111,7 @@
 
   /* Verde Esmeralda SENA / JobDevs (alineado con Admin y Desarrollador) */
   --corp-brand:          #16a34a;
-  --corp-brand-neon:     #16a34a;
+  --corp-brand-accent:     #16a34a;
   --corp-brand-hover:    #15803d;
   --corp-brand-light:    rgba(22, 163, 74, 0.1);
   --corp-brand-subtle:   rgba(22, 163, 74, 0.15);
@@ -115,13 +119,17 @@
 
   --corp-success:        #16a34a;
   --corp-success-light:  rgba(22, 163, 74, 0.15);
-  --corp-warning:        #f59e0b;
-  --corp-warning-light:  rgba(245, 158, 11, 0.15);
-  --corp-danger:         #ef4444;
-  --corp-danger-light:   rgba(239, 68, 68, 0.15);
-  --corp-info:           #38bdf8;
-  --corp-info-light:     rgba(56, 189, 248, 0.15);
-  --corp-gold:           #fbbf24;
+  --corp-warning:        #b45309;
+  --corp-warning-light:  rgba(180, 83, 9, 0.15);
+  --success-rgb:         22, 163, 74;
+  --danger-rgb:          220, 38, 38;
+  --info-rgb:            148, 163, 184;
+  --warning-rgb:         180, 83, 9;
+  --corp-danger:         #dc2626;
+  --corp-danger-light:   rgba(220, 38, 38, 0.15);
+  --corp-info:           #94a3b8;
+  --corp-info-light:     rgba(148, 163, 184, 0.15);
+  --corp-gold:           #b45309;
 
   /* Sidebar Gris Carbón Neutro */
   --corp-sidebar-bg:     #0f0f0f;
@@ -518,7 +526,7 @@ button {
 .badge-verification-corp.verificada {
   background: var(--corp-success-light);
   color: var(--corp-success);
-  border: 1px solid rgba(5, 150, 105, 0.2);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.2);
 }
 
 .badge-verification-corp.verificada:hover {
@@ -528,7 +536,7 @@ button {
 .badge-verification-corp.en_revision {
   background: var(--corp-warning-light);
   color: var(--corp-warning);
-  border: 1px solid rgba(217, 119, 6, 0.2);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.2);
 }
 
 .badge-verification-corp.sin_verificar {
@@ -540,7 +548,7 @@ button {
 .badge-verification-corp.rechazada {
   background: var(--corp-danger-light);
   color: var(--corp-danger);
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.2);
 }
 
 /* Botón CTA principal corporativo */
@@ -562,9 +570,9 @@ button {
 }
 
 .btn-corp-primary:hover {
-  background: var(--corp-brand-neon);
+  background: var(--corp-brand-accent);
   color: #000000;
-  border-color: var(--corp-brand-neon);
+  border-color: var(--corp-brand-accent);
   transform: translateY(-1px);
   box-shadow: var(--corp-shadow-sm);
 }
@@ -993,7 +1001,7 @@ h1.page-title {
 }
 
 
-/* Dark-mode contrast fix: dark ink on bright #00e676 / #f59e0b fills (WCAG AA) */
+/* Dark-mode contrast fix: dark ink on bright #16a34a / #b45309 fills (WCAG AA) */
 [data-theme="dark"] .btn-corp-primary,
 [data-theme="dark"] .btn-corp-action.primary,
 [data-theme="dark"] .btn-corp-action.success,
@@ -1076,8 +1084,8 @@ h1.page-title {
 [data-theme="dark"] .ledger-metric-card:hover,
 [data-theme="dark"] .disputas-kpi-card:hover,
 [data-theme="dark"] .disputas-case-card:hover {
-  border-color: rgba(0, 230, 118, 0.38);
-  box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(0, 230, 118, 0.14);
+  border-color: rgba(22, 163, 74, 0.38);
+  box-shadow: 0 14px 28px -6px rgba(0, 0, 0, 0.75), inset 0 1px 0 rgba(22, 163, 74, 0.14);
 }
 
 /* ============================================================
@@ -1090,12 +1098,12 @@ h1.page-title {
    ============================================================ */
 
 ::selection {
-  background: rgba(0, 230, 118, 0.22);
+  background: rgba(22, 163, 74, 0.22);
   color: var(--corp-slate-900);
 }
 
 [data-theme="dark"] ::selection {
-  background: rgba(0, 230, 118, 0.28);
+  background: rgba(22, 163, 74, 0.28);
   color: #ffffff;
 }
 

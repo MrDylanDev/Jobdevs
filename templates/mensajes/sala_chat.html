@@ -130,7 +130,9 @@
                   data-user-id="{{ request.user.id }}"
                   data-es-grupal="{% if es_grupal %}true{% else %}false{% endif %}"
                   data-proyecto-id="{% if proyecto %}{{ proyecto.id }}{% endif %}"
-                  data-receptor-id="{% if receptor %}{{ receptor.id }}{% endif %}">
+                  data-receptor-id="{% if receptor %}{{ receptor.id }}{% endif %}"
+                  data-mark-read-url="{% if marcar_leido_url %}{{ marcar_leido_url }}{% endif %}"
+                  data-tiene-no-leidos="{% if tiene_no_leidos %}true{% else %}false{% endif %}">
               {% csrf_token %}
               <input type="text" name="contenido" class="chat-input-field" placeholder="Escribe un mensaje..." required autocomplete="off">
               <button type="submit" class="btn btn-primary chat-send-btn">
