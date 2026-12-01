@@ -382,7 +382,7 @@ def dashboard_desarrollador(request):
 
     perfil, _ = PerfilDesarrollador.objects.get_or_create(usuario=request.user)
 
-    # --- Mi Perfil integrado en el dashboard (sin abrir otra página) ---
+    # Mi Perfil integrado en el dashboard (sin abrir otra página)
     perfil_form = PerfilDesarrolladorForm(instance=perfil)
     seccion_activa = request.GET.get('seccion', 'inicio')
     if seccion_activa not in SECCIONES_DASHBOARD:

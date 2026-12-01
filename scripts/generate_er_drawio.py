@@ -43,9 +43,7 @@ django.setup()
 
 from django.apps import apps  # noqa: E402
 
-# --------------------------------------------------------------------------- #
 # Estilo
-# --------------------------------------------------------------------------- #
 
 APPS_ORDEN = ['proyectos', 'postulaciones', 'contrataciones', 'usuarios',
               'avances', 'mensajes', 'notificaciones', 'favoritos',
@@ -103,9 +101,7 @@ TIPOS_CORTOS = {
 }
 
 
-# --------------------------------------------------------------------------- #
 # Recolección de metadatos
-# --------------------------------------------------------------------------- #
 
 def _tipo(f) -> str:
     nombre = type(f).__name__
@@ -177,9 +173,7 @@ def recolectar(incluir_auth: bool) -> dict:
     return tablas
 
 
-# --------------------------------------------------------------------------- #
 # Layout
-# --------------------------------------------------------------------------- #
 
 def ordenar_tablas(tablas: dict) -> list[str]:
     def clave(t):
@@ -268,9 +262,7 @@ def limites(posiciones: dict) -> tuple[int, int]:
     return int(max_x), int(max_y)
 
 
-# --------------------------------------------------------------------------- #
 # Emisión XML
-# --------------------------------------------------------------------------- #
 
 def valor_fila(fila: dict) -> str:
     marca = ''
@@ -433,10 +425,8 @@ def valor_leyenda() -> str:
             '<code>.venv/bin/python scripts/generate_er_drawio.py</code></font>')
 
 
-# --------------------------------------------------------------------------- #
 # Notación Chen (modelo conceptual): rectángulo = entidad, elipse = atributo,
 # rombo = relación, 1/N = cardinalidad.
-# --------------------------------------------------------------------------- #
 
 CHEN_ENT_W, CHEN_ENT_H = 200, 56
 CHEN_ELIPSE_H = 28

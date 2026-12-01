@@ -44,7 +44,7 @@ def _messages(response):
     return [str(m) for m in get_messages(response.wsgi_request)]
 
 
-# --- Acceso ---
+# Acceso
 
 def test_anonimo_redirige_a_login(client):
     response = client.get(reverse(URL_NAME))
@@ -61,7 +61,7 @@ def test_administrador_recibe_403(admin_client):
     assert admin_client.get(reverse(URL_NAME)).status_code == 403
 
 
-# --- GET ---
+# GET
 
 def test_get_muestra_formulario(auth_client, perfil):
     response = auth_client.get(reverse(URL_NAME))
@@ -98,7 +98,7 @@ def test_verificada_no_permite_reenvio(auth_client, perfil):
     assert not LogAuditoria.objects.filter(tabla_afectada='perfil_empresa').exists()
 
 
-# --- POST exitoso ---
+# POST exitoso
 
 def test_post_exitoso_guarda_datos_y_pasa_a_en_revision(auth_client, perfil, empresa_user):
     response = auth_client.post(reverse(URL_NAME), _payload())
@@ -153,7 +153,7 @@ def test_post_con_nit_guarda_dv(auth_client, perfil):
     assert perfil.digito_verificacion == str(calcular_dv_dian(NIT))
 
 
-# --- POST inválido ---
+# POST inválido
 
 def _assert_sin_cambios(perfil, estado='sin_verificar'):
     perfil.refresh_from_db()
@@ -205,7 +205,7 @@ def test_post_tipo_invalido_muestra_error(auth_client, perfil):
     _assert_sin_cambios(perfil)
 
 
-# --- Re-envío tras rechazo ---
+# Re-envío tras rechazo
 
 def test_reenvio_tras_rechazo_vuelve_a_en_revision(auth_client, perfil):
     perfil.estado_verificacion = 'rechazada'
@@ -259,7 +259,7 @@ def test_accion_log_se_trunca_a_300(auth_client, perfil):
     assert all(len(l.accion) <= 300 for l in LogAuditoria.objects.all())
 
 
-# --- Descarga de documento soporte (S3: R2 con fallback local) ---
+# Descarga de documento soporte (S3: R2 con fallback local)
 
 def _perfil_con_soporte(perfil):
     perfil.documento_soporte = SimpleUploadedFile(
@@ -308,7 +308,7 @@ def test_descarga_documento_empresa_fallback_local_si_falla_r2(auth_client, perf
     assert response['Content-Type'] == 'application/pdf'
 
 
-# --- API de subida prefirmada (S4) ---
+# API de subida prefirmada (S4)
 
 URL_PRESIGNED = reverse('api_presigned_upload')
 

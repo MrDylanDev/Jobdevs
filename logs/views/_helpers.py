@@ -38,8 +38,6 @@ def _parsear_rango_fechas(fecha_desde, fecha_hasta):
     return desde, hasta, None
 
 
-
-
 def _registrar_auditoria_reporte(user, nombre, filtros=None):
     detalle = ''
     if filtros:

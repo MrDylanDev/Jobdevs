@@ -578,7 +578,6 @@ class TestAdminDepurarNotificaciones:
         assert LogAuditoria.objects.filter(tabla_afectada='notificaciones').count() == 1
 
 
-
 class TestAdminAlertaRetrasoParametrizada:
     """SCRUM-315 (HU-A07): umbral de alerta por inactividad parametrizable."""
 
@@ -2117,10 +2116,5 @@ class TestAdminHtmxPhase4S1:
         assert 'hx-target="#configSection"' in html
         assert 'hx-swap="outerHTML"' in html
         assert 'hx-disabled-elt="find button[type=\'submit\']"' in html
-
-
-
-
-
 
 

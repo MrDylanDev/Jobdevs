@@ -104,7 +104,6 @@ class _RevalidacionAccesoMixin:
         await self._cerrar_por_revocacion(code=event.get("code", 4401))
 
 
-
 def _sanitizar_client_msg_id(raw_value):
     """Valida y sanitiza client_msg_id como una cadena corta y segura."""
     if not isinstance(raw_value, str):

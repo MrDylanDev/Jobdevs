@@ -270,5 +270,3 @@ class TestNotificacionesHTMX:
         assert data['unread_count'] == 0
 
 
-
-

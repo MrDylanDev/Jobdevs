@@ -482,9 +482,6 @@ class TestRegistroView:
         assert 'empresa/dashboard' in html_body
 
 
-
-
-
     def test_registro_no_falla_si_broker_celery_no_esta_disponible(self, client):
         """Regresión: un broker caído no debe romper el registro ya persistido."""
         from unittest import mock

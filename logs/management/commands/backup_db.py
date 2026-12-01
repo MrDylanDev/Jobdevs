@@ -163,9 +163,7 @@ class Command(BaseCommand):
             )
         )
 
-    # ------------------------------------------------------------------
     # Generación del respaldo
-    # ------------------------------------------------------------------
     def _generar(self, conexion, destino: Path) -> None:
         motor = conexion.vendor
         if motor == "postgresql":
@@ -225,9 +223,7 @@ class Command(BaseCommand):
             for sentencia in conexion.connection.iterdump():
                 archivo.write(f"{sentencia}\n")
 
-    # ------------------------------------------------------------------
     # Verificación de integridad
-    # ------------------------------------------------------------------
     def _verificar_integridad(self, conexion, destino: Path) -> int:
         if conexion.vendor == "sqlite":
             return self._verificar_sqlite(destino)
@@ -274,9 +270,7 @@ class Command(BaseCommand):
         archivo = destino.with_name(backups.checksum_filename(destino.name))
         archivo.write_text(f"{checksum}  {destino.name}\n", encoding="utf-8")
 
-    # ------------------------------------------------------------------
     # Retención y registro
-    # ------------------------------------------------------------------
     def _rotar(
         self,
         directorio: Path,

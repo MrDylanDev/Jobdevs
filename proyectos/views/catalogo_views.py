@@ -205,9 +205,7 @@ def listar_proyectos(request):
     return render(request, 'proyectos/listar.html', context)
 
 
-# ─────────────────────────────────────────────────────────────────────────────
 # Detalle de proyecto en modal (dashboards de admin, empresa y desarrollador)
-# ─────────────────────────────────────────────────────────────────────────────
 
 
 @login_required

@@ -364,6 +364,3 @@ class TestAislamientoSalasChat:
         assert 'Exclusivo Proyecto 2' not in html
 
 
-
-
-

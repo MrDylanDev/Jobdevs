@@ -204,9 +204,7 @@ class Command(BaseCommand):
             return
         raise CommandError(mensaje)
 
-    # ------------------------------------------------------------------
     # Comprobaciones y utilidades de configuración
-    # ------------------------------------------------------------------
     def _motor(self, configuracion: dict) -> str:
         """Normaliza el motor al nombre que usa Django en ``connection.vendor``."""
         nombre = configuracion["ENGINE"].rsplit(".", 1)[-1]
@@ -245,9 +243,7 @@ class Command(BaseCommand):
             entorno.pop("DB_PASSWORD", None)
         return entorno
 
-    # ------------------------------------------------------------------
     # Base de datos nueva
-    # ------------------------------------------------------------------
     def _crear_base_nueva(self, configuracion: dict, motor: str) -> str:
         if motor == "postgresql":
             nombre = self._nombre_scratch(str(configuracion["NAME"]))
@@ -283,9 +279,7 @@ class Command(BaseCommand):
                 f"'{BD_MANTENIMIENTO}': {exc}"
             ) from exc
 
-    # ------------------------------------------------------------------
     # Reconstrucción y restauración
-    # ------------------------------------------------------------------
     def _reconstruir(
         self, configuracion: dict, motor: str, scratch: str, timeout: float
     ) -> float:
@@ -377,9 +371,7 @@ class Command(BaseCommand):
         with sqlite3.connect(scratch) as destino:
             destino.executescript(contenido)
 
-    # ------------------------------------------------------------------
     # Verificación posterior
-    # ------------------------------------------------------------------
     def _contar_tablas(self, configuracion: dict, motor: str, scratch: str) -> int:
         if motor == "postgresql":
             import psycopg
@@ -406,9 +398,7 @@ class Command(BaseCommand):
             return int(fila[0])
         return 0
 
-    # ------------------------------------------------------------------
     # Limpieza e informe
-    # ------------------------------------------------------------------
     def _limpiar(
         self, configuracion: dict, motor: str, scratch: str | None, *, conservar: bool
     ) -> None:

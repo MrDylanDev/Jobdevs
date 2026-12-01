@@ -703,4 +703,3 @@ class TestEmpresaOfertasHtmx:
         assert resp_reabrir.status_code == 302
 
 
-
