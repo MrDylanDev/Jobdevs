@@ -71,14 +71,20 @@ python manage.py collectstatic --noinput
 echo "[OK] Archivos estaticos recolectados"
 
 # ---- 4. Iniciar Servicio ----
+DD_PREFIX=""
+if [ "${DD_TRACE_ENABLED:-false}" = "true" ] && command -v ddtrace-run >/dev/null 2>&1; then
+    DD_PREFIX="ddtrace-run"
+    echo "[OK] Datadog APM habilitado vía ddtrace-run (service=${DD_SERVICE:-jobdevs})"
+fi
+
 if [ $# -gt 0 ]; then
     echo ""
     echo "============================================"
     echo "  JobDevs listo - Ejecutando comando:"
-    echo "  $@"
+    echo "  $DD_PREFIX $@"
     echo "============================================"
     echo ""
-    exec "$@"
+    exec $DD_PREFIX "$@"
 fi
 
 echo ""
@@ -89,7 +95,7 @@ echo "  Workers: 3 (Uvicorn)"
 echo "============================================"
 echo ""
 
-exec gunicorn config.asgi:application \
+exec $DD_PREFIX gunicorn config.asgi:application \
     --config config/gunicorn.conf.py \
     --bind 0.0.0.0:8000 \
     --workers 3 \

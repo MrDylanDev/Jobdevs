@@ -6,11 +6,14 @@ from django.urls import include, path
 from django.views.generic import RedirectView
 
 from config.admin_acceso import restringir_admin_a_superusuarios
+from config.health import healthz, readyz
 
 # El admin nativo queda fuera de i18n_patterns y restringido a superusuarios:
 # es la herramienta de operación, no el panel de administración del negocio.
 restringir_admin_a_superusuarios()
 urlpatterns = [
+    path('healthz/', healthz, name='healthz'),
+    path('readyz/', readyz, name='readyz'),
     # Un solo formulario de acceso: el login del admin nativo redirige al del
     # sitio conservando el `next`, así se vuelve al panel después de entrar.
     path(
