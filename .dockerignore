@@ -32,7 +32,6 @@ odd/
 .codegraph/
 
 # Base de Datos Local y Dumps
-database/
 db.sqlite3
 *.mysql
 postgres_data/
