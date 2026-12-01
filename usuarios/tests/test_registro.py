@@ -730,7 +730,7 @@ class TestPaginasLegales:
         assert 'Ley 527 de 1999' in html
         assert 'Modo Piloto' in html
         assert 'Medellín' in html
-        assert 'Marco legal completo de Jobdevs' not in html
+        assert 'Marco legal completo de JobDevs' not in html
         assert 'legal-crosslinks' not in html
         assert 'href="/en/legal/condiciones/"' in html
         assert f'href="{reverse("legal_privacidad")}"' in html
@@ -744,7 +744,7 @@ class TestPaginasLegales:
         assert 'Ley 1581 de 2012' in html
         assert 'Decreto 1377 de 2013' in html
         assert 'Tarjeta de Identidad' in html
-        assert 'Marco legal completo de Jobdevs' not in html
+        assert 'Marco legal completo de JobDevs' not in html
         assert 'legal-crosslinks' not in html
         assert 'href="/en/legal/privacidad/"' in html
         assert f'href="{reverse("legal_condiciones")}"' in html
@@ -759,7 +759,7 @@ class TestPaginasLegales:
         assert 'csrftoken' in html
         assert 'django_language' in html
         assert 'jobdevs-theme' in html
-        assert 'Marco legal completo de Jobdevs' not in html
+        assert 'Marco legal completo de JobDevs' not in html
         assert 'legal-crosslinks' not in html
         assert 'href="/en/legal/cookies/"' in html
         assert f'href="{reverse("legal_condiciones")}"' in html
@@ -775,7 +775,7 @@ class TestPaginasLegales:
         assert 'Pilot Mode' in html
         assert 'escrow' in html.lower()
         assert 'permanent deletion' in html.lower()
-        assert 'Marco legal completo de Jobdevs' not in html
+        assert 'Marco legal completo de JobDevs' not in html
         assert 'legal-crosslinks' not in html
         assert 'href="/legal/condiciones/"' in html
         assert 'href="/en/legal/privacidad/"' in html
@@ -790,7 +790,7 @@ class TestPaginasLegales:
         assert 'Law 1581 of 2012' in html
         assert 'Decree 1377 of 2013' in html
         assert 'Identity Card' in html
-        assert 'Marco legal completo de Jobdevs' not in html
+        assert 'Marco legal completo de JobDevs' not in html
         assert 'legal-crosslinks' not in html
         assert 'href="/legal/privacidad/"' in html
         assert 'href="/en/legal/condiciones/"' in html
@@ -806,7 +806,7 @@ class TestPaginasLegales:
         assert 'csrftoken' in html
         assert 'django_language' in html
         assert 'jobdevs-theme' in html
-        assert 'Marco legal completo de Jobdevs' not in html
+        assert 'Marco legal completo de JobDevs' not in html
         assert 'legal-crosslinks' not in html
         assert 'href="/legal/cookies/"' in html
         assert 'href="/en/legal/condiciones/"' in html
