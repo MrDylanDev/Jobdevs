@@ -1315,17 +1315,14 @@ h1.page-title {
   white-space: nowrap;
 }
 
-/* =====================================================   Resaltado de candidatos con ficha SENA verificada
-   ============================================================ */
+/* Resaltado de candidatos con ficha SENA verificada */
 .candidate-card.candidato-verificado,
 .drawer-candidate-card.candidato-verificado {
   border-left: 4px solid var(--corp-success);
   background-image: linear-gradient(90deg, var(--corp-success-light), transparent 55%);
 }
 
-/* ============================================================
-   Buscador reactivo de candidatos
-   ============================================================ */
+/* Buscador reactivo de candidatos */
 .candidatos-panel {
   margin-bottom: 20px;
 }
@@ -1425,9 +1422,7 @@ h1.page-title {
   display: none !important;
 }
 
-/* ============================================================
-   Ajustes del buscador y tarjetas clonadas en el drawer
-   ============================================================ */
+/* Ajustes del buscador y tarjetas clonadas en el drawer */
 .drawer-candidatos-buscador {
   padding: 16px 24px 0;
   background: var(--corp-bg);

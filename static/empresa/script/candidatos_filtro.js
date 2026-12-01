@@ -1,10 +1,8 @@
-/**
- * ============================================================
+/*
  * JobDevs - Filtro reactivo de candidatos (Empresa)
- * ------------------------------------------------------------
  * Filtra en el cliente las tarjetas de postulaciones por nombre,
  * ficha SENA y habilidades, con debounce de 300 ms.
- * ============================================================ */
+ */
 
 (function () {
   'use strict';

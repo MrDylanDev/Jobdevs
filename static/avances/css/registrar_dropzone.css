@@ -11,11 +11,11 @@
   user-select: none;
 }
 .dropzone-area:hover, .dropzone-area:focus-visible {
-  border-color: var(--corp-brand, #2563eb);
+  border-color: var(--corp-brand, #16a34a);
   background: #f0f7ff;
 }
 .dropzone-area.dragover {
-  border-color: var(--corp-brand, #2563eb);
+  border-color: var(--corp-brand, #16a34a);
   background: #e0f2fe;
   box-shadow: 0 0 0 4px rgba(37, 99, 235, 0.15);
   transform: scale(1.008);
@@ -31,7 +31,7 @@
   height: 48px;
   border-radius: 50%;
   background: #e0e7ff;
-  color: var(--corp-brand, #2563eb);
+  color: var(--corp-brand, #16a34a);
   display: flex;
   align-items: center;
   justify-content: center;
@@ -52,7 +52,7 @@
   color: #1e293b;
 }
 .dropzone-browse {
-  color: var(--corp-brand, #2563eb);
+  color: var(--corp-brand, #16a34a);
   text-decoration: underline;
   font-weight: 600;
 }
