@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -8,6 +9,27 @@ from django.utils import timezone
 from proyectos.models import HistorialEstadoProyecto, Proyecto
 
 User = get_user_model()
+
+
+class _RelojAdelantado:
+    """Delega en django.utils.timezone, pero ``now()`` avanza ``dias``.
+
+    El historial de estados es inmutable (trigger en PostgreSQL), así que el plazo de
+    valoración se agota adelantando el reloj en vez de retroceder la fecha de la fila.
+    """
+
+    def __init__(self, dias):
+        self._dias = dias
+
+    def now(self):
+        return timezone.now() + timedelta(days=self._dias)
+
+    def __getattr__(self, nombre):
+        return getattr(timezone, nombre)
+
+
+def _adelantar_reloj(dias):
+    return patch('proyectos.services.timezone', _RelojAdelantado(dias))
 
 
 class TestFinalizarProyecto:
@@ -290,23 +312,17 @@ class TestCalificarEmpresa:
     def test_rechaza_calificacion_fuera_de_ventana(
         self, dev_client, proyecto_finalizado, desarrollador_user, empresa_user
     ):
-        from django.db.models import QuerySet
+        from proyectos.models import Valoracion
 
-        from proyectos.models import HistorialEstadoProyecto, Valoracion
-
-        historial = proyecto_finalizado.historial_estados.get(estado_nuevo='finalizado')
-        QuerySet(HistorialEstadoProyecto).filter(pk=historial.pk).update(
-            fecha=timezone.now() - timedelta(days=31)
-        )
-
-        response = dev_client.post(
-            reverse('calificar_empresa', args=[proyecto_finalizado.id]),
-            {
-                'puntuacion': '4',
-                'comentario': 'Valoración tardía que debe rechazarse por plazo',
-            },
-            follow=True,
-        )
+        with _adelantar_reloj(31):
+            response = dev_client.post(
+                reverse('calificar_empresa', args=[proyecto_finalizado.id]),
+                {
+                    'puntuacion': '4',
+                    'comentario': 'Valoración tardía que debe rechazarse por plazo',
+                },
+                follow=True,
+            )
 
         assert response.status_code == 200
         assert '30 días' in response.content.decode('utf-8')
@@ -319,34 +335,25 @@ class TestCalificarEmpresa:
     def test_ajax_fuera_de_ventana_devuelve_json_error(
         self, dev_client, proyecto_finalizado
     ):
-        from django.db.models import QuerySet
+        with _adelantar_reloj(31):
+            url = reverse('calificar_empresa', args=[proyecto_finalizado.id])
+            headers = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest', 'HTTP_ACCEPT': 'application/json'}
 
-        from proyectos.models import HistorialEstadoProyecto
+            get_res = dev_client.get(url, **headers)
+            assert get_res.status_code == 400
+            get_data = get_res.json()
+            assert get_data['ok'] is False
+            assert '30 días' in get_data['error']
 
-        historial = proyecto_finalizado.historial_estados.get(estado_nuevo='finalizado')
-        QuerySet(HistorialEstadoProyecto).filter(pk=historial.pk).update(
-            fecha=timezone.now() - timedelta(days=31)
-        )
-
-        url = reverse('calificar_empresa', args=[proyecto_finalizado.id])
-        headers = {'HTTP_X_REQUESTED_WITH': 'XMLHttpRequest', 'HTTP_ACCEPT': 'application/json'}
-
-        get_res = dev_client.get(url, **headers)
-        assert get_res.status_code == 400
-        get_data = get_res.json()
-        assert get_data['ok'] is False
-        assert '30 días' in get_data['error']
-
-        post_res = dev_client.post(
-            url,
-            {'puntuacion': '4', 'comentario': 'Valoración tardía por AJAX', 'origen': 'dashboard'},
-            **headers,
-        )
-        assert post_res.status_code == 400
-        post_data = post_res.json()
-        assert post_data['ok'] is False
-        assert '30 días' in post_data['mensaje']
-
+            post_res = dev_client.post(
+                url,
+                {'puntuacion': '4', 'comentario': 'Valoración tardía por AJAX', 'origen': 'dashboard'},
+                **headers,
+            )
+            assert post_res.status_code == 400
+            post_data = post_res.json()
+            assert post_data['ok'] is False
+            assert '30 días' in post_data['mensaje']
     def test_htmx_get_retorna_partial_y_escapa_xss(
         self, dev_client, proyecto_finalizado, empresa_user
     ):

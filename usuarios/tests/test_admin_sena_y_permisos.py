@@ -1,4 +1,5 @@
 from datetime import timedelta
+from unittest.mock import patch
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -601,15 +602,17 @@ class TestApiAuditoria:
         hoy = timezone.now()
         hace_10_dias = hoy - timedelta(days=10)
 
-        log_viejo = LogAuditoria.objects.create(
-            usuario=admin_user,
-            accion='Suspendió cuenta antigua',
-            tabla_afectada='usuarios',
-            registro_id=101,
-            valor_anterior='activo',
-            valor_nuevo='suspendido',
-        )
-        LogAuditoria.objects.filter(pk=log_viejo.pk).update(fecha_hora=hace_10_dias)
+        # La bitácora es inmutable (trigger en PostgreSQL): el log antiguo se crea con la
+        # fecha del pasado en vez de retroceder la fecha de una fila ya guardada.
+        with patch('django.utils.timezone.now', return_value=hace_10_dias):
+            log_viejo = LogAuditoria.objects.create(
+                usuario=admin_user,
+                accion='Suspendió cuenta antigua',
+                tabla_afectada='usuarios',
+                registro_id=101,
+                valor_anterior='activo',
+                valor_nuevo='suspendido',
+            )
 
         log_reciente = LogAuditoria.objects.create(
             usuario=empresa_user,
