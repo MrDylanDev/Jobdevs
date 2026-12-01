@@ -979,7 +979,9 @@ class TestAvancesHtmxPartials:
     ):
         import json
         proyecto, hito, avance_previo = escenario_htmx
-        avance_previo.delete()
+        # M-03: un hito no admite dos avances activos simultáneos; marcar el previo como rechazado para reentrega
+        avance_previo.estado = 'rechazado'
+        avance_previo.save(update_fields=['estado'])
         response = dev_client.post(
             reverse('registrar_avance', args=[proyecto.id]),
             {

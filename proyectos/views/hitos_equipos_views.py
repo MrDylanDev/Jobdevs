@@ -2,6 +2,7 @@ import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
+from django.db import transaction
 from django.db.models import Count, Q
 from django.http import HttpResponseRedirect
 from django.shortcuts import get_object_or_404, redirect, render
@@ -13,6 +14,10 @@ from contrataciones.models import Contratacion
 
 from ..models import Entregable, Equipo, Proyecto
 from ._helpers import _es_htmx
+
+# Estados que ya admitían la planificación de hitos; disputa y cierre no
+# habilitan mutaciones aunque queden contratos activos o hitos pendientes.
+_ESTADOS_OPERATIVOS_HITOS_EQUIPOS = ('publicado', 'en_desarrollo', 'en_revision')
 
 
 def _contexto_equipos_panel(proyecto):
@@ -75,6 +80,13 @@ def gestionar_equipos(request, proyecto_id):
     es_htmx = _es_htmx(request)
 
     proyecto = get_object_or_404(Proyecto, id=proyecto_id, empresa=request.user)
+    if request.method == 'POST' and proyecto.estado not in _ESTADOS_OPERATIVOS_HITOS_EQUIPOS:
+        msg = f"No se pueden agregar equipos a un proyecto {proyecto.get_estado_display().lower()}."
+        if es_htmx:
+            return _render_equipos_panel_htmx(request, proyecto, msg, tipo='error')
+        messages.error(request, msg)
+        return redirect('gestionar_equipos', proyecto_id=proyecto.id)
+
     # Hallazgo 19: Usar helper del manager Contratacion
     desarrolladores = Contratacion.objects.desarrolladores_activos(proyecto)
 
@@ -155,6 +167,12 @@ def eliminar_equipo(request, equipo_id):
     es_htmx = _es_htmx(request)
     equipo = get_object_or_404(Equipo, id=equipo_id, proyecto__empresa=request.user)
     proyecto = equipo.proyecto
+    if proyecto.estado not in _ESTADOS_OPERATIVOS_HITOS_EQUIPOS:
+        msg = f"No se pueden eliminar equipos de un proyecto {proyecto.get_estado_display().lower()}."
+        if es_htmx:
+            return _render_equipos_panel_htmx(request, proyecto, msg, tipo='error')
+        messages.error(request, msg)
+        return redirect('gestionar_equipos', proyecto_id=proyecto.id)
     equipo.delete()
     msg = "Equipo eliminado."
     if es_htmx:
@@ -170,84 +188,86 @@ def gestionar_hitos(request, proyecto_id):
     hitos = Entregable.objects.filter(proyecto=proyecto).order_by('fecha_creacion')
 
     if request.method == 'POST':
-        # Hallazgo 16: No permitir crear hitos en proyectos finalizados, inactivos o rechazados
-        if proyecto.estado in ('finalizado', 'inactivo', 'rechazado'):
-            msg = f"No se pueden agregar hitos a un proyecto {proyecto.get_estado_display().lower()}."
-            if es_htmx:
-                return _render_hitos_panel_htmx(request, proyecto, msg, tipo='error')
-            messages.error(request, msg)
-            return redirect('gestionar_hitos', proyecto_id=proyecto.id)
-
         titulo = request.POST.get('titulo')
         descripcion = request.POST.get('descripcion')
         equipo_id = request.POST.get('equipo_id')
         desarrollador_id = request.POST.get('desarrollador_id')
 
-        if titulo:
-            # Validacion de integridad: El equipo debe pertenecer al proyecto
-            equipo = None
-            if equipo_id:
-                equipo = Equipo.objects.filter(id=equipo_id, proyecto=proyecto).first()
-                if not equipo:
-                    msg = "Error: El equipo seleccionado no pertenece a este proyecto."
-                    if es_htmx:
-                        return _render_hitos_panel_htmx(
-                            request, proyecto, msg, tipo='error'
-                        )
-                    messages.error(request, msg)
-                    return redirect('gestionar_hitos', proyecto_id=proyecto.id)
+        with transaction.atomic():
+            # H-04: serializar creación de hitos con apertura de disputa bloqueando Proyecto primero
+            proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id, empresa=request.user)
+            if proyecto.estado not in _ESTADOS_OPERATIVOS_HITOS_EQUIPOS:
+                msg = f"No se pueden agregar hitos a un proyecto {proyecto.get_estado_display().lower()}."
+                if es_htmx:
+                    return _render_hitos_panel_htmx(request, proyecto, msg, tipo='error')
+                messages.error(request, msg)
+                return redirect('gestionar_hitos', proyecto_id=proyecto.id)
 
-            # SCRUM-309 (HU-E13): el desarrollador asignado debe tener contratación activa
-            desarrollador = None
-            if desarrollador_id:
-                contratacion = (
-                    Contratacion.objects.filter(
-                        proyecto=proyecto,
-                        desarrollador_id=desarrollador_id,
-                        estado='activa',
+            if titulo:
+                # Validacion de integridad: El equipo debe pertenecer al proyecto
+                equipo = None
+                if equipo_id:
+                    equipo = Equipo.objects.filter(id=equipo_id, proyecto=proyecto).first()
+                    if not equipo:
+                        msg = "Error: El equipo seleccionado no pertenece a este proyecto."
+                        if es_htmx:
+                            return _render_hitos_panel_htmx(
+                                request, proyecto, msg, tipo='error'
+                            )
+                        messages.error(request, msg)
+                        return redirect('gestionar_hitos', proyecto_id=proyecto.id)
+
+                # SCRUM-309 (HU-E13): el desarrollador asignado debe tener contratación activa
+                desarrollador = None
+                if desarrollador_id:
+                    contratacion = (
+                        Contratacion.objects.filter(
+                            proyecto=proyecto,
+                            desarrollador_id=desarrollador_id,
+                            estado='activa',
+                        )
+                        .select_related('desarrollador')
+                        .first()
                     )
-                    .select_related('desarrollador')
-                    .first()
+                    if not contratacion:
+                        msg = "Error: El desarrollador seleccionado no tiene una contratación activa en este proyecto."
+                        if es_htmx:
+                            return _render_hitos_panel_htmx(
+                                request, proyecto, msg, tipo='error'
+                            )
+                        messages.error(request, msg)
+                        return redirect('gestionar_hitos', proyecto_id=proyecto.id)
+                    desarrollador = contratacion.desarrollador
+
+                from ..services import crear_hito_proyecto
+
+                crear_hito_proyecto(
+                    proyecto=proyecto,
+                    titulo=titulo,
+                    descripcion=descripcion,
+                    equipo=equipo,
+                    desarrollador=desarrollador,
                 )
-                if not contratacion:
-                    msg = "Error: El desarrollador seleccionado no tiene una contratación activa en este proyecto."
-                    if es_htmx:
-                        return _render_hitos_panel_htmx(
-                            request, proyecto, msg, tipo='error'
-                        )
-                    messages.error(request, msg)
-                    return redirect('gestionar_hitos', proyecto_id=proyecto.id)
-                desarrollador = contratacion.desarrollador
 
-            from ..services import crear_hito_proyecto
-
-            crear_hito_proyecto(
-                proyecto=proyecto,
-                titulo=titulo,
-                descripcion=descripcion,
-                equipo=equipo,
-                desarrollador=desarrollador,
-            )
-
-            msg = f"Hito '{titulo}' creado y desarrolladores notificados."
-            if es_htmx:
-                return _render_hitos_panel_htmx(request, proyecto, msg, tipo='success')
-            messages.success(request, msg)
-            next_url = request.POST.get('next')
-            if next_url and url_has_allowed_host_and_scheme(
-                next_url,
-                allowed_hosts={request.get_host()},
-                require_https=request.is_secure(),
-            ):
-                return HttpResponseRedirect(next_url)
-            return redirect('gestionar_hitos', proyecto_id=proyecto.id)
-        elif es_htmx:
-            return _render_hitos_panel_htmx(
-                request,
-                proyecto,
-                "El nombre del hito es obligatorio.",
-                tipo='error',
-            )
+                msg = f"Hito '{titulo}' creado y desarrolladores notificados."
+                if es_htmx:
+                    return _render_hitos_panel_htmx(request, proyecto, msg, tipo='success')
+                messages.success(request, msg)
+                next_url = request.POST.get('next')
+                if next_url and url_has_allowed_host_and_scheme(
+                    next_url,
+                    allowed_hosts={request.get_host()},
+                    require_https=request.is_secure(),
+                ):
+                    return HttpResponseRedirect(next_url)
+                return redirect('gestionar_hitos', proyecto_id=proyecto.id)
+            elif es_htmx:
+                return _render_hitos_panel_htmx(
+                    request,
+                    proyecto,
+                    "El nombre del hito es obligatorio.",
+                    tipo='error',
+                )
 
     equipos = proyecto.equipos.all()
     tiene_multiples_contratos = (
@@ -289,17 +309,38 @@ def gestionar_hitos(request, proyecto_id):
 @require_POST
 def eliminar_hito(request, hito_id):
     es_htmx = _es_htmx(request)
-    hito = get_object_or_404(Entregable, id=hito_id, proyecto__empresa=request.user)
-    proyecto = hito.proyecto
-    if hito.estado == 'pendiente':
-        hito.delete()
-        msg = "Hito eliminado."
-        if es_htmx:
-            return _render_hitos_panel_htmx(request, proyecto, msg, tipo='success')
-        messages.success(request, msg)
-    else:
-        msg = "No se puede eliminar un hito que ya ha sido completado."
-        if es_htmx:
-            return _render_hitos_panel_htmx(request, proyecto, msg, tipo='error')
-        messages.error(request, msg)
+    hito_ref = get_object_or_404(
+        Entregable.objects.only('id', 'proyecto_id'),
+        id=hito_id,
+        proyecto__empresa=request.user,
+    )
+    with transaction.atomic():
+        # H-04: mantener orden de locks consistente (Proyecto -> Entregable) con disputas
+        proyecto = Proyecto.objects.select_for_update().get(
+            id=hito_ref.proyecto_id, empresa=request.user
+        )
+        if proyecto.estado not in _ESTADOS_OPERATIVOS_HITOS_EQUIPOS:
+            msg = f"No se pueden eliminar hitos de un proyecto {proyecto.get_estado_display().lower()}."
+            if es_htmx:
+                return _render_hitos_panel_htmx(request, proyecto, msg, tipo='error')
+            messages.error(request, msg)
+            return redirect('gestionar_hitos', proyecto_id=proyecto.id)
+        hito = Entregable.objects.select_for_update().filter(id=hito_id, proyecto=proyecto).first()
+        if not hito:
+            msg = "El hito ya no existe."
+            if es_htmx:
+                return _render_hitos_panel_htmx(request, proyecto, msg, tipo='error')
+            messages.error(request, msg)
+            return redirect('gestionar_hitos', proyecto_id=proyecto.id)
+        if hito.estado == 'pendiente':
+            hito.delete()
+            msg = "Hito eliminado."
+            if es_htmx:
+                return _render_hitos_panel_htmx(request, proyecto, msg, tipo='success')
+            messages.success(request, msg)
+        else:
+            msg = "No se puede eliminar un hito que ya ha sido completado."
+            if es_htmx:
+                return _render_hitos_panel_htmx(request, proyecto, msg, tipo='error')
+            messages.error(request, msg)
     return redirect('gestionar_hitos', proyecto_id=proyecto.id)

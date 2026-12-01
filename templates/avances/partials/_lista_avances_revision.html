@@ -48,7 +48,7 @@
 
           <div style="display:flex; gap:10px; align-items:center; flex-wrap:wrap;">
             {% if avance.archivo_adjunto %}
-              <a href="{{ avance.archivo_adjunto.url }}" target="_blank" download class="btn-corp-action secondary btn-sm">
+              <a href="{% url 'descargar_archivo_avance' avance.id %}" target="_blank" download class="btn-corp-action secondary btn-sm">
                 <i data-lucide="download"></i>
                 <span>Descargar Archivo</span>
               </a>

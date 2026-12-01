@@ -124,14 +124,9 @@ def purgar_notificaciones_antiguas_task(dias: int = 30, incluir_no_leidas: bool 
     Elimina notificaciones con más de N días de antigüedad para optimizar almacenamiento.
     Por defecto elimina solo aquellas marcadas como leídas.
     """
-    from notificaciones.models import Notificacion
+    from notificaciones.services import depurar_notificaciones
 
-    cutoff = timezone.now() - timedelta(days=dias)
-    qs = Notificacion.objects.filter(fecha__lt=cutoff)
-    if not incluir_no_leidas:
-        qs = qs.filter(leida=True)
-
-    borradas, _ = qs.delete()
+    borradas = depurar_notificaciones(dias=dias, incluir_no_leidas=incluir_no_leidas)
     logger.info("Purga Celery Beat: eliminadas %d notificaciones con más de %d días.", borradas, dias)
     return borradas
 

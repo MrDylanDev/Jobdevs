@@ -33,6 +33,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import sqlite3
 import subprocess
@@ -45,6 +46,8 @@ from django.conf import settings
 from django.core.management import call_command
 from django.core.management.base import BaseCommand, CommandError
 from django.utils import timezone
+
+from logs import backups
 
 #: PostgreSQL limita los identificadores a 63 caracteres.
 LIMITE_NOMBRE_BD = 63
@@ -66,7 +69,7 @@ class Command(BaseCommand):
             default=None,
             metavar="ARCHIVO",
             help="Restaura este respaldo en lugar de reconstruir el esquema "
-            "con migraciones.",
+            "con migraciones. Requiere su archivo ARCHIVO.sha256 generado por backup_db.",
         )
         parser.add_argument(
             "--objetivo",
@@ -129,6 +132,9 @@ class Command(BaseCommand):
         self.stdout.write(
             f"[INFO] Motor: {motor} | objetivo: {objetivo:g} s | modo: {modo}"
         )
+
+        if options['dump']:
+            self._validar_respaldo(Path(options['dump']))
 
         migraciones_sincronizadas = None
         if options["skip_migration_check"]:
@@ -312,9 +318,8 @@ class Command(BaseCommand):
     def _restaurar(
         self, configuracion: dict, motor: str, scratch: str, archivo: Path
     ) -> float:
-        if not archivo.is_file():
-            raise CommandError(f"No existe el respaldo '{archivo}'")
         inicio = time.perf_counter()
+        self._validar_respaldo(archivo)
         if motor == "postgresql":
             self._pg_restore(configuracion, scratch, archivo)
         elif motor == "sqlite":
@@ -322,6 +327,21 @@ class Command(BaseCommand):
         else:
             raise CommandError(f"Motor '{motor}' no soportado para restauraciones.")
         return time.perf_counter() - inicio
+
+    def _validar_respaldo(self, archivo: Path) -> None:
+        """Coteja bytes y nombre antes de crear/restaurar la base descartable."""
+        if not archivo.is_file():
+            raise CommandError(f"No existe el respaldo '{archivo}'")
+        checksum = archivo.with_name(backups.checksum_filename(archivo.name))
+        try:
+            contenido = checksum.read_text(encoding='utf-8').rstrip('\r\n')
+            coincidencia = re.fullmatch(r'([0-9a-fA-F]{64})  (.+)', contenido)
+            if not coincidencia or coincidencia.group(2) != archivo.name:
+                raise CommandError(f'Archivo checksum SHA-256 inválido: {checksum.name}')
+            if backups.sha256_of(archivo) != coincidencia.group(1).lower():
+                raise CommandError(f'El respaldo no coincide con su checksum SHA-256: {archivo.name}')
+        except (OSError, UnicodeError) as exc:
+            raise CommandError(f'No se pudo verificar el checksum SHA-256: {exc}') from exc
 
     def _pg_restore(self, configuracion: dict, scratch: str, archivo: Path) -> None:
         binario = os.environ.get("PG_RESTORE_BIN", "pg_restore")

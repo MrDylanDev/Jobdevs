@@ -6,11 +6,11 @@ por el comando de gestión y por el endpoint administrativo del panel.
 from __future__ import annotations
 
 from collections.abc import Iterable
-from datetime import timedelta
 from typing import Any
 
-from django.db import transaction
 from django.utils import timezone
+
+from logs import db_maintenance
 
 from .models import Notificacion
 
@@ -94,17 +94,15 @@ def depurar_notificaciones(
     if dias < 0:
         raise ValueError("El parámetro días debe ser un entero positivo o cero.")
 
-    cutoff = timezone.now() - timedelta(days=dias)
-    qs = Notificacion.objects.filter(fecha__lt=cutoff)
+    return db_maintenance.depurar_notificaciones(
+        modo='antiguas', dias=dias, incluir_no_leidas=incluir_no_leidas,
+        usuario_id=None, referencia=timezone.now(), dry_run=dry_run,
+    )
 
-    if not incluir_no_leidas:
-        qs = qs.filter(leida=True)
 
-    total = qs.count()
-    if dry_run or total == 0:
-        return total
-
-    with transaction.atomic():
-        deleted_count, _ = qs.delete()
-
-    return deleted_count
+def limpiar_notificaciones_usuario(usuario_id) -> int:
+    """Limpieza personal explícita, sin ampliar la retención administrativa."""
+    return db_maintenance.depurar_notificaciones(
+        modo='usuario', dias=0, incluir_no_leidas=True,
+        usuario_id=usuario_id, referencia=timezone.now(), dry_run=False,
+    )

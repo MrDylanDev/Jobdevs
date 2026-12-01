@@ -10,6 +10,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse, HttpResponseForbidden, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.utils.dateparse import parse_date
 from django.utils.html import format_html, format_html_join
@@ -106,9 +107,6 @@ def sala_chat(request, receptor_id, proyecto_id=None):
         mensajes_chat = mensajes_chat.filter(proyecto__isnull=True)
 
     mensajes_chat = mensajes_chat.select_related('remitente', 'receptor').order_by('fecha_envio')
-    
-    # Marcar leídos solo de este contexto
-    mensajes_chat.filter(receptor=request.user, leido=False).update(leido=True)
 
     if request.method == 'POST':
         try:
@@ -128,10 +126,18 @@ def sala_chat(request, receptor_id, proyecto_id=None):
             messages.error(request, "Ocurrió un error interno al enviar el mensaje.")
 
         return redirect('sala_chat', receptor_id=receptor_id, proyecto_id=proyecto_id if proyecto_id else 0)
+
+    marcar_leido_url = (
+        reverse('api_marcar_leidos_proyecto', args=[receptor.id, proyecto.id])
+        if proyecto
+        else reverse('api_marcar_leidos', args=[receptor.id])
+    )
     return render(request, 'mensajes/sala_chat.html', {
         'receptor': receptor,
         'proyecto': proyecto,
-        'mensajes_chat': mensajes_chat
+        'mensajes_chat': mensajes_chat,
+        'marcar_leido_url': marcar_leido_url,
+        'tiene_no_leidos': mensajes_chat.filter(receptor=request.user, leido=False).exists(),
     })
 
 
@@ -243,7 +249,7 @@ def mensajeria_redactar(request):
 
 @login_required
 def ver_mensaje(request, mensaje_id):
-    """Ver el detalle de un mensaje. Solo el remitente o receptor pueden verlo."""
+    """Ver el detalle de un mensaje (solo lectura; marcar leído requiere POST/CSRF - M-05)."""
     mensaje = get_object_or_404(
         Mensaje,
         id=mensaje_id
@@ -253,14 +259,32 @@ def ver_mensaje(request, mensaje_id):
         messages.error(request, 'No tienes permiso para ver este mensaje.')
         return redirect('mensajeria_inbox')
 
-    # Marcar como leído si el usuario actual es el receptor
-    if request.user == mensaje.receptor and not mensaje.leido:
-        mensaje.leido = True
-        mensaje.save(update_fields=['leido'])
-
     return render(request, 'mensajes/detalle.html', {
         'mensaje': mensaje
     })
+
+
+@login_required
+@require_POST
+def marcar_mensaje_leido(request, mensaje_id):
+    """Confirma la lectura de un mensaje individual por POST protegido con CSRF (M-05)."""
+    mensaje = get_object_or_404(Mensaje, id=mensaje_id)
+    quiere_json = (
+        'application/json' in request.headers.get('accept', '')
+        or request.headers.get('x-requested-with') == 'XMLHttpRequest'
+    )
+    if request.user.id != mensaje.receptor_id:
+        if quiere_json:
+            return _json_error('No tienes permiso para marcar este mensaje como leído.', 403)
+        return HttpResponseForbidden('No tienes permiso para marcar este mensaje como leído.')
+
+    if not mensaje.leido:
+        mensaje.leido = True
+        mensaje.save(update_fields=['leido'])
+
+    if quiere_json:
+        return JsonResponse({'ok': True, 'mensaje_id': mensaje.id, 'leido': True})
+    return redirect('ver_mensaje', mensaje_id=mensaje.id)
 
 
 AUDITORIA_MENSAJES_POR_PAGINA = 25
@@ -489,43 +513,64 @@ def _json_error(mensaje, status):
     return JsonResponse({'error': mensaje}, status=status)
 
 
-@login_required
-def api_conversacion(request, receptor_id, proyecto_id=0):
-    """Historial de una conversación 1:1 en JSON para el panel embebido."""
+def _contar_mensajes_no_leidos(usuario):
+    if usuario.rol == 'administrador':
+        return Mensaje.objects.filter(
+            receptor_id__in=get_admin_ids(), leido=False
+        ).count()
+    return Mensaje.objects.filter(
+        receptor=usuario, leido=False
+    ).count()
+
+
+def _resolver_contexto_conversacion(request, receptor_id, proyecto_id=0):
     receptor = Usuario.objects.filter(id=receptor_id).first()
     if receptor is None:
-        return _json_error('El destinatario no existe.', 404)
+        return None, None, _json_error('El destinatario no existe.', 404)
 
     proyecto = None
     if proyecto_id:
         proyecto = Proyecto.objects.select_related('empresa').filter(id=proyecto_id).first()
         if proyecto is None:
-            return _json_error('El proyecto no existe.', 404)
+            return None, None, _json_error('El proyecto no existe.', 404)
 
     if receptor.id == request.user.id:
-        return _json_error('No puedes abrir una conversación contigo mismo.', 400)
+        return None, None, _json_error('No puedes abrir una conversación contigo mismo.', 400)
 
     if not puede_comunicarse(request.user, receptor, proyecto):
-        return _json_error('No tienes autorización para esta conversación.', 403)
+        return None, None, _json_error('No tienes autorización para esta conversación.', 403)
+
+    return receptor, proyecto, None
+
+
+@login_required
+def api_conversacion(request, receptor_id, proyecto_id=0):
+    """Historial de una conversación 1:1 en JSON (solo lectura; M-05)."""
+    receptor, proyecto, error_resp = _resolver_contexto_conversacion(
+        request, receptor_id, proyecto_id
+    )
+    if error_resp is not None:
+        return error_resp
 
     mensajes_qs = _mensajes_de_conversacion(
         request.user, receptor, proyecto
     ).select_related('remitente').order_by('fecha_envio')
 
-    # Marcar como leídos solo los mensajes de este contexto
-    mensajes_qs.filter(receptor=request.user, leido=False).update(leido=True)
-    if request.user.rol == 'administrador':
-        mensajes_no_leidos = Mensaje.objects.filter(
-            receptor_id__in=get_admin_ids(), leido=False
-        ).count()
-    else:
-        mensajes_no_leidos = Mensaje.objects.filter(
-            receptor=request.user, leido=False
-        ).count()
+    mensajes_no_leidos_conversacion = mensajes_qs.filter(
+        receptor=request.user, leido=False
+    ).count()
+    mensajes_no_leidos = _contar_mensajes_no_leidos(request.user)
+    marcar_leido_url = (
+        reverse('api_marcar_leidos_proyecto', args=[receptor.id, proyecto.id])
+        if proyecto
+        else reverse('api_marcar_leidos', args=[receptor.id])
+    )
 
     return JsonResponse({
         'yo_id': request.user.id,
         'mensajes_no_leidos': mensajes_no_leidos,
+        'mensajes_no_leidos_conversacion': mensajes_no_leidos_conversacion,
+        'marcar_leido_url': marcar_leido_url,
         'receptor': {
             'id': receptor.id,
             'nombre': _nombre_usuario(receptor),
@@ -546,6 +591,27 @@ def api_conversacion(request, receptor_id, proyecto_id=0):
         } if proyecto else None,
         'puede_escribir': not (proyecto is not None and proyecto.estado == 'finalizado'),
         'mensajes': [_serializar_mensaje(m, request.user) for m in mensajes_qs],
+    })
+
+
+@login_required
+@require_POST
+def api_marcar_leidos(request, receptor_id, proyecto_id=0):
+    """Marca como leídos los mensajes recibidos de una conversación vía POST/CSRF (M-05)."""
+    receptor, proyecto, error_resp = _resolver_contexto_conversacion(
+        request, receptor_id, proyecto_id
+    )
+    if error_resp is not None:
+        return error_resp
+
+    mensajes_qs = _mensajes_de_conversacion(request.user, receptor, proyecto)
+    marcados = mensajes_qs.filter(receptor=request.user, leido=False).update(leido=True)
+    mensajes_no_leidos = _contar_mensajes_no_leidos(request.user)
+
+    return JsonResponse({
+        'ok': True,
+        'marcados': marcados,
+        'mensajes_no_leidos': mensajes_no_leidos,
     })
 
 

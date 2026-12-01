@@ -4,6 +4,7 @@ from django.core.exceptions import PermissionDenied
 from django.http import JsonResponse
 from django.utils.dateparse import parse_date
 
+from logs.csv_utils import sanitizar_celda_csv as _csv_safe  # noqa: F401
 from logs.services import registrar_auditoria
 
 MAX_EXPORT_AUDITORIA = 5000
@@ -29,14 +30,14 @@ def _parsear_rango_fechas(fecha_desde, fecha_hasta):
             {'error': 'Las fechas deben usar el formato AAAA-MM-DD.'},
             status=400,
         )
+    if desde is not None and hasta is not None and desde > hasta:
+        return None, None, JsonResponse(
+            {'error': 'La fecha desde no puede ser posterior a la fecha hasta.'},
+            status=400,
+        )
     return desde, hasta, None
 
 
-def _csv_safe(value):
-    text = '' if value is None else str(value)
-    if text and text[0] in ('=', '+', '-', '@', '\t', '\r'):
-        return "'" + text
-    return text
 
 
 def _registrar_auditoria_reporte(user, nombre, filtros=None):

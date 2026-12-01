@@ -14,11 +14,12 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
+from fractions import Fraction
 from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Avg, Count, QuerySet
+from django.db.models import Avg, Count, QuerySet, Sum
 from django.utils import timezone
 
 from contrataciones.models import Contratacion
@@ -49,22 +50,34 @@ def calcular_reputacion_bayesiana(
     promedio_global,
     minimo_confianza,
 ):
-    promedio_global = Decimal(str(promedio_global))
+    """Ponderación exacta y redondeo HALF_UP únicamente al presentar el resultado.
+
+    Fraction acepta también los cocientes exactos de sumas/conteos del ORM;
+    evita perder empates (por ejemplo R=4/3, C=7/5 produce 1.375).
+    """
+    promedio_global = Fraction(str(promedio_global))
     if cantidad == 0:
-        return promedio_global.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
-    promedio_simple = Decimal(str(promedio_simple))
-    cantidad = Decimal(cantidad)
-    minimo_confianza = Decimal(minimo_confianza)
-    reputacion = (
-        (cantidad / (cantidad + minimo_confianza)) * promedio_simple
-        + (minimo_confianza / (cantidad + minimo_confianza)) * promedio_global
+        reputacion = promedio_global
+    else:
+        promedio_simple = Fraction(str(promedio_simple))
+        cantidad = Fraction(cantidad)
+        minimo_confianza = Fraction(minimo_confianza)
+        reputacion = (
+            cantidad * promedio_simple + minimo_confianza * promedio_global
+        ) / (cantidad + minimo_confianza)
+    return (Decimal(reputacion.numerator) / Decimal(reputacion.denominator)).quantize(
+        Decimal('0.01'), rounding=ROUND_HALF_UP
     )
-    return reputacion.quantize(Decimal('0.01'), rounding=ROUND_HALF_UP)
 
 
-def obtener_minimo_confianza_reputacion() -> int:
-    configuracion, _ = ConfiguracionReputacion.objects.get_or_create(pk=1)
-    return configuracion.minimo_confianza
+def obtener_minimo_confianza_reputacion():
+    # Leer el catálogo no debe insertar la configuración ni abrir savepoints.
+    # La escritura administrativa crea la fila cuando haga falta; hasta entonces
+    # se usa el mismo default del modelo, sin una cache que pueda quedar obsoleta.
+    minimo = ConfiguracionReputacion.objects.filter(pk=1).values_list(
+        'minimo_confianza', flat=True,
+    ).first()
+    return minimo if minimo is not None else ConfiguracionReputacion().minimo_confianza
 
 
 def actualizar_minimo_confianza_reputacion(
@@ -93,22 +106,71 @@ def actualizar_minimo_confianza_reputacion(
         return configuracion
 
 
-def obtener_metricas_reputacion_desarrollador(usuario_id: int) -> dict[str, Any]:
-    recibidas = Valoracion.objects.filter(
-        desarrollador_id=usuario_id,
-        rol_evaluador='empresa',
-    ).aggregate(promedio=Avg('puntuacion'), cantidad=Count('id'))
-    globales = Valoracion.objects.filter(
-        rol_evaluador='empresa'
-    ).aggregate(promedio=Avg('puntuacion'))
-    promedio_simple = Decimal(str(recibidas['promedio'] or 0)).quantize(
-        Decimal('0.01'), rounding=ROUND_HALF_UP
-    )
-    promedio_global = Decimal(str(globales['promedio'] or 3)).quantize(
-        Decimal('0.01'), rounding=ROUND_HALF_UP
+def obtener_metricas_reputacion_desarrollador(usuario_id):
+    return _obtener_metricas_reputacion(usuario_id, 'desarrollador', 'empresa')
+
+
+def obtener_metricas_reputacion_empresa(usuario_id):
+    return _obtener_metricas_reputacion(usuario_id, 'empresa', 'desarrollador')
+
+
+def obtener_metricas_reputacion_empresas(usuario_ids):
+    return _obtener_metricas_reputacion_bulk(usuario_ids, 'empresa', 'desarrollador')
+
+
+def obtener_metricas_reputacion_desarrolladores(usuario_ids):
+    return _obtener_metricas_reputacion_bulk(usuario_ids, 'desarrollador', 'empresa')
+
+
+def _obtener_metricas_reputacion(usuario_id, destinatario, rol_evaluador):
+    return _obtener_metricas_reputacion_bulk(
+        [usuario_id], destinatario, rol_evaluador,
+    )[usuario_id]
+
+
+def _obtener_metricas_reputacion_bulk(usuario_ids, destinatario, rol_evaluador):
+    """Tres lecturas por lote: destinatarios, cohorte completa y configuración.
+
+    Solo se comparte trabajo dentro de esta llamada, sin cache persistente: una
+    valoración o cambio de m debe ser visible en la siguiente petición.
+    """
+    usuario_ids = set(usuario_ids)
+    if not usuario_ids:
+        return {}
+    from logs.db_objects import agregados_valoraciones
+
+    agregados = agregados_valoraciones(usuario_ids, rol_evaluador, using=Valoracion.objects.db)
+    if agregados is not None:
+        recibidas, globales = agregados
+    else:
+        campo = f'{destinatario}_id'
+        cohorte = Valoracion.objects.filter(rol_evaluador=rol_evaluador)
+        recibidas = {
+            fila[campo]: fila
+            for fila in cohorte.filter(**{f'{campo}__in': usuario_ids})
+            .order_by().values(campo).annotate(suma=Sum('puntuacion'), cantidad=Count('id'))
+        }
+        # C no se limita a los destinatarios de la página.
+        globales = cohorte.aggregate(suma=Sum('puntuacion'), cantidad=Count('id'))
+    promedio_global = (
+        Fraction(globales['suma'], globales['cantidad'])
+        if globales['cantidad'] else Fraction(3)
     )
     minimo_confianza = obtener_minimo_confianza_reputacion()
+    return {
+        usuario_id: _construir_metricas_reputacion(
+            recibidas.get(usuario_id, {'suma': 0, 'cantidad': 0}),
+            promedio_global, minimo_confianza,
+        )
+        for usuario_id in usuario_ids
+    }
+
+
+def _construir_metricas_reputacion(recibidas, promedio_global, minimo_confianza):
+    # Sumas enteras y cocientes exactos: Avg del ORM devuelve float y puede
+    # convertir un empate 1.375 en 1.374999... antes del redondeo final.
     cantidad = recibidas['cantidad']
+    promedio_simple = Fraction(recibidas['suma'] or 0, cantidad or 1)
     return {
         'reputacion': calcular_reputacion_bayesiana(
             promedio_simple,
@@ -116,10 +178,27 @@ def obtener_metricas_reputacion_desarrollador(usuario_id: int) -> dict[str, Any]
             promedio_global,
             minimo_confianza,
         ),
-        'promedio_simple': promedio_simple,
+        'promedio_simple': Decimal(promedio_simple.numerator) / Decimal(promedio_simple.denominator),
         'cantidad': cantidad,
+        'referencia_inicial': cantidad == 0,
         'minimo_confianza': minimo_confianza,
-        'promedio_global': promedio_global,
+        'promedio_global': Decimal(promedio_global.numerator) / Decimal(promedio_global.denominator),
+        'promedio_simple_exacto': str(promedio_simple),
+        'promedio_global_exacto': str(promedio_global),
+    }
+
+
+def serializar_metricas_reputacion(metricas):
+    """Serializa el desglose bayesiano transparente para respuestas JSON."""
+    return {
+        'reputacion': str(metricas['reputacion']),
+        'promedio_simple': f"{metricas['promedio_simple']:.2f}",
+        'cantidad': metricas['cantidad'],
+        'referencia_inicial': metricas['referencia_inicial'],
+        'minimo_confianza': metricas['minimo_confianza'],
+        'promedio_global': f"{metricas['promedio_global']:.2f}",
+        'promedio_simple_exacto': metricas['promedio_simple_exacto'],
+        'promedio_global_exacto': metricas['promedio_global_exacto'],
     }
 
 
@@ -180,6 +259,48 @@ def desarrolladores_pendientes(proyecto: Proyecto) -> QuerySet[Contratacion]:
             proyecto=proyecto, rol_evaluador='empresa'
         ).values_list('desarrollador_id', flat=True)
     )
+
+
+def contar_calificaciones_pendientes_empresa(usuario_id):
+    """RF 5.2.1: desarrolladores de proyectos finalizados pendientes por calificar por la empresa."""
+    pares_finalizados = set(
+        Contratacion.objects.filter(
+            empresa_id=usuario_id,
+            estado='finalizada',
+            proyecto__estado='finalizado',
+        ).values_list('proyecto_id', 'desarrollador_id')
+    )
+    if not pares_finalizados:
+        return 0
+    pares_valorados = set(
+        Valoracion.objects.filter(
+            empresa_id=usuario_id,
+            rol_evaluador='empresa',
+            proyecto_id__in={pid for pid, _ in pares_finalizados},
+        ).values_list('proyecto_id', 'desarrollador_id')
+    )
+    return len(pares_finalizados - pares_valorados)
+
+
+def contar_calificaciones_pendientes_desarrollador(usuario_id):
+    """RF 5.2.1: proyectos finalizados cuya empresa sigue pendiente por calificar por el dev."""
+    proyectos_finalizados = set(
+        Contratacion.objects.filter(
+            desarrollador_id=usuario_id,
+            estado='finalizada',
+            proyecto__estado='finalizado',
+        ).values_list('proyecto_id', flat=True)
+    )
+    if not proyectos_finalizados:
+        return 0
+    proyectos_valorados = set(
+        Valoracion.objects.filter(
+            desarrollador_id=usuario_id,
+            rol_evaluador='desarrollador',
+            proyecto_id__in=proyectos_finalizados,
+        ).values_list('proyecto_id', flat=True)
+    )
+    return len(proyectos_finalizados - proyectos_valorados)
 
 
 def obtener_fecha_cierre_fiable(proyecto: Proyecto) -> datetime | None:

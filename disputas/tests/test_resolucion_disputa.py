@@ -323,3 +323,50 @@ class TestEfectosColateralesResolucion:
         assert avance.estado == 'pendiente'
         assert hito.estado == 'en_revision'
 
+    @pytest.mark.parametrize('resolucion', ['cancelar_contrato', 'sancionar_desarrollador'])
+    def test_rf_1031_n16_multidesarrollador_solo_restablece_hito_del_dev_en_disputa(self, caso, resolucion):
+        """RF 10.3.1 / RF-N16: en proyectos con múltiples desarrolladores, resolver una disputa
+        por contrato solo restablece hitos y rechaza avances del desarrollador involucrado,
+        sin tocar hitos de otros colaboradores ni crear/alterar calificaciones automáticamente.
+        """
+        from django.contrib.auth import get_user_model
+        from proyectos.models import Valoracion
+
+        otro_dev = get_user_model().objects.create_user(
+            username='otro_dev_disputa_rf', email='otro_dev_disputa@test.jobdevs',
+            nombre='Otro Dev', rol='desarrollador', estado='activo', password='TestPass123!',
+        )
+        Contratacion.objects.create(
+            proyecto=caso['proyecto'], empresa=caso['empresa'],
+            desarrollador=otro_dev, estado='activa',
+        )
+        hito_disputa = Entregable.objects.create(
+            proyecto=caso['proyecto'], titulo='Hito Dev Disputa',
+            desarrollador=caso['dev'], estado='en_revision',
+        )
+        avance_disputa = Avance.objects.create(
+            proyecto=caso['proyecto'], entregable=hito_disputa, desarrollador=caso['dev'],
+            estado='pendiente', descripcion='Avance del dev en disputa',
+        )
+        hito_ajeno = Entregable.objects.create(
+            proyecto=caso['proyecto'], titulo='Hito Otro Dev',
+            desarrollador=otro_dev, estado='en_revision',
+        )
+        avance_ajeno = Avance.objects.create(
+            proyecto=caso['proyecto'], entregable=hito_ajeno, desarrollador=otro_dev,
+            estado='pendiente', descripcion='Avance de otro dev no involucrado',
+        )
+        valoraciones_antes = Valoracion.objects.filter(proyecto=caso['proyecto']).count()
+
+        resolver_disputa(caso['disputa'], caso['admin'], resolucion, DICTAMEN)
+
+        hito_disputa.refresh_from_db()
+        avance_disputa.refresh_from_db()
+        hito_ajeno.refresh_from_db()
+        avance_ajeno.refresh_from_db()
+        assert hito_disputa.estado == 'pendiente'
+        assert avance_disputa.estado == 'rechazado'
+        assert hito_ajeno.estado == 'en_revision'
+        assert avance_ajeno.estado == 'pendiente'
+        assert Valoracion.objects.filter(proyecto=caso['proyecto']).count() == valoraciones_antes
+

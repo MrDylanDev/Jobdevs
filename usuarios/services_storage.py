@@ -39,6 +39,13 @@ logger = logging.getLogger(__name__)
 
 _CARACTERES_INVALIDOS = re.compile(r'[^A-Za-z0-9._-]')
 
+R2_MAX_FILE_SIZE_BYTES_DEFAULT = 5 * 1024 * 1024  # 5 MB
+R2_ALLOWED_CONTENT_TYPES = frozenset({
+    'application/pdf',
+    'image/png',
+    'image/jpeg',
+})
+
 _REQUERIDOS_R2 = (
     'CLOUDFLARE_R2_ACCOUNT_ID',
     'CLOUDFLARE_R2_ACCESS_KEY_ID',
@@ -46,6 +53,11 @@ _REQUERIDOS_R2 = (
     'CLOUDFLARE_R2_BUCKET_NAME',
     'CLOUDFLARE_R2_ENDPOINT_URL',
 )
+
+
+def obtener_tamano_maximo_r2() -> int:
+    """Retorna el tamaño máximo permitido en bytes para subidas directas a R2 (M-04)."""
+    return int(getattr(settings, 'R2_MAX_FILE_SIZE_BYTES', R2_MAX_FILE_SIZE_BYTES_DEFAULT))
 
 
 def esta_configurado_r2() -> bool:
@@ -91,7 +103,7 @@ def generar_url_subida_prefirmada(
 
     Si se indica ``tamano_bytes`` se firma ``ContentLength``: R2 rechaza cualquier
     subida cuyo tamaño real difiera del declarado y validado por el servidor.
-
+    El tamaño debe estar entre 1 y el máximo configurado (M-04).
     Retorna un dict con ``url``, ``file_key``, ``content_type`` y ``expira_en``,
     o ``None`` si R2 no está configurado o el proveedor falla.
     """
@@ -100,6 +112,15 @@ def generar_url_subida_prefirmada(
             "Cloudflare R2 no está configurado; se usará almacenamiento local."
         )
         return None
+
+    max_size = obtener_tamano_maximo_r2()
+    tamano_validado = None
+    if tamano_bytes is not None:
+        tamano_validado = int(tamano_bytes)
+        if tamano_validado <= 0 or tamano_validado > max_size:
+            raise ValueError(
+                f"El tamaño del archivo debe estar entre 1 y {max_size} bytes."
+            )
 
     expiracion = int(
         expiracion_segundos
@@ -116,8 +137,8 @@ def generar_url_subida_prefirmada(
         'Key': file_key,
         'ContentType': content_type,
     }
-    if tamano_bytes is not None:
-        params['ContentLength'] = int(tamano_bytes)
+    if tamano_validado is not None:
+        params['ContentLength'] = tamano_validado
 
     try:
         cliente = obtener_cliente_r2()
@@ -133,11 +154,77 @@ def generar_url_subida_prefirmada(
         logger.exception("Error inesperado generando URL de subida R2: %s", exc)
         return None
 
-    return {
+    resultado = {
         'url': url,
         'file_key': file_key,
         'content_type': content_type,
         'expira_en': expiracion,
+    }
+    if tamano_validado is not None:
+        resultado['content_length'] = tamano_validado
+        resultado['max_size_bytes'] = max_size
+    return resultado
+
+
+def validar_objeto_r2(
+    file_key: str,
+    *,
+    prefijo_esperado: str | None = None,
+    content_types_permitidos=None,
+    max_size_bytes: int | None = None,
+) -> dict:
+    """Verifica existencia, prefijo, tamaño y MIME de un objeto en R2 vía head_object (M-04)."""
+    clave = str(file_key or '').strip()
+    if not clave or clave.startswith('/') or '..' in clave.split('/') or '\x00' in clave:
+        return {'valido': False, 'error': 'Clave de objeto R2 inválida.'}
+
+    if prefijo_esperado:
+        prefijo = str(prefijo_esperado).lstrip('/')
+        if not prefijo.endswith('/'):
+            prefijo += '/'
+        if not clave.startswith(prefijo):
+            return {'valido': False, 'error': 'El objeto no pertenece al prefijo autorizado.'}
+
+    if not esta_configurado_r2():
+        return {'valido': False, 'error': 'Cloudflare R2 no está configurado.'}
+
+    max_size = int(max_size_bytes) if max_size_bytes is not None else obtener_tamano_maximo_r2()
+    permitidos = (
+        frozenset(str(ct).lower() for ct in content_types_permitidos)
+        if content_types_permitidos is not None
+        else R2_ALLOWED_CONTENT_TYPES
+    )
+
+    try:
+        cliente = obtener_cliente_r2()
+        head = cliente.head_object(
+            Bucket=settings.CLOUDFLARE_R2_BUCKET_NAME,
+            Key=clave,
+        )
+    except (ClientError, BotoCoreError) as exc:
+        logger.warning("head_object falló para %s: %s", clave, exc)
+        return {'valido': False, 'error': 'El objeto no existe o no es accesible en R2.'}
+    except Exception as exc:  # noqa: BLE001
+        logger.exception("Error inesperado validando objeto R2 %s: %s", clave, exc)
+        return {'valido': False, 'error': 'No se pudo validar el objeto en R2.'}
+
+    content_length = int(head.get('ContentLength') or 0)
+    if content_length <= 0 or content_length > max_size:
+        return {
+            'valido': False,
+            'error': f'El tamaño del objeto ({content_length} B) excede el límite permitido ({max_size} B).',
+        }
+
+    raw_ct = str(head.get('ContentType') or '').split(';', 1)[0].strip().lower()
+    if raw_ct not in permitidos:
+        return {'valido': False, 'error': f'Tipo MIME real no admitido: {raw_ct or "desconocido"}.'}
+
+    return {
+        'valido': True,
+        'file_key': clave,
+        'content_length': content_length,
+        'content_type': raw_ct,
+        'etag': head.get('ETag'),
     }
 
 

@@ -184,7 +184,14 @@ if os.environ.get('USE_REDIS_CHANNEL_LAYER', '1' if _cache_backend == 'redis' el
         'default': {
             'BACKEND': 'channels_redis.core.RedisChannelLayer',
             'CONFIG': {
-                'hosts': [REDIS_URL],
+                # redis-py >=8 usa socket_timeout=5 por defecto, que compite
+                # con BZPOPMIN (5 s) de Channels y corta sockets inactivos.
+                # Mantener timeout de conexión sin limitar la lectura bloqueante.
+                'hosts': [{
+                    'address': REDIS_URL,
+                    'socket_timeout': None,
+                    'socket_connect_timeout': 5,
+                }],
             },
         },
     }
@@ -243,6 +250,7 @@ STATIC_ROOT = BASE_DIR / 'staticfiles'
 # Media Files Settings
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'
+PRIVATE_MEDIA_ROOT = Path(os.environ.get('DJANGO_PRIVATE_MEDIA_ROOT') or (BASE_DIR / 'private_media'))
 
 # ==============================================================================
 # Observabilidad: logs técnicos del servidor (SCRUM-317 / HU-A18)
@@ -255,6 +263,11 @@ LOG_FILE_APP = Path(os.environ.get('DJANGO_LOG_FILE', LOGS_DIR / 'jobdevs.log'))
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
+    'filters': {
+        'redact_sensitive_tokens': {
+            '()': 'config.log_filters.SensitiveTokenRedactionFilter',
+        },
+    },
     'formatters': {
         'verbose': {
             'format': '{levelname} {asctime} {name} {module} {message}',
@@ -265,6 +278,7 @@ LOGGING = {
         'console': {
             'class': 'logging.StreamHandler',
             'formatter': 'verbose',
+            'filters': ['redact_sensitive_tokens'],
         },
         'file': {
             'class': 'logging.handlers.RotatingFileHandler',
@@ -272,6 +286,7 @@ LOGGING = {
             'maxBytes': 5 * 1024 * 1024,
             'backupCount': 3,
             'formatter': 'verbose',
+            'filters': ['redact_sensitive_tokens'],
             'encoding': 'utf-8',
         },
     },

@@ -233,6 +233,9 @@ class TestVerifyDbRecoveryCli:
             "COMMIT;\n",
             encoding="utf-8",
         )
+        volcado.with_name(backups.checksum_filename(volcado.name)).write_text(
+            f'{backups.sha256_of(volcado)}  {volcado.name}\n', encoding='utf-8',
+        )
         proceso = _ejecutar_verify(
             tmp_path,
             "--desde-dump",

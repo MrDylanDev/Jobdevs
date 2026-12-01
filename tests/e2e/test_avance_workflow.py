@@ -68,7 +68,9 @@ class TestAvanceWorkflowE2E:
         page.fill('#username', username)
         page.fill('#password', password)
         page.locator('.btn-submit-tech:has-text("INGRESAR")').click(force=True)
-        page.wait_for_timeout(2000)
+        # Esperar la redirección real del login antes de navegar al avance.
+        # Un sleep fijo puede terminar mientras el dashboard sigue cargando.
+        page.wait_for_url('**/dashboard/', wait_until='domcontentloaded', timeout=15000)
 
     def test_dev_submits_avance(self, page, live_server):
         """Dev submits an avance with archivo_url, hito moves to en_revision."""
