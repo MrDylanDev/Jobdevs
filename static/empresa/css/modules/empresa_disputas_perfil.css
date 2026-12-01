@@ -80,9 +80,9 @@
 }
 
 .btn-linkedin-edit:hover {
-  background: var(--corp-brand-neon);
+  background: var(--corp-brand-accent);
   color: #000000;
-  border-color: var(--corp-brand-neon);
+  border-color: var(--corp-brand-accent);
   transform: translateY(-1px);
   box-shadow: var(--corp-shadow-sm);
 }
@@ -112,7 +112,7 @@
 .btn-linkedin-verify.is-verified {
   background: var(--corp-brand-light);
   color: var(--corp-brand);
-  border: 1px solid rgba(0, 230, 118, 0.25);
+  border: 1px solid rgba(22, 163, 74, 0.25);
 }
 
 .btn-linkedin-verify.is-verified:hover {
@@ -746,19 +746,19 @@
 .disp-status-badge.abierta {
   background: var(--corp-danger-light);
   color: var(--corp-danger);
-  border: 1px solid rgba(220, 38, 38, 0.2);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.2);
 }
 
 .disp-status-badge.en_mediacion {
   background: var(--corp-warning-light);
   color: var(--corp-warning);
-  border: 1px solid rgba(217, 119, 6, 0.2);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.2);
 }
 
 .disp-status-badge.resuelta {
   background: var(--corp-success-light);
   color: var(--corp-success);
-  border: 1px solid rgba(5, 150, 105, 0.2);
+  border: 1px solid rgba(var(--success-rgb, 22, 163, 74), 0.2);
 }
 
 .disp-status-badge.cancelada {
@@ -820,7 +820,7 @@
 
 .btn-disputa-iniciar {
   font-weight: 600;
-  border: 1px solid rgba(220, 38, 38, 0.3);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.3);
 }
 
 /* Solo color: el layout (display, gap, padding, radius) lo define .disp-notice en disputas.css */

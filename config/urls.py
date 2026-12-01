@@ -34,8 +34,8 @@ urlpatterns += i18n_patterns(
     path('favoritos/', include('favoritos.urls')),
     path('disputas/', include('disputas.urls')),
     
-    # Admin → redirige al dashboard custom
-    path('admin/', RedirectView.as_view(url='/admin/dashboard/', permanent=False)),
+    # Admin → redirige al dashboard custom preservando el prefijo de idioma activo
+    path('admin/', RedirectView.as_view(pattern_name='dashboard_admin', permanent=False)),
     prefix_default_language=False,
 )
 

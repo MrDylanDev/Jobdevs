@@ -20,7 +20,11 @@ from notificaciones.services import depurar_notificaciones, notificar_usuario
 from postulaciones import services as postulaciones_services
 from postulaciones.models import Postulacion
 from proyectos.models import Proyecto, Valoracion
-from proyectos.services import regularizar_cierre_historico
+from proyectos.services import (
+    obtener_metricas_reputacion_desarrolladores,
+    obtener_metricas_reputacion_empresas,
+    regularizar_cierre_historico,
+)
 
 from ..decorators import requiere_rol, requiere_usuario_activo
 from ..models import Usuario
@@ -68,13 +72,18 @@ def dashboard_admin(request):
     # lectura sobre tablas completas, las más costosas con +10.000 registros.
     def _global_stats():
         user_stats = Usuario.objects.aggregate(
-            total_empresas=Count('id', filter=Q(rol='empresa', is_active=True)),
-            total_devs=Count('id', filter=Q(rol='desarrollador', is_active=True)),
+            total_usuarios=Count('id'),
+            total_empresas=Count('id', filter=Q(rol='empresa')),
+            total_devs=Count('id', filter=Q(rol='desarrollador')),
+            empresas_activas=Count('id', filter=Q(rol='empresa', estado='activo', is_active=True)),
+            desarrolladores_activos=Count('id', filter=Q(rol='desarrollador', estado='activo', is_active=True)),
+            usuarios_activos=Count('id', filter=Q(estado='activo', is_active=True)),
         )
         # SCRUM-226 (RF 1.3.1): métricas de cuentas inactivas y suspendidas.
         user_stats['inactivos'] = Usuario.objects.filter(estado='inactivo').count()
         user_stats['suspendidos'] = Usuario.objects.filter(estado='suspendido').count()
         proy_stats = Proyecto.objects.aggregate(
+            total_proyectos=Count('id'),
             p_pub=Count('id', filter=Q(estado='publicado')),
             p_des=Count('id', filter=Q(estado='en_desarrollo')),
             p_fin=Count('id', filter=Q(estado='finalizado')),
@@ -90,12 +99,16 @@ def dashboard_admin(request):
     user_stats, proy_stats, post_pen, promedio_global, p_ret = cached_or_compute(
         'admin:global_stats', 60, _global_stats
     )
+    # Durante un despliegue puede sobrevivir hasta 60 s el esquema anterior.
+    # Mantener la clave compartida conserva la invalidación de admin_api.
+    if 'total_usuarios' not in user_stats or 'total_proyectos' not in proy_stats:
+        user_stats, proy_stats, post_pen, promedio_global, p_ret = _global_stats()
 
     total_empresas = user_stats['total_empresas']
     total_devs = user_stats['total_devs']
     usuarios_inactivos = user_stats['inactivos']
     usuarios_suspendidos = user_stats['suspendidos']
-    total_usuarios = total_empresas + total_devs
+    total_usuarios = user_stats['total_usuarios']
     
     user_q = request.GET.get('user_q', '').strip()
     user_rol = request.GET.get('user_rol', '').strip()
@@ -141,12 +154,17 @@ def dashboard_admin(request):
         proyectos_comp=Count('contrataciones_dev',
             filter=Q(contrataciones_dev__estado='finalizada')),
     )
-    ranking_top = list(desarrolladores_qs.filter(promedio__gte=4.0)
+    ranking_top_raw = list(desarrolladores_qs.filter(promedio__gte=4.0)
         .order_by('-promedio', '-proyectos_comp')[:5]
         .values_list('nombre', 'proyectos_comp', 'promedio', 'id'))
-    ranking_bajo = list(desarrolladores_qs.filter(promedio__gt=0, promedio__lt=4.0)
+    ranking_bajo_raw = list(desarrolladores_qs.filter(promedio__gt=0, promedio__lt=4.0)
         .order_by('promedio', 'proyectos_comp')[:5]
         .values_list('nombre', 'proyectos_comp', 'promedio', 'id'))
+    metricas_rank_devs = obtener_metricas_reputacion_desarrolladores(
+        [r[3] for r in ranking_top_raw + ranking_bajo_raw]
+    )
+    ranking_top = [(*r, metricas_rank_devs.get(r[3])) for r in ranking_top_raw]
+    ranking_bajo = [(*r, metricas_rank_devs.get(r[3])) for r in ranking_bajo_raw]
 
     salud_global = (promedio_global, p_ret)
 
@@ -158,12 +176,17 @@ def dashboard_admin(request):
             filter=Q(valoraciones_como_empresa__rol_evaluador='desarrollador')),
         nombre_empresa=Coalesce(F('perfil_empresa__nombre_empresa'), Value('')),
     )
-    ranking_empresas_top = list(empresas_qs.filter(promedio__gte=4.0)
+    ranking_empresas_top_raw = list(empresas_qs.filter(promedio__gte=4.0)
         .order_by('-promedio', '-total_eval')[:5]
         .values_list('nombre', 'nombre_empresa', 'promedio', 'total_eval', 'id'))
-    ranking_empresas_bajo = list(empresas_qs.filter(promedio__gt=0, promedio__lt=4.0)
+    ranking_empresas_bajo_raw = list(empresas_qs.filter(promedio__gt=0, promedio__lt=4.0)
         .order_by('promedio', 'total_eval')[:5]
         .values_list('nombre', 'nombre_empresa', 'promedio', 'total_eval', 'id'))
+    metricas_rank_emps = obtener_metricas_reputacion_empresas(
+        [r[4] for r in ranking_empresas_top_raw + ranking_empresas_bajo_raw]
+    )
+    ranking_empresas_top = [(*r, metricas_rank_emps.get(r[4])) for r in ranking_empresas_top_raw]
+    ranking_empresas_bajo = [(*r, metricas_rank_emps.get(r[4])) for r in ranking_empresas_bajo_raw]
 
     resenas_auditoria = []
     for v in Valoracion.objects.select_related('empresa', 'desarrollador').order_by('-fecha')[:10]:
@@ -221,6 +244,9 @@ def dashboard_admin(request):
         'total_usuarios': total_usuarios,
         'total_devs': total_devs,
         'total_empresas': total_empresas,
+        'empresas_activas': user_stats['empresas_activas'],
+        'desarrolladores_activos': user_stats['desarrolladores_activos'],
+        'usuarios_activos': user_stats['usuarios_activos'],
         'post_pen': post_pen,
         'promedio_global': promedio_global,
         'usuarios_todos': usuarios_lista,
@@ -358,6 +384,8 @@ def admin_toggle_usuario(request, usuario_id):
         tabla_afectada='usuarios',
         registro_id=user.id,
     )
+    from .admin_api import invalidar_cache_administradores
+    invalidar_cache_administradores()
     messages.info(request, f"Estado del usuario {user.username} actualizado a {user.estado}.")
     return redirect(reverse('dashboard_admin') + '?section=usersSection')
 
@@ -392,6 +420,12 @@ def admin_reactivar_proyecto(request, proyecto_id):
             vacantes=proyecto.vacantes,
             estado='publicado',
             proyecto_origen=proyecto,
+        )
+        # Publicación inicial independiente: no hay estado anterior.
+        sucesor.historial_estados.create(
+            estado_anterior=None,
+            estado_nuevo='publicado',
+            cambiado_por=request.user,
         )
         registrar_auditoria(
             usuario=request.user,
@@ -430,20 +464,41 @@ def admin_depurar_notificaciones(request):
         dias = int(request.POST.get('dias', 90))
     except (TypeError, ValueError):
         dias = 90
-    dias = max(0, dias)
+    if dias < 0:
+        msg = 'Los días deben ser un entero positivo o cero.'
+        if _es_htmx_request(request):
+            return _htmx_admin_section_response(
+                request,
+                'administrador/partials/_sec_chat_config.html',
+                _contexto_sec_chat_config(active_section='configSection'),
+                'error',
+                msg,
+            )
+        messages.error(request, msg)
+        return redirect(destino)
 
     incluir_no_leidas = request.POST.get('incluir_no_leidas') in ('on', 'true', '1')
+    dry_run = request.POST.get('dry_run') in ('on', 'true', '1')
 
     borradas = depurar_notificaciones(
-        dias=dias, incluir_no_leidas=incluir_no_leidas
+        dias=dias, incluir_no_leidas=incluir_no_leidas, dry_run=dry_run
     )
 
+    accion = (
+        f"Simulación de depuración: {borradas} elegibles (> {dias} días)"
+        if dry_run else
+        f"Depuración de notificaciones: {borradas} eliminadas (> {dias} días)"
+    )
     registrar_auditoria(
         usuario=request.user,
-        accion=f"Depuración de notificaciones: {borradas} eliminadas (> {dias} días)"[:300],
+        accion=accion[:300],
         tabla_afectada='notificaciones',
     )
-    msg = f"Se depuraron {borradas} notificaciones antiguas exitosamente."
+    msg = (
+        f"Simulación: {borradas} notificaciones elegibles; no se eliminó ninguna."
+        if dry_run else
+        f"Se depuraron {borradas} notificaciones antiguas exitosamente."
+    )
     if _es_htmx_request(request):
         return _htmx_admin_section_response(
             request,

@@ -72,7 +72,7 @@
                             title="{% if p.id in favoritos_ids %}Quitar de favoritos{% else %}Guardar en favoritos{% endif %}"
                             class="fav-toggle-btn {% if p.id in favoritos_ids %}is-favorito{% endif %}">
                       {% if p.id in favoritos_ids %}
-                        <i style="color:var(--danger, #ef4444); fill:var(--danger, #ef4444);" data-lucide="heart"></i>
+                        <i style="color:var(--danger, #dc2626); fill:var(--danger, #dc2626);" data-lucide="heart"></i>
                       {% else %}
                         <i style="color:var(--text-muted); fill:none;" data-lucide="heart"></i>
                       {% endif %}
@@ -113,9 +113,13 @@
                       {{ p.empresa.nombre|default:p.empresa.username }}
                     </div>
                     <div class="explore-empresa-sub">
-                      {% if p.empresa_reputacion > 0 %}
-                        <i data-lucide="star" style="width:11px; height:11px; color:#f59e0b; fill:#f59e0b;"></i>
-                        <span style="color:#f59e0b; font-weight:600;">{{ p.empresa_reputacion|floatformat:1 }}</span>
+                      {% if p.empresa_metricas_reputacion %}
+                        <i data-lucide="star" style="width:11px; height:11px; color:var(--warning, #b45309); fill:var(--warning, #b45309);"></i>
+                        <span style="color:var(--warning, #b45309); font-weight:600;">{{ p.empresa_metricas_reputacion.reputacion }}</span>
+                        <span style="font-size:11px; color:var(--text-muted);">{% if p.empresa_metricas_reputacion.cantidad == 0 %}(ref. inicial · 0){% else %}(simple {{ p.empresa_metricas_reputacion.promedio_simple|floatformat:2 }} · {{ p.empresa_metricas_reputacion.cantidad }}){% endif %}</span>
+                      {% elif p.empresa_reputacion > 0 %}
+                        <i data-lucide="star" style="width:11px; height:11px; color:var(--warning, #b45309); fill:var(--warning, #b45309);"></i>
+                        <span style="color:var(--warning, #b45309); font-weight:600;">{{ p.empresa_reputacion|floatformat:1 }}</span>
                       {% else %}
                         <span>Empresa nueva</span>
                       {% endif %}

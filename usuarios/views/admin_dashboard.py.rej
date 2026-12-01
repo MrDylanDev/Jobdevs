@@ -1,0 +1,139 @@
+--- usuarios/views/admin_dashboard.py
++++ usuarios/views/admin_dashboard.py
+@@ -166,7 +171,7 @@ def _contexto_sec_proyectos(request=None, proy_stats=None, p_ret=None, active_se
+     p_pub = proy_stats['p_pub']
+     p_des = proy_stats['p_des']
+     p_fin = proy_stats['p_fin']
+-    total_proyectos = p_pub + p_des + p_fin
++    total_proyectos = proy_stats['total_proyectos']
+ 
+     proy_q = request.GET.get('proy_q', '').strip() if request is not None else ''
+     proy_estado = request.GET.get('proy_estado', '').strip() if request is not None else ''
+@@ -267,14 +272,19 @@ def _contexto_sec_chat_config(incluir_catalogo_y_chat=False, admin_ids=None, act
+         return ctx
+ 
+     # Catálogo completo para la sección integrada Explorar en Admin
++
+     proyectos_catalogo = list(Proyecto.objects.select_related(
+         'empresa', 'empresa__perfil_empresa', 'categoria'
+     ).annotate(
+         num_postulaciones=Count('postulaciones', distinct=True),
+-        empresa_reputacion=Coalesce(Avg('empresa__valoraciones_como_empresa__puntuacion',
+-            filter=Q(empresa__valoraciones_como_empresa__rol_evaluador='desarrollador')),
+-            Value(0.0), output_field=FloatField())
+     ).order_by('-fecha_publicacion')[:60])
++    metricas_catalogo_emp = obtener_metricas_reputacion_empresas(
++        [p.empresa_id for p in proyectos_catalogo]
++    )
++    for p in proyectos_catalogo:
++        m_emp = metricas_catalogo_emp.get(p.empresa_id)
++        p.empresa_metricas_reputacion = m_emp
++        p.empresa_reputacion = float(m_emp['reputacion']) if m_emp is not None else 0.0
+ 
+     if admin_ids is None:
+         admin_ids = get_admin_ids()
+@@ -345,13 +355,18 @@ def dashboard_admin(request):
+     # lectura sobre tablas completas, las más costosas con +10.000 registros.
+     def _global_stats():
+         user_stats = Usuario.objects.aggregate(
+-            total_empresas=Count('id', filter=Q(rol='empresa', is_active=True)),
+-            total_devs=Count('id', filter=Q(rol='desarrollador', is_active=True)),
++            total_usuarios=Count('id'),
++            total_empresas=Count('id', filter=Q(rol='empresa')),
++            total_devs=Count('id', filter=Q(rol='desarrollador')),
++            empresas_activas=Count('id', filter=Q(rol='empresa', estado='activo', is_active=True)),
++            desarrolladores_activos=Count('id', filter=Q(rol='desarrollador', estado='activo', is_active=True)),
++            usuarios_activos=Count('id', filter=Q(estado='activo', is_active=True)),
+         )
+         # SCRUM-226 (RF 1.3.1): métricas de cuentas inactivas y suspendidas.
+         user_stats['inactivos'] = Usuario.objects.filter(estado='inactivo').count()
+         user_stats['suspendidos'] = Usuario.objects.filter(estado='suspendido').count()
+         proy_stats = Proyecto.objects.aggregate(
++            total_proyectos=Count('id'),
+             p_pub=Count('id', filter=Q(estado='publicado')),
+             p_des=Count('id', filter=Q(estado='en_desarrollo')),
+             p_fin=Count('id', filter=Q(estado='finalizado')),
+@@ -860,15 +900,18 @@ def admin_crear_excepcion_ficha_sena(request):
+     except (PerfilDesarrollador.DoesNotExist, ValueError, TypeError):
+         return _error_resp('El desarrollador indicado no existe.')
+ 
+-    fecha_expiracion = None
+-    if dias_vigencia_raw:
+-        try:
+-            dias = int(dias_vigencia_raw)
+-        except (TypeError, ValueError):
+-            return _error_resp('Los días de vigencia deben ser un número entero.')
+-        if dias <= 0:
+-            return _error_resp('Los días de vigencia deben ser mayores que cero.')
++    if not dias_vigencia_raw:
++        return _error_resp('Los días de vigencia son obligatorios para una excepción temporal.')
++    try:
++        dias = int(dias_vigencia_raw)
++    except (TypeError, ValueError):
++        return _error_resp('Los días de vigencia deben ser un número entero.')
++    if dias <= 0:
++        return _error_resp('Los días de vigencia deben ser mayores que cero.')
++    try:
+         fecha_expiracion = timezone.now() + timedelta(days=dias)
++    except OverflowError:
++        return _error_resp('Los días de vigencia exceden el rango de fechas permitido.')
+ 
+     with transaction.atomic():
+         excepcion = ExcepcionFichaSena.objects.create(
+@@ -914,8 +957,8 @@ def admin_revocar_excepcion_ficha_sena(request, excepcion_id):
+             ExcepcionFichaSena.objects.select_for_update().select_related('desarrollador__usuario'),
+             id=excepcion_id,
+         )
+-        excepcion.activa = False
+-        excepcion.save(update_fields=['activa'])
++        from logs.db_maintenance import revocar_excepcion
++        revocar_excepcion(excepcion.pk)
+ 
+         LogAuditoria.objects.create(
+             usuario=request.user,
+@@ -952,20 +995,41 @@ def admin_depurar_notificaciones(request):
+         dias = int(request.POST.get('dias', 90))
+     except (TypeError, ValueError):
+         dias = 90
+-    dias = max(0, dias)
++    if dias < 0:
++        msg = 'Los días deben ser un entero positivo o cero.'
++        if _es_htmx_request(request):
++            return _htmx_admin_section_response(
++                request,
++                'administrador/partials/_sec_chat_config.html',
++                _contexto_sec_chat_config(active_section='configSection'),
++                'error',
++                msg,
++            )
++        messages.error(request, msg)
++        return redirect(destino)
+ 
+     incluir_no_leidas = request.POST.get('incluir_no_leidas') in ('on', 'true', '1')
+ 
++    dry_run = request.POST.get('dry_run') in ('on', 'true', '1')
+     borradas = depurar_notificaciones(
+-        dias=dias, incluir_no_leidas=incluir_no_leidas
++        dias=dias, incluir_no_leidas=incluir_no_leidas, dry_run=dry_run
+     )
+ 
++    accion = (
++        f"Simulación de depuración: {borradas} elegibles (> {dias} días)"
++        if dry_run else
++        f"Depuración de notificaciones: {borradas} eliminadas (> {dias} días)"
++    )
+     LogAuditoria.objects.create(
+         usuario=request.user,
+-        accion=f"Depuración de notificaciones: {borradas} eliminadas (> {dias} días)"[:300],
++        accion=accion[:300],
+         tabla_afectada='notificaciones',
+     )
+-    msg = f"Se depuraron {borradas} notificaciones antiguas exitosamente."
++    msg = (
++        f"Simulación: {borradas} notificaciones elegibles; no se eliminó ninguna."
++        if dry_run else
++        f"Se depuraron {borradas} notificaciones antiguas exitosamente."
++    )
+     if _es_htmx_request(request):
+         return _htmx_admin_section_response(
+             request,

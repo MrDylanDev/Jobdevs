@@ -49,6 +49,8 @@ def browser(request):
     options = {'channel': channel} if channel else {}
     with sync_playwright() as p:
         browser = getattr(p, engine).launch(headless=True, **options)
+        # Los tests que abren un perfil persistente deben usar el mismo motor y canal.
+        browser.launch_options = options
         _report_browser_version(request.config, request.param, browser.version)
         yield browser
         browser.close()
@@ -69,6 +71,10 @@ def page(browser, live_server):
     """Create a new page for each test, pointing at the live server."""
     context = browser.new_context(viewport={'width': 1280, 'height': 800})
     page = context.new_page()
+    in_flight = set()
+    page.on('request', lambda req: in_flight.add(req))
+    page.on('requestfinished', lambda req: in_flight.discard(req))
+    page.on('requestfailed', lambda req: in_flight.discard(req))
     # LiveServerTestCase sirve WSGI: un EventSource infinito deja hilos activos
     # que acceden a la BD de pruebas tras su cierre. Los SSE se prueban aparte.
     page.route('**/notificaciones/stream/**', lambda route: route.fulfill(status=204))
@@ -77,7 +83,10 @@ def page(browser, live_server):
     # django_db(transaction=True) haga FLUSH sobre SQLite :memory: compartido.
     try:
         if not page.is_closed():
-            page.wait_for_load_state('networkidle', timeout=3000)
+            for _ in range(30):
+                if not in_flight:
+                    break
+                page.wait_for_timeout(100)
     except Exception:
         pass
     context.close()
@@ -89,6 +98,10 @@ def login_user(page, live_server):
     def _login(user):
         client = Client()
         client.force_login(user)
+        # Dispose of the previous role's page and its pending HTMX requests
+        # before replacing cookies; late responses can otherwise replace the
+        # new role's CSRF cookie after its form has already been rendered.
+        page.goto('about:blank')
         page.context.clear_cookies()
         page.context.add_cookies([{
             'name': 'sessionid',

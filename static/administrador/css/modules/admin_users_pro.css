@@ -191,9 +191,9 @@
 }
 
 .user-icon-btn.is-danger:hover {
-  border-color: rgba(239, 68, 68, 0.30);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.30);
   color: var(--danger);
-  background: rgba(239, 68, 68, 0.10);
+  background: rgba(var(--danger-rgb, 220, 38, 38), 0.10);
 }
 
 /* ========== USERS PRO SHELL (STRIPE / LINEAR) ========== */

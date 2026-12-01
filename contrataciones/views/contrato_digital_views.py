@@ -336,12 +336,46 @@ def ver_contrato_digital(request, contrato_id):
             return redirect('ver_contrato_digital', contrato_id=contrato.id)
 
         with transaction.atomic():
+            # H-03: bloquear y releer contrato dentro de la transacción para serializar
+            # contra firmas concurrentes y nunca sobrescribir firmas/hashes con estado obsoleto.
+            contrato = (
+                ContratoDigital.objects.select_for_update()
+                .select_related('postulacion__proyecto__empresa', 'postulacion__desarrollador')
+                .get(id=contrato_id)
+            )
+            postulacion = contrato.postulacion
+            if (
+                contrato.estado in ('borrador', 'pendiente_firma')
+                and postulacion.estado == 'en_negociacion'
+                and postulacion.fecha_limite_negociacion
+                and postulacion.fecha_limite_negociacion < timezone.now()
+            ):
+                from postulaciones.services import expirar_negociacion
+                expirar_negociacion(postulacion.id)
+                contrato.refresh_from_db()
+                postulacion.refresh_from_db()
+
+            if not _contrato_editable(contrato):
+                msg = "El contrato ya no puede editarse porque tiene firmas o no está en negociación."
+                if _es_xhr(request):
+                    return JsonResponse({'status': 'error', 'message': msg}, status=409)
+                if _es_htmx(request):
+                    return _render_contrato_htmx(
+                        request, contrato, rol_contrato,
+                        error_terminos=msg,
+                        toast=('error', msg),
+                    )
+                messages.error(request, msg)
+                return redirect('ver_contrato_digital', contrato_id=contrato.id)
+
             contrato.monto = monto
             contrato.moneda = moneda
             contrato.forma_pago = forma_pago
             contrato.medio_pago = medio_pago
             contrato.comentarios_adicionales = request.POST.get('comentarios_adicionales', '').strip()
-            contrato.save()
+            contrato.save(
+                update_fields=['monto', 'moneda', 'forma_pago', 'medio_pago', 'comentarios_adicionales']
+            )
             registrar_auditoria(
                 usuario=request.user,
                 accion=f"Actualizó los términos del contrato digital #{contrato.id}",

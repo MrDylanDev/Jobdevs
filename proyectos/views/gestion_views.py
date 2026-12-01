@@ -15,6 +15,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from contrataciones.models import Contratacion
 from postulaciones.models import Postulacion
 
+from .. import services
 from ..models import CategoriaSolucion, Proyecto
 from ._helpers import _es_htmx, _espera_json
 
@@ -45,6 +46,11 @@ def crear_proyecto(request):
     categorias_solucion = CategoriaSolucion.objects.filter(activo=True)
 
     if request.method == 'POST':
+        pendientes_calificar = services.contar_calificaciones_pendientes_empresa(request.user.id)
+        if pendientes_calificar > 0:
+            return responder_error(
+                f"Debes calificar a los desarrolladores pendientes ({pendientes_calificar}) de tus proyectos finalizados antes de publicar un nuevo proyecto."
+            )
         try:
             try:
                 vacantes = int(request.POST.get('vacantes', 1))
@@ -274,13 +280,6 @@ def editar_proyecto(request, proyecto_id):
             request, "No puedes editar un proyecto retirado, finalizado o en disputa."
         )
         return redirect('dashboard_empresa')
-
-    if Contratacion.objects.filter(proyecto=proyecto, estado='activa').exists():
-        messages.error(
-            request,
-            "No puedes modificar un proyecto con contratos activos. Finalízalo o retíralo primero.",
-        )
-        return redirect('gestionar_hitos', proyecto_id=proyecto.id)
 
     permite_edicion_tecnica = (
         proyecto.estado == 'publicado'

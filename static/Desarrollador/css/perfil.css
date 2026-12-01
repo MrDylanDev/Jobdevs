@@ -20,7 +20,7 @@ body {
 .logo {
   font-weight: 700;
   font-size: 1.3rem;
-  color: #6b5bff;
+  color: var(--accent, #16a34a);
 }
 
 .nav-links {
@@ -36,7 +36,7 @@ body {
 }
 
 .nav-links a:hover {
-  color: #6b5bff;
+  color: var(--accent, #16a34a);
 }
 
 .perfil {
@@ -56,13 +56,13 @@ body {
   width: 150px;
   height: 150px;
   border-radius: 50%;
-  border: 3px solid #6b5bff;
+  border: 3px solid var(--accent, #16a34a);
   object-fit: cover;
 }
 
 .foto-perfil button {
   margin-top: 10px;
-  background-color: #6b5bff;
+  background-color: var(--accent-hover, #15803d);
   color: #fff;
   border: none;
   padding: 8px 12px;
@@ -71,7 +71,7 @@ body {
 }
 
 .foto-perfil button:hover {
-  background-color: #5848e8;
+  background-color: color-mix(in srgb, var(--accent-hover, #15803d) 85%, #000);
 }
 
 .info-perfil {
@@ -101,7 +101,7 @@ body {
 }
 
 .proyectos h3 {
-  color: #6b5bff;
+  color: var(--accent, #16a34a);
 }
 
 .contenedor-proyectos {
@@ -120,11 +120,11 @@ body {
 
 .tarjeta:hover {
   transform: translateY(-5px);
-  box-shadow: 0 6px 20px rgba(107,91,255,0.3);
+  box-shadow: 0 6px 20px rgba(var(--accent-rgb, 22, 163, 74), 0.3);
 }
 
 .editar-btn {
-  background-color: #6b5bff;
+  background-color: var(--accent-hover, #15803d);
   color: #fff;
   border: none;
   padding: 8px 12px;
@@ -141,7 +141,7 @@ body {
 }
 
 .enlaces a {
-  color: #6b5bff;
+  color: var(--accent, #16a34a);
   text-decoration: none;
 }
 
@@ -155,7 +155,7 @@ body {
   margin-left: 8px;
   padding: 8px 12px;
   border: none;
-  background-color: #6b5bff;
+  background-color: var(--accent-hover, #15803d);
   color: #fff;
   border-radius: 6px;
   cursor: pointer;
@@ -166,7 +166,7 @@ body {
 }
 
 .completado {
-  border-left: 4px solid #6b5bff;
+  border-left: 4px solid var(--accent, #16a34a);
 }
 
 footer {

@@ -16,8 +16,8 @@
   --pp-accent-soft: #e6faf0;
   --pp-success: #00713f;
   --pp-success-soft: #e6faf0;
-  --pp-success-line: #bbf7d0;
-  --pp-warning: #d97706;
+  --pp-success-line: rgba(var(--success-rgb, 22, 163, 74), 0.35);
+  --pp-warning: #b45309;
   --pp-warning-soft: #fffbeb;
   --pp-danger: #dc2626;
   --pp-danger-soft: #fef2f2;
@@ -34,15 +34,15 @@
   --pp-soft: #141414;
   --pp-line: #1a1a1a;
   --pp-surface: #0a0a0a;
-  --pp-accent: #00e676;
-  --pp-accent-soft: rgba(0, 230, 118, 0.15);
-  --pp-success: #00e676;
-  --pp-success-soft: rgba(0, 230, 118, 0.15);
+  --pp-accent: #16a34a;
+  --pp-accent-soft: rgba(22, 163, 74, 0.15);
+  --pp-success: #16a34a;
+  --pp-success-soft: rgba(22, 163, 74, 0.15);
   --pp-success-line: #00713f;
-  --pp-warning: #f59e0b;
-  --pp-warning-soft: rgba(245, 158, 11, 0.15);
-  --pp-danger: #ef4444;
-  --pp-danger-soft: rgba(239, 68, 68, 0.15);
+  --pp-warning: #b45309;
+  --pp-warning-soft: rgba(180, 83, 9, 0.15);
+  --pp-danger: #dc2626;
+  --pp-danger-soft: rgba(220, 38, 38, 0.15);
   color: var(--pp-ink);
 }
 
@@ -99,7 +99,7 @@
   padding: 28px;
   margin-bottom: 20px;
   background:
-    radial-gradient(circle at top right, rgba(0, 230, 118, 0.08), transparent 42%),
+    radial-gradient(circle at top right, rgba(22, 163, 74, 0.08), transparent 42%),
     var(--pp-surface);
   border: 1px solid var(--pp-line);
   border-radius: var(--pp-radius);
@@ -123,11 +123,11 @@
   justify-content: center;
   overflow: hidden;
   border-radius: 50%;
-  background: linear-gradient(135deg, #4f46e5, #3b82f6);
+  background: linear-gradient(135deg, #15803d, #16a34a);
   color: #fff;
   font-size: 30px;
   font-weight: 700;
-  box-shadow: 0 8px 20px rgba(79, 70, 229, 0.24);
+  box-shadow: 0 8px 20px rgba(22, 163, 74, 0.24);
 }
 
 .pp-avatar--empresa {
@@ -189,13 +189,13 @@
 
 .pp-badge.badge-en-revision {
   background: var(--pp-warning-soft);
-  border-color: #fde68a;
+  border-color: rgba(var(--warning-rgb, 180, 83, 9), 0.35);
   color: var(--pp-warning);
 }
 
 .pp-badge.badge-rechazada {
   background: var(--pp-danger-soft);
-  border-color: #fecaca;
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.3);
   color: var(--pp-danger);
 }
 
@@ -225,7 +225,7 @@
   height: 36px;
   flex: 0 0 36px;
   border-radius: 50%;
-  background: #dcfce7;
+  background: var(--pp-success-soft, #dcfce7);
   color: var(--pp-success);
 }
 
@@ -300,7 +300,7 @@
   display: inline-flex;
   align-items: center;
   gap: 2px;
-  color: #f59e0b;
+  color: var(--warning, #b45309);
 }
 
 .pp-star {
@@ -357,7 +357,7 @@
   color: var(--pp-ink);
 }
 
-.pp-stat-value.is-warning { color: #d97706; }
+.pp-stat-value.is-warning { color: #b45309; }
 .pp-stat-value.is-success { color: #15803d; }
 .pp-stat-value.is-accent { color: var(--pp-accent); }
 
@@ -449,7 +449,7 @@
   height: 38px;
   flex: 0 0 38px;
   border-radius: 50%;
-  background: linear-gradient(135deg, #4f46e5, #3b82f6);
+  background: linear-gradient(135deg, #15803d, #16a34a);
   color: #fff;
   font-size: 14px;
   font-weight: 700;
@@ -538,7 +538,7 @@
 .pp-rating-label svg {
   width: 12px;
   height: 12px;
-  color: #f59e0b;
+  color: var(--warning, #b45309);
 }
 
 .pp-rating-track {
@@ -552,7 +552,7 @@
 .pp-rating-fill {
   height: 100%;
   border-radius: 999px;
-  background: linear-gradient(90deg, #fbbf24, #f59e0b);
+  background: var(--warning, #b45309);
   transition: width 0.4s ease;
 }
 
@@ -587,11 +587,11 @@
   align-items: center;
   padding: 6px 12px;
   background: var(--pp-accent-soft);
-  border: 1px solid #dfe3ff;
+  border: 1px solid rgba(22, 163, 74, 0.25);
   border-radius: 10px;
   font-size: 12.5px;
   font-weight: 600;
-  color: #3730a3;
+  color: var(--pp-accent, #00713f);
 }
 
 /* ---------- Portafolio ---------- */
@@ -652,7 +652,7 @@
 }
 
 .pp-cta:hover {
-  background: #4338ca;
+  background: var(--accent-hover, #15803d);
   color: #fff;
 }
 
@@ -691,12 +691,12 @@
 
 .pp-project-tag {
   padding: 3px 9px;
-  background: #eff6ff;
-  border: 1px solid #bfdbfe;
+  background: #f1f5f9;
+  border: 1px solid #cbd5e1;
   border-radius: 999px;
   font-size: 10.5px;
   font-weight: 600;
-  color: #1d4ed8;
+  color: #475569;
   white-space: nowrap;
 }
 
@@ -735,7 +735,7 @@
   gap: 4px;
   padding: 6px 11px;
   background: #fff;
-  border: 1px solid #c7d2fe;
+  border: 1px solid #cbd5e1;
   border-radius: 9px;
   font-size: 12px;
   font-weight: 600;

@@ -3,10 +3,8 @@ from urllib.parse import urlencode
 from django.contrib.auth.decorators import login_required
 from django.core.paginator import Paginator
 from django.db.models import (
-    Avg,
     Count,
     F,
-    FloatField,
     IntegerField,
     OuterRef,
     Q,
@@ -26,6 +24,7 @@ from contrataciones.models import Contratacion
 from favoritos.models import Favorito
 from postulaciones.models import Postulacion
 
+from .. import services
 from ..models import CategoriaSolucion, Proyecto
 
 
@@ -57,16 +56,6 @@ def listar_proyectos(request):
         .annotate(
             # Hallazgo 10: distinct=True para evitar conteos inflados por joins adicionales
             num_postulaciones=Count('postulaciones', distinct=True),
-            empresa_reputacion=Coalesce(
-                Avg(
-                    'empresa__valoraciones_como_empresa__puntuacion',
-                    filter=Q(
-                        empresa__valoraciones_como_empresa__rol_evaluador='desarrollador'
-                    ),
-                ),
-                Value(0.0),
-                output_field=FloatField(),
-            ),
             contratos_activos=Coalesce(
                 Subquery(contratos_activos_sq, output_field=IntegerField()), Value(0)
             ),
@@ -118,7 +107,11 @@ def listar_proyectos(request):
     page_obj = paginator.get_page(page_number)
 
     proyectos = []
+    metricas_por_empresa = services.obtener_metricas_reputacion_empresas(
+        p.empresa_id for p in page_obj
+    )
     for p in page_obj:
+        metricas = metricas_por_empresa[p.empresa_id]
         logo = (
             p.empresa.perfil_empresa.logo.url
             if (hasattr(p.empresa, 'perfil_empresa') and p.empresa.perfil_empresa.logo)
@@ -135,7 +128,9 @@ def listar_proyectos(request):
             'fecha_publicacion': p.fecha_publicacion,
             'empresa_nombre': p.empresa.nombre,
             'num_postulaciones': p.num_postulaciones,
-            'empresa_reputacion': p.empresa_reputacion,
+            'empresa_reputacion': metricas['reputacion'],
+            'empresa_metricas_reputacion': metricas,
+            'empresa_fecha_verificacion': perfil.fecha_verificacion if perfil else None,
             'empresa_logo': logo,
             'empresa_verificada': perfil.es_verificada if perfil else False,
             'empresa_badge': perfil.badge_info if perfil else None,
@@ -155,6 +150,11 @@ def listar_proyectos(request):
         proyectos_json = []
         for p in proyectos:
             item = dict(p)
+            # Campo de presentación HTML; no cambia el contrato JSON legado.
+            item.pop('empresa_fecha_verificacion', None)
+            # Preservar el tipo numérico del campo JSON legado; el desglose
+            # conserva Decimal serializado y cocientes exactos para reproducirlo.
+            item['empresa_reputacion'] = float(p['empresa_reputacion'])
             if item.get('fecha_publicacion'):
                 item['fecha_publicacion'] = item['fecha_publicacion'].strftime(
                     '%d/%m/%Y'
@@ -233,12 +233,12 @@ def api_detalle_proyecto(request, proyecto_id):
     tiene_postulacion = Postulacion.objects.filter(
         proyecto=proyecto, desarrollador=user
     ).exists()
-    es_publicado = proyecto.estado == 'publicado'
+    es_abierto_catalogo = proyecto.estado == 'publicado' or proyecto.acepta_postulaciones
 
     wants_htmx = es_htmx(request, allow_format_param=True)
 
     es_dev = user.rol == 'desarrollador' and (
-        esta_contratado or tiene_postulacion or es_publicado
+        esta_contratado or tiene_postulacion or es_abierto_catalogo
     )
     if not (es_admin or es_empresa or es_dev):
         if wants_htmx:
@@ -277,6 +277,7 @@ def api_detalle_proyecto(request, proyecto_id):
                 'id': c.id,
                 'desarrollador': c.desarrollador.nombre or c.desarrollador.username,
                 'username': c.desarrollador.username,
+                'metricas_reputacion': services.obtener_metricas_reputacion_desarrollador(c.desarrollador_id),
                 'estado': c.estado,
                 'estado_label': c.get_estado_display(),
             }
@@ -358,7 +359,7 @@ def api_detalle_proyecto(request, proyecto_id):
                 'estilo': 'secondary',
             })
         elif (
-            es_publicado
+            es_abierto_catalogo
             and proyecto.acepta_postulaciones
             and proyecto.vacantes_disponibles > 0
         ):
@@ -411,6 +412,7 @@ def api_detalle_proyecto(request, proyecto_id):
                     if perfil_empresa
                     else 0
                 ),
+                'metricas_reputacion': services.obtener_metricas_reputacion_empresa(proyecto.empresa_id),
             },
             'hitos': hitos,
             'hitos_completados': completados,

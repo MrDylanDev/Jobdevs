@@ -120,10 +120,10 @@ class TestWorkflowCompletoVerificacionDesarrolladorSena:
         assert 'Aprendiz SENA' in empresa_content
         assert 'data-testid="badge-sena-postulante"' in empresa_content
 
-    def test_ciclo_2_registro_sin_ficha_bloqueo_solicitud_manual_y_resolucion_admin(
+    def test_ciclo_2_ficha_no_verificada_bloqueo_solicitud_manual_y_resolucion_admin(
         self, client, admin_user, empresa_user, proyecto_abierto
     ):
-        # 1. Aprendiz se registra sin ficha SENA
+        # 1. Aprendiz se registra con una ficha que no está en la lista blanca
         res_reg = client.post(reverse('registro'), {
             'username': 'aprendiz_manual',
             'nombre': 'Valentina Gómez',
@@ -132,6 +132,8 @@ class TestWorkflowCompletoVerificacionDesarrolladorSena:
             'email': 'valentina@sena.edu.co',
             'fecha_nacimiento': '2002-09-15',
             'rol': 'desarrollador',
+            'ficha': '2900888',
+            'programa_formacion': 'ADSO',
             'password1': 'ValentinaPass123!',
             'password2': 'ValentinaPass123!',
             'acepta_terminos': 'on',
@@ -270,6 +272,8 @@ class TestWorkflowCompletoVerificacionDesarrolladorSena:
             'email': 'laura@sena.edu.co',
             'fecha_nacimiento': '1999-05-20',
             'rol': 'desarrollador',
+            'ficha': '2900889',
+            'programa_formacion': 'ADSO',
             'password1': 'LauraPass123!',
             'password2': 'LauraPass123!',
             'acepta_terminos': 'on',

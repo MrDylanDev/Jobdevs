@@ -3,8 +3,11 @@ import json
 import logging
 
 from django.contrib.auth.decorators import login_required
+from django.contrib.auth.password_validation import validate_password
 from django.core.cache import cache
+from django.core.exceptions import ValidationError
 from django.core.paginator import Paginator
+from django.core.validators import validate_email
 from django.db import IntegrityError, transaction
 from django.db.models import Q
 from django.http import HttpResponse, JsonResponse
@@ -12,8 +15,10 @@ from django.shortcuts import get_object_or_404, render
 from django.utils.dateparse import parse_date
 
 from config.http import es_htmx
+from logs.csv_utils import sanitizar_celda_csv as _csv_safe
 from logs.models import LogAuditoria
 from logs.services import registrar_auditoria, registrar_auditorias
+from logs.views import _parsear_rango_fechas
 
 from ..decorators import api_ratelimit, requiere_rol
 from ..models import Usuario
@@ -21,15 +26,65 @@ from ..utils import invalidar_sesiones_activas_usuario
 
 logger = logging.getLogger(__name__)
 
+_ROLES_VALIDOS = frozenset(dict(Usuario._meta.get_field('rol').choices))
+_ESTADOS_VALIDOS = frozenset(('activo', 'inactivo', 'suspendido'))
+
+
+def _parsear_objeto_json(body):
+    """Parsea un cuerpo JSON exigiendo que la raíz sea un objeto (dict)."""
+    data = json.loads(body)
+    if not isinstance(data, dict):
+        raise ValueError('El JSON debe ser un objeto.')
+    return data
+
+
+def _validar_payload_usuario(data, campos_texto, *, exigir_requeridos=False):
+    """Valida tipos, email, rol, estado y contraseña para create/update admin (B-01)."""
+    if exigir_requeridos:
+        required = ['username', 'email', 'password', 'rol']
+        if not all(k in data for k in required):
+            return f'Faltan campos requeridos: {required}'
+    for campo in campos_texto:
+        if campo in data and not isinstance(data[campo], str):
+            return f'El campo {campo} debe ser texto.'
+    if exigir_requeridos:
+        if not data['username'].strip():
+            return 'El nombre de usuario es obligatorio.'
+        if not data['password']:
+            return 'La contraseña es obligatoria.'
+    if 'email' in data:
+        try:
+            validate_email(data['email'].strip())
+        except ValidationError:
+            return 'Email inválido.'
+    if 'rol' in data and data['rol'] not in _ROLES_VALIDOS:
+        return 'Rol inválido.'
+    if 'estado' in data and data['estado'] not in _ESTADOS_VALIDOS:
+        return 'Estado inválido.'
+    if exigir_requeridos:
+        usuario_tmp = Usuario(
+            username=data['username'].strip(),
+            email=data['email'].strip(),
+            nombre=(data.get('nombre') or '').strip(),
+            rol=data['rol'],
+        )
+        try:
+            validate_password(data['password'], user=usuario_tmp)
+        except ValidationError as exc:
+            return ' '.join(exc.messages)
+    return None
+
 
 def invalidar_cache_administradores():
-    """RNF-21: mantiene coherente la caché de administradores ante cualquier alta, baja o cambio de rol.
+    """Invalida identidades y estadísticas ante mutaciones administrativas.
 
-    Un solo punto para las tres rutas (crear, actualizar, eliminar) evita que se
-    repita el defecto de SCRUM-397: crear y actualizar invalidaban, eliminar no.
+    La segunda invalidación tras commit descarta una repoblación anterior a
+    confirmar la transacción. No borra cachés ajenas ni claves de rate limit.
     """
-    cache.delete('admin_id')
-    cache.delete('admin_ids_list')
+    claves = ('admin_id', 'admin_ids_list', 'admin:global_stats')
+    cache.delete_many(claves)
+    if transaction.get_connection().in_atomic_block:
+        transaction.on_commit(lambda: cache.delete_many(claves))
 
 
 @login_required
@@ -131,11 +186,21 @@ def api_crear_usuario(request):
         return JsonResponse({'error': 'Método no permitido. Use POST.'}, status=405)
 
     try:
-        data = json.loads(request.body)
-        required = ['username', 'email', 'password', 'rol']
-        if not all(k in data for k in required):
-            return JsonResponse({'error': f'Faltan campos requeridos: {required}'}, status=400)
+        try:
+            data = _parsear_objeto_json(request.body)
+        except ValueError as exc:
+            return JsonResponse({'error': str(exc)}, status=400)
 
+        error_validacion = _validar_payload_usuario(
+            data,
+            ('username', 'email', 'password', 'rol', 'nombre', 'identificacion', 'tipo_documento'),
+            exigir_requeridos=True,
+        )
+        if error_validacion:
+            return JsonResponse({'error': error_validacion}, status=400)
+
+        username = data['username'].strip()
+        email = data['email'].strip()
         nombre = (data.get('nombre') or '').strip()
         identificacion = (data.get('identificacion') or '').strip()
         tipo_doc = (data.get('tipo_documento') or '').strip().lower()
@@ -152,6 +217,8 @@ def api_crear_usuario(request):
                 identificacion = validar_documento_identidad(identificacion, doc_type)
             except ValueError as exc:
                 return JsonResponse({'error': str(exc)}, status=400)
+            if Usuario.objects.filter(identificacion=identificacion).exists():
+                return JsonResponse({'error': 'Ya existe otro usuario con esa identificación.'}, status=400)
 
         with transaction.atomic():
             extra = {}
@@ -161,8 +228,8 @@ def api_crear_usuario(request):
                 extra['identificacion'] = identificacion
 
             user = Usuario.objects.create_user(
-                username=data['username'],
-                email=data['email'],
+                username=username,
+                email=email,
                 password=data['password'],
                 rol=data['rol'],
                 **extra,
@@ -178,8 +245,6 @@ def api_crear_usuario(request):
                     defaults={'nombre_empresa': nombre or user.username},
                 )
         
-        if user.rol == 'administrador':
-            invalidar_cache_administradores()
         registrar_auditoria(
             usuario=request.user,
             accion=f'Creó el usuario {user.username}',
@@ -187,7 +252,8 @@ def api_crear_usuario(request):
             registro_id=user.id,
             valor_nuevo=f'email={user.email}; rol={user.rol}; estado={user.estado}',
         )
-            
+        invalidar_cache_administradores()
+
         return JsonResponse({'id': user.id, 'status': 'created'}, status=201)
     except IntegrityError:
         return JsonResponse({'error': 'El nombre de usuario o email ya existe.'}, status=409)
@@ -208,7 +274,15 @@ def api_actualizar_usuario(request, usuario_id):
         return JsonResponse({'error': 'Método no permitido. Use PUT.'}, status=405)
 
     try:
-        data = json.loads(request.body)
+        try:
+            data = _parsear_objeto_json(request.body)
+        except ValueError as exc:
+            return JsonResponse({'error': str(exc)}, status=400)
+        error_validacion = _validar_payload_usuario(
+            data, ('email', 'nombre', 'rol', 'estado', 'identificacion', 'tipo_documento')
+        )
+        if error_validacion:
+            return JsonResponse({'error': error_validacion}, status=400)
         user = get_object_or_404(Usuario, id=usuario_id)
         if user.id == request.user.id:
             return JsonResponse({'error': 'No puedes editar tu propia cuenta desde el directorio.'}, status=403)
@@ -218,8 +292,7 @@ def api_actualizar_usuario(request, usuario_id):
             campo: getattr(user, campo)
             for campo in ('email', 'nombre', 'rol', 'estado', 'identificacion')
         }
-        
-        rol_anterior = user.rol
+
         if 'email' in data: user.email = data['email']
         if 'nombre' in data: user.nombre = data['nombre']
         if 'rol' in data: user.rol = data['rol']
@@ -228,7 +301,6 @@ def api_actualizar_usuario(request, usuario_id):
             user.is_active = (user.estado == 'activo')
             if not user.is_active or user.estado in ('inactivo', 'suspendido'):
                 user.bloqueado_por_intentos = False
-                invalidar_sesiones_activas_usuario(user.id)
             elif user.is_active and user.estado == 'activo':
                 user.intentos_fallidos = 0
                 user.bloqueado_por_intentos = False
@@ -252,26 +324,34 @@ def api_actualizar_usuario(request, usuario_id):
                 return JsonResponse({'error': 'Ya existe otro usuario con esa identificación.'}, status=400)
             user.identificacion = ident_limpia
         
-        user.save()
-
         campos_modificados = [k for k in data if k in ('email', 'nombre', 'rol', 'estado')]
         if identificacion:
             campos_modificados.append('identificacion')
-        registrar_auditoria(
-            usuario=request.user,
-            accion=f"Actualizó usuario {user.username}: {', '.join(campos_modificados)}",
-            tabla_afectada='usuarios',
-            registro_id=user.id,
-            valor_anterior='; '.join(
-                f'{campo}={valores_anteriores[campo]}' for campo in campos_modificados
-            ),
-            valor_nuevo='; '.join(
-                f'{campo}={getattr(user, campo)}' for campo in campos_modificados
-            ),
-        )
+        def valor_auditable(campo, valor):
+            if campo == 'identificacion' and valor:
+                # Conservar referencia parcial, nunca el documento completo.
+                documento = str(valor)
+                return '*' * max(len(documento) - 4, 4) + (documento[-4:] if len(documento) > 4 else '')
+            return valor
 
-        if rol_anterior == 'administrador' or user.rol == 'administrador':
-            invalidar_cache_administradores()
+        with transaction.atomic():
+            user.save()
+            if 'estado' in data and not user.is_active:
+                invalidar_sesiones_activas_usuario(user.id)
+            registrar_auditoria(
+                usuario=request.user,
+                accion=f"Actualizó usuario {user.username}: {', '.join(campos_modificados)}",
+                tabla_afectada='usuarios',
+                registro_id=user.id,
+                valor_anterior='; '.join(
+                    f'{campo}={valor_auditable(campo, valores_anteriores[campo])}' for campo in campos_modificados
+                ),
+                valor_nuevo='; '.join(
+                    f'{campo}={valor_auditable(campo, getattr(user, campo))}' for campo in campos_modificados
+                ),
+            )
+
+        invalidar_cache_administradores()
 
         return JsonResponse({'status': 'updated'})
     except IntegrityError:
@@ -295,7 +375,6 @@ def api_eliminar_usuario(request, usuario_id):
     if user.rol == 'administrador':
         return JsonResponse({'error': 'No puedes eliminar la cuenta de otro administrador.'}, status=403)
 
-    era_administrador = user.rol == 'administrador'
     with transaction.atomic():
         registrar_auditoria(
             usuario=request.user,
@@ -306,8 +385,7 @@ def api_eliminar_usuario(request, usuario_id):
             valor_nuevo='eliminado',
         )
         user.delete()
-    if era_administrador:
-        invalidar_cache_administradores()
+    invalidar_cache_administradores()
     return JsonResponse({'status': 'deleted'})
 
 
@@ -320,49 +398,49 @@ def api_bulk_toggle(request):
         return JsonResponse({'error': 'Método no permitido.'}, status=405)
 
     try:
-        data = json.loads(request.body)
-        ids = data.get('ids', [])
-        action = data.get('action')
-    except json.JSONDecodeError:
+        data = _parsear_objeto_json(request.body)
+    except (json.JSONDecodeError, ValueError):
         return JsonResponse({'error': 'JSON inválido.'}, status=400)
 
-    if not ids or action not in ('activate', 'suspend'):
+    ids = data.get('ids')
+    action = data.get('action')
+    if (
+        not isinstance(ids, list)
+        or not ids
+        or not all(isinstance(i, int) and not isinstance(i, bool) and i > 0 for i in ids)
+        or action not in ('activate', 'suspend')
+    ):
         return JsonResponse({'error': 'Parámetros inválidos.'}, status=400)
 
-    qs_objetivo = Usuario.objects.filter(id__in=ids).exclude(id=request.user.id).exclude(rol='administrador')
-    usuarios_objetivo = list(qs_objetivo)
-    if action == 'activate':
-        Usuario.objects.filter(id__in=[u.id for u in usuarios_objetivo]).update(
-            estado='activo', is_active=True, intentos_fallidos=0,
-            bloqueado_por_intentos=False,
-        )
-        nuevo_estado = 'activo'
-    else:
-        afectados = [u.id for u in usuarios_objetivo]
-        Usuario.objects.filter(id__in=afectados).update(estado='suspendido', is_active=False, bloqueado_por_intentos=False)
-        invalidar_sesiones_activas_usuario(afectados)
-        nuevo_estado = 'suspendido'
+    with transaction.atomic():
+        qs_objetivo = Usuario.objects.filter(id__in=ids).exclude(id=request.user.id).exclude(rol='administrador')
+        usuarios_objetivo = list(qs_objetivo)
+        if action == 'activate':
+            Usuario.objects.filter(id__in=[u.id for u in usuarios_objetivo]).update(
+                estado='activo', is_active=True, intentos_fallidos=0,
+                bloqueado_por_intentos=False,
+            )
+            nuevo_estado = 'activo'
+        else:
+            afectados = [u.id for u in usuarios_objetivo]
+            Usuario.objects.filter(id__in=afectados).update(estado='suspendido', is_active=False, bloqueado_por_intentos=False)
+            invalidar_sesiones_activas_usuario(afectados)
+            nuevo_estado = 'suspendido'
 
-    registrar_auditorias([
-        {
-            'usuario': request.user,
-            'accion': f'Cambio masivo de estado para {usuario.username}',
-            'tabla_afectada': 'usuarios',
-            'registro_id': usuario.id,
-            'valor_anterior': f'estado={usuario.estado}',
-            'valor_nuevo': f'estado={nuevo_estado}',
-        }
-        for usuario in usuarios_objetivo
-    ])
+        registrar_auditorias([
+            {
+                'usuario': request.user,
+                'accion': f'Cambio masivo de estado para {usuario.username}',
+                'tabla_afectada': 'usuarios',
+                'registro_id': usuario.id,
+                'valor_anterior': f'estado={usuario.estado}',
+                'valor_nuevo': f'estado={nuevo_estado}',
+            }
+            for usuario in usuarios_objetivo
+        ])
 
+    invalidar_cache_administradores()
     return JsonResponse({'status': 'ok', 'count': len(usuarios_objetivo)})
-
-
-def _csv_safe(value):
-    text = '' if value is None else str(value)
-    if text and text[0] in ('=', '+', '-', '@', '\t', '\r'):
-        return "'" + text
-    return text
 
 
 @login_required
@@ -395,8 +473,11 @@ def api_auditoria(request):
             | Q(valor_nuevo__icontains=q)
         )
 
-    fecha_desde_parsed = parse_date(fecha_desde) if fecha_desde else None
-    fecha_hasta_parsed = parse_date(fecha_hasta) if fecha_hasta else None
+    fecha_desde_parsed, fecha_hasta_parsed, error_fechas = _parsear_rango_fechas(
+        fecha_desde, fecha_hasta
+    )
+    if error_fechas is not None:
+        return error_fechas
     if fecha_desde_parsed:
         qs = qs.filter(fecha_hora__date__gte=fecha_desde_parsed)
     if fecha_hasta_parsed:

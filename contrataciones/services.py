@@ -198,6 +198,13 @@ def cancelar_contratacion(
         contrato.motivo_cancelacion = motivo
         contrato.save(update_fields=['estado', 'motivo_cancelacion'])
 
+        from mensajes.consumers import desconectar_websockets_usuario
+        transaction.on_commit(
+            lambda: desconectar_websockets_usuario(
+                contrato.desarrollador_id, code=4403, proyecto_id=contrato.proyecto_id
+            )
+        )
+
         # RF 3.4.1: la vacante se libera al cancelar. Si el proyecto seguía en
         # desarrollo pero ya tiene cupo libre, vuelve a la vitrina.
         proyecto = Proyecto.objects.select_for_update().get(id=contrato.proyecto_id)
@@ -273,6 +280,8 @@ def activar_contratacion_formal(contrato: ContratoDigital, empresa: Any) -> Cont
         raise ValidationError('La contratación requiere ambas firmas.')
     postulacion = contrato.postulacion
     proyecto = Proyecto.objects.select_for_update().get(id=postulacion.proyecto_id)
+    if empresa.pk != proyecto.empresa_id:
+        raise ValidationError('La empresa no es propietaria del proyecto.')
     desarrollador = postulacion.desarrollador
 
     contrataciones_activas = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()

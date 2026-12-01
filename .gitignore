@@ -59,6 +59,7 @@ mysql_data/
 
 # User uploads
 media/
+private_media/
 
 # Editores e IDEs
 .vscode/

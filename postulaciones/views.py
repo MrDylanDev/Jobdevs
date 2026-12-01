@@ -88,8 +88,15 @@ def _build_postulaciones_empresa_context(proyecto, estado_filtro='', programa=''
         .order_by('desarrollador__perfil_desarrollador__programa_formacion')
     )
 
+    from proyectos.services import obtener_metricas_reputacion_desarrolladores
+
+    postulaciones_lista = list(postulaciones_orm)
+    metricas_por_dev = obtener_metricas_reputacion_desarrolladores(
+        [p.desarrollador_id for p in postulaciones_lista]
+    )
+
     postulaciones = []
-    for p in postulaciones_orm:
+    for p in postulaciones_lista:
         perfil = getattr(p.desarrollador, 'perfil_desarrollador', None)
         contrato = getattr(p, 'contrato_digital', None)
         postulaciones.append({
@@ -108,6 +115,7 @@ def _build_postulaciones_empresa_context(proyecto, estado_filtro='', programa=''
                 'badge_info': perfil.badge_info if perfil else None,
             },
             'calificacion_promedio': perfil.calificacion_promedio if perfil else 0,
+            'metricas_reputacion': metricas_por_dev.get(p.desarrollador_id),
             'proyectos_completados': perfil.num_proyectos_completados if perfil else 0,
             'habilidades': perfil.habilidades if perfil else '',
             'portafolio_url': perfil.portafolio_url if perfil else '',
@@ -234,6 +242,15 @@ def postularse_a_proyecto(request, proyecto_id):
             return JsonResponse({'ok': False, 'mensaje': mensaje_no_existe}, status=404)
         messages.error(request, mensaje_no_existe)
         return redirect('dashboard_desarrollador')
+
+    from proyectos.services import contar_calificaciones_pendientes_desarrollador
+
+    pendientes_dev = contar_calificaciones_pendientes_desarrollador(request.user.id)
+    if pendientes_dev > 0:
+        return fallo(
+            f"Debes calificar a las empresas pendientes ({pendientes_dev}) de tus proyectos finalizados antes de postularte a nuevos proyectos.",
+            status=409,
+        )
 
     # Hallazgo 17: Evitar auto-postulación
     if proyecto.empresa_id == request.user.id:

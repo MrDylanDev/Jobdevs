@@ -15,3 +15,12 @@ class HistorialEstadoProyectoAdmin(admin.ModelAdmin):
     list_display = ('proyecto', 'estado_anterior', 'estado_nuevo', 'cambiado_por', 'fecha')
     list_filter = ('estado_nuevo', 'fecha')
     search_fields = ('proyecto__titulo',)
+
+    def has_add_permission(self, request):
+        return False
+
+    def has_change_permission(self, request, obj=None):
+        return False
+
+    def has_delete_permission(self, request, obj=None):
+        return False

@@ -362,12 +362,13 @@ def test_api_presigned_upload_400_content_type_no_admitido(auth_client):
     assert response.status_code == 400
 
 
-def test_api_presigned_upload_200_con_r2(auth_client):
+def test_api_presigned_upload_200_con_r2(auth_client, empresa_user):
     resultado = {
         'url': 'https://r2.test/subida?sig=xyz',
-        'file_key': 'soportes/abc_soporte.pdf',
+        'file_key': f'soportes/empresa/{empresa_user.id}/abc_soporte.pdf',
         'content_type': 'application/pdf',
         'expira_en': 300,
+        'content_length': 2048,
     }
 
     with mock.patch('usuarios.views.verificacion_views.esta_configurado_r2', return_value=True), \

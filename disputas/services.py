@@ -303,11 +303,16 @@ def resolver_disputa(
                         av.entregable.estado = 'pendiente'
                         av.entregable.save(update_fields=['estado'])
 
-            entregables_en_revision = Entregable.objects.select_for_update().filter(
+            # RF 10.3.1 / RF-N16: en proyectos multidesarrollador, solo restablecer
+            # los hitos asignados al desarrollador involucrado (los de otros
+            # colaboradores y los completados permanecen intactos).
+            entregables_qs = Entregable.objects.select_for_update().filter(
                 proyecto=proyecto,
                 estado='en_revision',
             )
-            for ent in entregables_en_revision:
+            if desarrollador is not None:
+                entregables_qs = entregables_qs.filter(desarrollador=desarrollador)
+            for ent in entregables_qs:
                 ent.estado = 'pendiente'
                 ent.save(update_fields=['estado'])
         elif resolucion == 'sancionar_empresa':

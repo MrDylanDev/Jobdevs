@@ -270,7 +270,7 @@
   border-radius: 6px;
   font-weight: 600;
   font-size: 12px;
-  border: 1px solid rgba(217, 119, 6, 0.2);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.2);
 }
 
 .dev-badge-deadline {
@@ -312,7 +312,7 @@
 }
 
 .milestone-fill {
-  background: linear-gradient(90deg, var(--corp-brand), var(--corp-brand-neon));
+  background: linear-gradient(90deg, var(--corp-brand), var(--corp-brand-accent));
   height: 100%;
   border-radius: 10px;
   transition: width 0.4s ease;
@@ -349,9 +349,9 @@
 }
 
 .btn-corp-action.primary:hover {
-  background: var(--corp-brand-neon);
+  background: var(--corp-brand-accent);
   color: #000000;
-  border-color: var(--corp-brand-neon);
+  border-color: var(--corp-brand-accent);
 }
 
 .btn-corp-action.secondary {
@@ -380,7 +380,7 @@
 .btn-corp-action.danger-subtle {
   background: var(--corp-surface);
   color: var(--corp-danger);
-  border-color: rgba(220, 38, 38, 0.2);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.2);
 }
 
 .btn-corp-action.danger-subtle:hover {

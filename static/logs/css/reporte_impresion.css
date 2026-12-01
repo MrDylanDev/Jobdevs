@@ -37,7 +37,7 @@ body {
 .stat-box strong {
   font-size: 20px;
   display: block;
-  color: #4CAF50;
+  color: #00713f;
 }
 
 table {
@@ -65,7 +65,7 @@ th {
 }
 
 .btn-print {
-  background: #4CAF50;
+  background: #00713f;
   color: white;
   border: none;
   padding: 10px 20px;

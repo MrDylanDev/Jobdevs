@@ -86,7 +86,7 @@
         <span>/ JobDevs Platform</span>
       </div>
       <div class="user-chip">
-        <div class="user-avatar" style="background:#e6faf0; color:#007c34; font-weight:700;">{{ request.user.nombre|default:request.user.username|slice:":1"|upper }}</div>
+        <div class="user-avatar" style="background:var(--success-light, #e6faf0); color:var(--success, #00713f); font-weight:700;">{{ request.user.nombre|default:request.user.username|slice:":1"|upper }}</div>
         <div>
           <div class="user-name">{{ request.user.nombre|default:request.user.username }}</div>
           <div class="user-role">{% if user.rol == 'empresa' %}Empresa{% elif user.rol == 'desarrollador' %}Desarrollador{% else %}Administrador{% endif %}</div>

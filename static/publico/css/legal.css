@@ -17,9 +17,9 @@
   --accent-bright: #16a34a;
   --accent-rgb: 22, 163, 74;
   --accent-soft: rgba(22, 163, 74, 0.12);
-  --warn-bg: rgba(234, 179, 8, 0.08);
-  --warn-border: rgba(234, 179, 8, 0.35);
-  --warn-fg: #facc15;
+  --warn-bg: rgba(180, 83, 9, 0.08);
+  --warn-border: rgba(180, 83, 9, 0.35);
+  --warn-fg: #b45309;
   --font-sans: 'Space Grotesk', system-ui, -apple-system, sans-serif;
   --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
   --nav-h: 68px;
@@ -38,8 +38,8 @@
   --accent-bright: #00713f;
   --accent-rgb: 0, 113, 63;
   --accent-soft: rgba(0, 113, 63, 0.08);
-  --warn-bg: rgba(217, 119, 6, 0.08);
-  --warn-border: rgba(217, 119, 6, 0.35);
+  --warn-bg: rgba(180, 83, 9, 0.08);
+  --warn-border: rgba(180, 83, 9, 0.35);
   --warn-fg: #b45309;
 }
 

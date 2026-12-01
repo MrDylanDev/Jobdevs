@@ -105,10 +105,42 @@ function initChat(root) {
     messagesBox.innerHTML = '<div class="jd-chat-messages-empty">Cargando…</div>';
     state.socketOpenedForActive = false;
     ws.connectSocket(item);
-    renderer.load(item).then(function () {
+    renderer.load(item).then(function (data) {
       if (state.active !== item) return;
       state.historyLoading = false;
       ws.flushIncomingBuffer();
+      if (data && data.marcar_leido_url && data.mensajes_no_leidos_conversacion > 0) {
+        fetch(data.marcar_leido_url, {
+          method: 'POST',
+          credentials: 'same-origin',
+          headers: {
+            'X-CSRFToken': csrfToken,
+            Accept: 'application/json',
+          },
+        })
+          .then(function (res) {
+            return res.ok ? res.json() : null;
+          })
+          .then(function (resData) {
+            if (resData && typeof resData.mensajes_no_leidos === 'number') {
+              const badges = document.querySelectorAll('[data-mensajes-badge]');
+              Array.prototype.slice.call(badges).forEach(function (el) {
+                if (resData.mensajes_no_leidos > 0) {
+                  el.textContent = String(resData.mensajes_no_leidos);
+                  el.hidden = false;
+                  el.style.display = '';
+                } else {
+                  el.textContent = '0';
+                  el.hidden = true;
+                  el.style.display = 'none';
+                }
+              });
+            }
+          })
+          .catch(function () {
+            // Un fallo al confirmar lectura no debe interrumpir el chat.
+          });
+      }
     });
   }
 

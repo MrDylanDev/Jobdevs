@@ -79,12 +79,12 @@
             <div style="display:flex; align-items:center; gap:10px; margin-bottom:6px; flex-wrap:wrap;">
               <span style="font-size:15px; font-weight:700; color:var(--corp-slate-900);">{{ hito.titulo }}</span>
               {% if hito.estado == 'completado' %}
-                <span class="badge" style="background:var(--corp-brand-light); color:var(--corp-brand); border:1px solid rgba(0,200,83,0.3); font-weight:600; font-size:11.5px; padding:3px 9px; border-radius:12px;">
+                <span class="badge" style="background:var(--corp-brand-light); color:var(--corp-brand); border:1px solid rgba(var(--success-rgb, 22, 163, 74),0.3); font-weight:600; font-size:11.5px; padding:3px 9px; border-radius:12px;">
                   <i data-lucide="check-circle-2" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:3px;"></i>
                   Completado
                 </span>
               {% elif hito.estado == 'en_revision' %}
-                <span class="badge" style="background:rgba(245,158,11,0.14); color:var(--corp-warning); border:1px solid rgba(245,158,11,0.32); font-weight:600; font-size:11.5px; padding:3px 9px; border-radius:12px;">
+                <span class="badge" style="background:rgba(var(--warning-rgb, 180, 83, 9),0.14); color:var(--corp-warning); border:1px solid rgba(var(--warning-rgb, 180, 83, 9),0.32); font-weight:600; font-size:11.5px; padding:3px 9px; border-radius:12px;">
                   <i data-lucide="clock" style="width:12px; height:12px; display:inline-block; vertical-align:middle; margin-right:3px;"></i>
                   En Revisión
                 </span>
@@ -103,7 +103,7 @@
                   Asignado a {{ hito.desarrollador.nombre|default:hito.desarrollador.username }}
                 </span>
               {% elif hito.equipo %}
-                <span style="display:inline-flex; align-items:center; gap:5px; color:var(--corp-info); font-weight:600; background:rgba(2,132,199,0.12); padding:3px 8px; border-radius:6px; border:1px solid rgba(2,132,199,0.3);">
+                <span style="display:inline-flex; align-items:center; gap:5px; color:var(--corp-info); font-weight:600; background:rgba(var(--info-rgb, 100, 116, 139),0.12); padding:3px 8px; border-radius:6px; border:1px solid rgba(var(--info-rgb, 100, 116, 139),0.3);">
                   <i data-lucide="users" style="width:13px; height:13px;"></i>
                   Equipo {{ hito.equipo.nombre }}
                 </span>

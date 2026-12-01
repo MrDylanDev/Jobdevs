@@ -42,6 +42,12 @@ def _obtener_estado_notificaciones(user_id, ultimo_id=0):
     return count, nuevas
 
 
+def _contar_mensajes_no_leidos(user_id):
+    """Misma fuente del dashboard; solo mensajes dirigidos al usuario actual."""
+    from mensajes.models import Mensaje
+    return Mensaje.objects.filter(receptor_id=user_id, leido=False).count()
+
+
 def _estado_inicial_sse(user_id):
     """Estado de partida del stream: no leídas y último id conocido."""
     count, _ = _obtener_estado_notificaciones(user_id, ultimo_id=0)
@@ -52,10 +58,10 @@ def _estado_inicial_sse(user_id):
         .first()
         or 0
     )
-    return count, ultimo_id
+    return count, ultimo_id, _contar_mensajes_no_leidos(user_id)
 
 
-def _paso_sse(user_id, ultimo_id, ultimo_count, heartbeat_cycles):
+def _paso_sse(user_id, ultimo_id, ultimo_count, heartbeat_cycles, ultimo_mensajes_count):
     """
     Ejecuta una iteración de sondeo del stream y devuelve los eventos a emitir.
 
@@ -63,6 +69,7 @@ def _paso_sse(user_id, ultimo_id, ultimo_count, heartbeat_cycles):
     sync_to_async (ASGI). No duerme: el driver decide cómo esperar.
     """
     count, nuevas = _obtener_estado_notificaciones(user_id, ultimo_id)
+    mensajes_count = _contar_mensajes_no_leidos(user_id)
     eventos = []
 
     if nuevas:
@@ -74,13 +81,14 @@ def _paso_sse(user_id, ultimo_id, ultimo_count, heartbeat_cycles):
                 'mensaje': notif['mensaje'],
                 'fecha': notif['fecha'],
                 'unread_count': count,
+                'mensajes_no_leidos': mensajes_count,
             })
             eventos.append(f"event: notificacion\ndata: {payload}\n\n")
         ultimo_count = count
         heartbeat_cycles = 0
-    elif count != ultimo_count:
+    elif count != ultimo_count or mensajes_count != ultimo_mensajes_count:
         ultimo_count = count
-        payload = json.dumps({'tipo': 'sync', 'unread_count': count})
+        payload = json.dumps({'tipo': 'sync', 'unread_count': count, 'mensajes_no_leidos': mensajes_count})
         eventos.append(f"event: sync\ndata: {payload}\n\n")
     else:
         heartbeat_cycles += 1
@@ -88,7 +96,7 @@ def _paso_sse(user_id, ultimo_id, ultimo_count, heartbeat_cycles):
             heartbeat_cycles = 0
             eventos.append(": ping\n\n")
 
-    return eventos, ultimo_id, ultimo_count, heartbeat_cycles
+    return eventos, ultimo_id, ultimo_count, heartbeat_cycles, mensajes_count
 
 
 def notificaciones_event_generator(user, interval=2.0, max_iterations=None):
@@ -97,11 +105,11 @@ def notificaciones_event_generator(user, interval=2.0, max_iterations=None):
     gunicorn síncrono). Emite 'init', 'notificacion', 'sync' y heartbeats.
     """
     user_id = user.id
-    count, ultimo_id = _estado_inicial_sse(user_id)
+    count, ultimo_id, mensajes_count = _estado_inicial_sse(user_id)
     ultimo_count = count
 
     # Evento inicial con conteo no leído
-    yield f"event: init\ndata: {json.dumps({'tipo': 'init', 'unread_count': count})}\n\n"
+    yield f"event: init\ndata: {json.dumps({'tipo': 'init', 'unread_count': count, 'mensajes_no_leidos': mensajes_count})}\n\n"
 
     iterations = 0
     heartbeat_cycles = 0
@@ -112,8 +120,8 @@ def notificaciones_event_generator(user, interval=2.0, max_iterations=None):
         iterations += 1
 
         time.sleep(interval)
-        eventos, ultimo_id, ultimo_count, heartbeat_cycles = _paso_sse(
-            user_id, ultimo_id, ultimo_count, heartbeat_cycles
+        eventos, ultimo_id, ultimo_count, heartbeat_cycles, mensajes_count = _paso_sse(
+            user_id, ultimo_id, ultimo_count, heartbeat_cycles, mensajes_count
         )
         yield from eventos
 
@@ -128,10 +136,10 @@ async def notificaciones_event_generator_async(user, interval=2.0, max_iteration
     mediante sync_to_async (thread_sensitive=True, mismo hilo que el request).
     """
     user_id = user.id
-    count, ultimo_id = await sync_to_async(_estado_inicial_sse)(user_id)
+    count, ultimo_id, mensajes_count = await sync_to_async(_estado_inicial_sse)(user_id)
     ultimo_count = count
 
-    yield f"event: init\ndata: {json.dumps({'tipo': 'init', 'unread_count': count})}\n\n"
+    yield f"event: init\ndata: {json.dumps({'tipo': 'init', 'unread_count': count, 'mensajes_no_leidos': mensajes_count})}\n\n"
 
     iterations = 0
     heartbeat_cycles = 0
@@ -142,8 +150,8 @@ async def notificaciones_event_generator_async(user, interval=2.0, max_iteration
         iterations += 1
 
         await asyncio.sleep(interval)
-        eventos, ultimo_id, ultimo_count, heartbeat_cycles = await sync_to_async(_paso_sse)(
-            user_id, ultimo_id, ultimo_count, heartbeat_cycles
+        eventos, ultimo_id, ultimo_count, heartbeat_cycles, mensajes_count = await sync_to_async(_paso_sse)(
+            user_id, ultimo_id, ultimo_count, heartbeat_cycles, mensajes_count
         )
         for evento in eventos:
             yield evento
@@ -251,7 +259,8 @@ def marcar_leida(request, notificacion_id):
 @require_POST
 def marcar_todas_leidas(request):
     """Marca todas las notificaciones pendientes del usuario como leídas (SCRUM-173 / SCRUM-193)."""
-    actualizadas = Notificacion.objects.filter(usuario=request.user, leida=False).update(leida=True)
+    from logs.db_maintenance import marcar_notificaciones_leidas
+    actualizadas = marcar_notificaciones_leidas(request.user.pk)
     mensaje = "Todas las notificaciones han sido marcadas como leídas."
 
     if _espera_json(request):
@@ -307,7 +316,8 @@ def api_lista_notificaciones(request):
 @require_POST
 def limpiar_notificaciones(request):
     """Elimina las notificaciones del usuario para que no se acumulen en el panel."""
-    eliminadas, _ = Notificacion.objects.filter(usuario=request.user).delete()
+    from .services import limpiar_notificaciones_usuario
+    eliminadas = limpiar_notificaciones_usuario(request.user.pk)
     mensaje = "Todas las notificaciones han sido eliminadas."
 
     is_ajax = espera_json(request)

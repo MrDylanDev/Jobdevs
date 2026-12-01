@@ -44,6 +44,7 @@
       <span class="jdm-stat-lbl">Finalizados</span>
     </div>
   </div>
+  {% if metricas_reputacion %}{% include 'proyectos/partials/_reputacion_transparente.html' with metricas=metricas_reputacion cohorte='empresas' %}{% endif %}
 
   <div class="jdm-section-clean">
     <div class="jdm-clean-label"><i data-lucide="building"></i> Acerca de la empresa</div>

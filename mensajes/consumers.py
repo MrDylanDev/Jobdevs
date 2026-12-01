@@ -7,9 +7,13 @@ Maneja conexiones WebSocket para:
 
 import logging
 import re
+from importlib import import_module
 
+from asgiref.sync import async_to_sync
 from channels.db import database_sync_to_async
 from channels.generic.websocket import AsyncJsonWebsocketConsumer
+from channels.layers import get_channel_layer
+from django.conf import settings
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.utils import timezone
 
@@ -25,6 +29,81 @@ logger = logging.getLogger(__name__)
 _CLIENT_MSG_ID_MAX_LEN = 64
 _CLIENT_MSG_ID_PATTERN = re.compile(r"^[A-Za-z0-9_.-]{1,64}$")
 
+def _obtener_session_key(scope):
+    """Extrae la clave de sesión del scope WebSocket si existe."""
+    session = scope.get("session") if isinstance(scope, dict) else None
+    return getattr(session, "session_key", None) if session is not None else None
+
+
+def _validar_sesion_y_usuario(user, session_key=None):
+    """Revalida estado actual del usuario en BD y vigencia de su sesión (M-02)."""
+    if not user or not getattr(user, "id", None):
+        return None, 4401, "Sesión no autenticada."
+
+    usuario_actual = Usuario.objects.filter(id=user.id).first()
+    if not usuario_actual or not usuario_actual.is_active or usuario_actual.estado != "activo":
+        return None, 4403, "Tu cuenta ya no tiene acceso activo."
+
+    if session_key:
+        engine = import_module(settings.SESSION_ENGINE)
+        store = engine.SessionStore(session_key=session_key)
+        if not store.exists(session_key) or str(store.get("_auth_user_id", "")) != str(usuario_actual.id):
+            return None, 4401, "Tu sesión ha expirado o fue cerrada."
+
+    return usuario_actual, None, None
+
+
+def desconectar_websockets_usuario(usuario_id_o_ids, code=4401, session_key=None, proyecto_id=None):
+    """Solicita el cierre inmediato de los WebSockets abiertos de uno o más usuarios (M-02)."""
+    channel_layer = get_channel_layer()
+    if channel_layer is None:
+        return
+
+    if isinstance(usuario_id_o_ids, (int, str)):
+        target_ids = [usuario_id_o_ids]
+    else:
+        target_ids = list(usuario_id_o_ids)
+
+    evento = {
+        "type": "force.disconnect",
+        "code": code,
+        "session_key": session_key,
+        "proyecto_id": proyecto_id,
+    }
+    for uid in target_ids:
+        try:
+            async_to_sync(channel_layer.group_send)(f"ws_user_{uid}", evento)
+        except Exception:
+            logger.warning("No se pudo enviar cierre WebSocket para usuario %s", uid)
+
+
+class _RevalidacionAccesoMixin:
+    """Helper común para revalidar y cerrar conexiones revocadas (M-02)."""
+
+    async def _cerrar_por_revocacion(self, code=None):
+        codigo = code or getattr(self, "_ultimo_codigo_rechazo", 4403)
+        channel_layer = getattr(self, "channel_layer", None)
+        channel_name = getattr(self, "channel_name", None)
+        if channel_layer and channel_name:
+            for attr in ("room_group_name", "user_group_name"):
+                group = getattr(self, attr, None)
+                if group:
+                    await channel_layer.group_discard(group, channel_name)
+        close_fn = getattr(self, "close", None)
+        if close_fn is not None:
+            await close_fn(code=codigo)
+
+    async def force_disconnect(self, event):
+        """Cierre proactivo disparado por logout, suspensión o cancelación."""
+        target_session = event.get("session_key")
+        if target_session and getattr(self, "_session_key", None) != target_session:
+            return
+        target_proyecto = event.get("proyecto_id")
+        if target_proyecto is not None and getattr(self, "proyecto_id", None) != target_proyecto:
+            return
+        await self._cerrar_por_revocacion(code=event.get("code", 4401))
+
+
 
 def _sanitizar_client_msg_id(raw_value):
     """Valida y sanitiza client_msg_id como una cadena corta y segura."""
@@ -38,15 +117,14 @@ def _sanitizar_client_msg_id(raw_value):
     return candidate
 
 
-class _BaseChatConsumer(AsyncJsonWebsocketConsumer):
+class _BaseChatConsumer(_RevalidacionAccesoMixin, AsyncJsonWebsocketConsumer):
     """Lógica compartida de recepción, validación y desconexión para chat WebSocket."""
 
     async def disconnect(self, close_code):
-        if hasattr(self, "room_group_name"):
-            await self.channel_layer.group_discard(
-                self.room_group_name,
-                self.channel_name
-            )
+        for attr in ("room_group_name", "user_group_name"):
+            grupo = getattr(self, attr, None)
+            if grupo:
+                await self.channel_layer.group_discard(grupo, self.channel_name)
 
     async def _enviar_error(self, error_msg, client_msg_id):
         resp = {"error": error_msg}
@@ -56,6 +134,11 @@ class _BaseChatConsumer(AsyncJsonWebsocketConsumer):
 
     async def receive_json(self, content):
         """Recibe mensaje del cliente: {"contenido": "...", "client_msg_id": "..."}"""
+        autorizado, _ = await self._verificar_acceso()
+        if not autorizado:
+            await self._cerrar_por_revocacion()
+            return
+
         if not isinstance(content, dict):
             await self._enviar_error("Formato de mensaje inválido.", None)
             return
@@ -99,6 +182,8 @@ class ChatGrupalConsumer(_BaseChatConsumer):
 
     async def connect(self):
         self.user = self.scope.get("user")
+        self._session_key = _obtener_session_key(self.scope)
+        self._ultimo_codigo_rechazo = 4403
         if not self.user or not self.user.is_authenticated:
             # Aceptar primero permite que el navegador reciba el código 4401
             # en vez de un fallo de handshake genérico (1006).
@@ -108,25 +193,34 @@ class ChatGrupalConsumer(_BaseChatConsumer):
 
         self.proyecto_id = self.scope["url_route"]["kwargs"]["proyecto_id"]
         self.room_group_name = f"chat_grupal_{self.proyecto_id}"
+        self.user_group_name = f"ws_user_{self.user.id}"
 
         # Verificar permisos de acceso al proyecto
         autorizado, _ = await self._verificar_acceso()
         if not autorizado:
-            # Aceptar primero permite que el navegador reciba el código 4403
+            # Aceptar primero permite que el navegador reciba el código 4401/4403
             # en vez de un fallo de handshake genérico (1006).
             await self.accept()
-            await self.close(code=4403)
+            await self.close(code=self._ultimo_codigo_rechazo)
             return
 
-        # Unirse al grupo en Channel Layer
+        # Unirse al grupo de la sala y al grupo personal del usuario
         await self.channel_layer.group_add(
             self.room_group_name,
+            self.channel_name
+        )
+        await self.channel_layer.group_add(
+            self.user_group_name,
             self.channel_name
         )
         await self.accept()
 
     async def chat_message(self, event):
-        """Manejador del broadcast"""
+        """Manejador del broadcast con revalidación de autorización/sesión (M-02)."""
+        autorizado, _ = await self._verificar_acceso()
+        if not autorizado:
+            await ChatGrupalConsumer._cerrar_por_revocacion(self)
+            return
         await self.send_json({
             "type": "mensaje",
             "mensaje": event["mensaje"]
@@ -134,12 +228,21 @@ class ChatGrupalConsumer(_BaseChatConsumer):
 
     @database_sync_to_async
     def _verificar_acceso(self):
+        usuario_actual, codigo, error = _validar_sesion_y_usuario(
+            self.user, getattr(self, "_session_key", None)
+        )
+        if not usuario_actual:
+            self._ultimo_codigo_rechazo = codigo
+            return False, error
+        self.user = usuario_actual
         try:
             proyecto = Proyecto.objects.get(id=self.proyecto_id)
-            if not puede_participar_en_chat_grupal(self.user, proyecto):
+            if not puede_participar_en_chat_grupal(usuario_actual, proyecto):
+                self._ultimo_codigo_rechazo = 4403
                 return False, "No tienes permiso para participar en este chat."
             return True, None
         except Proyecto.DoesNotExist:
+            self._ultimo_codigo_rechazo = 4403
             return False, "Proyecto no encontrado."
 
     @database_sync_to_async
@@ -162,6 +265,8 @@ class ChatDirectoConsumer(_BaseChatConsumer):
 
     async def connect(self):
         self.user = self.scope.get("user")
+        self._session_key = _obtener_session_key(self.scope)
+        self._ultimo_codigo_rechazo = 4403
         if not self.user or not self.user.is_authenticated:
             # Aceptar primero permite que el navegador reciba el código 4401
             # en vez de un fallo de handshake genérico (1006).
@@ -180,14 +285,15 @@ class ChatDirectoConsumer(_BaseChatConsumer):
                 if val.isdigit() and int(val) > 0:
                     proyecto_id_val = int(val)
         self.proyecto_id = proyecto_id_val
+        self.user_group_name = f"ws_user_{self.user.id}"
 
         # Verificar permisos
         autorizado, _ = await self._verificar_acceso()
         if not autorizado:
-            # Aceptar primero permite que el navegador reciba el código 4403
+            # Aceptar primero permite que el navegador reciba el código 4401/4403
             # en vez de un fallo de handshake genérico (1006).
             await self.accept()
-            await self.close(code=4403)
+            await self.close(code=self._ultimo_codigo_rechazo)
             return
 
         # Generar nombre determinista de sala para los 2 usuarios: menor_id + mayor_id (+ proyecto si aplica)
@@ -199,9 +305,17 @@ class ChatDirectoConsumer(_BaseChatConsumer):
             self.room_group_name,
             self.channel_name
         )
+        await self.channel_layer.group_add(
+            self.user_group_name,
+            self.channel_name
+        )
         await self.accept()
 
     async def chat_message(self, event):
+        autorizado, _ = await self._verificar_acceso()
+        if not autorizado:
+            await ChatDirectoConsumer._cerrar_por_revocacion(self)
+            return
         mensaje = event["mensaje"]
         # Entregar primero: un fallo transitorio de BD no debe cortar el
         # mensaje en tiempo real.
@@ -232,17 +346,28 @@ class ChatDirectoConsumer(_BaseChatConsumer):
 
     @database_sync_to_async
     def _verificar_acceso(self):
-        if self.user.id == self.receptor_id:
+        usuario_actual, codigo, error = _validar_sesion_y_usuario(
+            self.user, getattr(self, "_session_key", None)
+        )
+        if not usuario_actual:
+            self._ultimo_codigo_rechazo = codigo
+            return False, error
+        self.user = usuario_actual
+        if usuario_actual.id == self.receptor_id:
+            self._ultimo_codigo_rechazo = 4403
             return False, "No puedes chatear contigo mismo."
         try:
             receptor = Usuario.objects.get(id=self.receptor_id)
             proyecto = Proyecto.objects.get(id=self.proyecto_id) if self.proyecto_id else None
-            if not puede_comunicarse(self.user, receptor, proyecto):
+            if not puede_comunicarse(usuario_actual, receptor, proyecto):
+                self._ultimo_codigo_rechazo = 4403
                 return False, "No tienes autorización para comunicarte con este usuario."
             return True, None
         except Usuario.DoesNotExist:
+            self._ultimo_codigo_rechazo = 4403
             return False, "Usuario receptor no encontrado."
         except Proyecto.DoesNotExist:
+            self._ultimo_codigo_rechazo = 4403
             return False, "Proyecto no encontrado."
 
     @database_sync_to_async

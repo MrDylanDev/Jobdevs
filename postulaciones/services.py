@@ -303,6 +303,16 @@ def iniciar_negociacion_service(
             id=postulacion_id, proyecto=proyecto
         )
 
+        from proyectos.services import contar_calificaciones_pendientes_empresa
+
+        pendientes_emp = contar_calificaciones_pendientes_empresa(empresa.id)
+        if pendientes_emp > 0:
+            raise ErrorPostulacion(
+                f"Debes calificar a los desarrolladores pendientes ({pendientes_emp}) de tus proyectos "
+                "finalizados antes de iniciar nuevas negociaciones.",
+                status=400,
+            )
+
         if postulacion.estado != 'pendiente':
             raise ErrorPostulacion(
                 "Solo se puede iniciar negociación con postulaciones pendientes.",

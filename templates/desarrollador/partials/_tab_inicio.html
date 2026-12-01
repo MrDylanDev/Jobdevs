@@ -73,7 +73,8 @@
               <span class="dev-card-label">Reputación</span>
               <div class="dev-card-icon"><i data-lucide="star"></i></div>
             </div>
-            <div class="dev-card-val"><span class="kpi-num">{% if calificacion_promedio > 0 %}{{ calificacion_promedio|floatformat:1 }}{% else %}5.0{% endif %}</span> <span class="dev-card-unit">/ 5.0</span></div>
+            <div class="dev-card-val"><span class="kpi-num">{% if metricas_reputacion %}{{ metricas_reputacion.reputacion }}{% else %}{{ calificacion_promedio|floatformat:1 }}{% endif %}</span> <span class="dev-card-unit">/ 5</span></div>
+            {% if metricas_reputacion %}<div style="font-size:11px; color:var(--text-muted); margin-top:2px;">{% if metricas_reputacion.cantidad == 0 %}Ref. inicial (0 val.){% else %}Simple: {{ metricas_reputacion.promedio_simple|floatformat:2 }} ★ · {{ metricas_reputacion.cantidad }} val.{% endif %}</div>{% endif %}
           </div>
         </div>
 
@@ -115,26 +116,26 @@
               <svg id="devActivitySvg" viewBox="0 0 680 200" class="cockpit-activity-svg" preserveAspectRatio="none">
                 <defs>
                   <linearGradient id="neonAreaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stop-color="#00e676" stop-opacity="0.32" />
-                    <stop offset="60%" stop-color="#00e676" stop-opacity="0.08" />
-                    <stop offset="100%" stop-color="#00e676" stop-opacity="0.0" />
+                    <stop offset="0%" stop-color="#16a34a" stop-opacity="0.32" />
+                    <stop offset="60%" stop-color="#16a34a" stop-opacity="0.08" />
+                    <stop offset="100%" stop-color="#16a34a" stop-opacity="0.0" />
                   </linearGradient>
                   <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#00e676" flood-opacity="0.6"/>
+                    <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#16a34a" flood-opacity="0.6"/>
                   </filter>
                   <linearGradient id="goldAreaGradient" x1="0%" y1="0%" x2="0%" y2="100%">
-                    <stop offset="0%" stop-color="#f59e0b" stop-opacity="0.32" />
-                    <stop offset="60%" stop-color="#f59e0b" stop-opacity="0.08" />
-                    <stop offset="100%" stop-color="#f59e0b" stop-opacity="0.0" />
+                    <stop offset="0%" stop-color="#b45309" stop-opacity="0.32" />
+                    <stop offset="60%" stop-color="#b45309" stop-opacity="0.08" />
+                    <stop offset="100%" stop-color="#b45309" stop-opacity="0.0" />
                   </linearGradient>
                   <filter id="goldGlow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#f59e0b" flood-opacity="0.6"/>
+                    <feDropShadow dx="0" dy="0" stdDeviation="3" flood-color="#b45309" flood-opacity="0.6"/>
                   </filter>
                 </defs>
                 <g id="devChartGrid" class="chart-grid-group"></g>
                 <g id="devChartYAxis" class="chart-axis-group"></g>
                 <path id="devChartAreaPath" class="chart-area-path" fill="url(#neonAreaGradient)" d=""></path>
-                <path id="devChartLinePath" class="chart-line-path" fill="none" stroke="#00e676" stroke-width="2.5" filter="url(#neonGlow)" d=""></path>
+                <path id="devChartLinePath" class="chart-line-path" fill="none" stroke="#16a34a" stroke-width="2.5" filter="url(#neonGlow)" d=""></path>
                 <g id="devChartDots" class="chart-dots-group"></g>
                 <g id="devChartXAxis" class="chart-axis-group"></g>
               </svg>
@@ -324,7 +325,7 @@
                       </div>
                       <div class="linear-item-actions">
                         {% if p.presupuesto %}
-                          <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--accent); background:rgba(0,230,118,0.08); padding:2px 6px; border-radius:4px; border:1px solid rgba(0,230,118,0.2);">
+                          <span style="font-family:var(--font-mono); font-size:11px; font-weight:700; color:var(--accent); background:rgba(22, 163, 74,0.08); padding:2px 6px; border-radius:4px; border:1px solid rgba(22, 163, 74,0.2);">
                             ${{ p.presupuesto|floatformat:0 }} COP
                           </span>
                         {% endif %}

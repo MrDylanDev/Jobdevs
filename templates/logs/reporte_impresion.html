@@ -64,7 +64,9 @@
                 <th>Usuario</th>
                 <th>Ficha</th>
                 <th>Proyectos Completados</th>
-                <th>Calificación Promedio</th>
+                <th>Reputación Bayesiana</th>
+                <th>Promedio Simple</th>
+                <th>Valoraciones</th>
             </tr>
         </thead>
         <tbody>
@@ -73,7 +75,9 @@
                 <td>{{ a.usuario.username }}</td>
                 <td>{{ a.ficha|default:"-" }}</td>
                 <td>{{ a.num_proyectos_completados }}</td>
-                <td><strong>{{ a.calificacion_promedio }} ⭐</strong></td>
+                <td><strong>{% if a.metricas_reputacion %}{{ a.metricas_reputacion.reputacion }} / 5{% if a.metricas_reputacion.cantidad == 0 %} (ref. inicial){% endif %}{% else %}-{% endif %}</strong></td>
+                <td>{{ a.calificacion_promedio }} ⭐</td>
+                <td>{% if a.metricas_reputacion %}{{ a.metricas_reputacion.cantidad }}{% else %}0{% endif %}</td>
             </tr>
             {% endfor %}
         </tbody>

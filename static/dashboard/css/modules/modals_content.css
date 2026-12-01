@@ -799,7 +799,7 @@
   align-self: center;
   width: 90%;
   background: var(--warning-light);
-  border: 1px solid rgba(245, 158, 11, 0.3);
+  border: 1px solid rgba(var(--warning-rgb, 180, 83, 9), 0.3);
   color: var(--warning);
 }
 
@@ -824,7 +824,7 @@
 
 .jdm-admin-resolution-box {
   background: var(--danger-light);
-  border: 1px solid rgba(239, 68, 68, 0.25);
+  border: 1px solid rgba(var(--danger-rgb, 220, 38, 38), 0.25);
   border-radius: 4px;
   padding: 16px;
   margin-top: 16px;
@@ -906,7 +906,7 @@
 }
 
 [data-theme="light"] .jdm-sign-urgent {
-  color: #dc2626;
+  color: var(--danger, #dc2626);
 }
 
 [data-theme="light"] .jdm-modal p,
@@ -1089,7 +1089,7 @@
 
 [data-theme="light"] .jdm-bubble-admin {
   background: var(--danger-light);
-  border-color: rgba(239, 68, 68, 0.25);
+  border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.25);
   color: var(--text-primary);
 }
 

@@ -60,6 +60,25 @@ export function actualizarBadges(count) {
     }
 }
 
+export function actualizarBadgesMensajes(count) {
+    // Notificaciones y mensajes tienen fuentes y ciclos de lectura distintos.
+    const parsedCount = Math.max(0, parseInt(count, 10) || 0);
+    // Solo los navs opt-in de empresa/dev; no cambiar el buzón compartido admin.
+    document.querySelectorAll('[data-mensajes-sse]').forEach(nav => {
+        let badge = nav.querySelector('[data-mensajes-badge]');
+        if (!badge && parsedCount > 0) {
+            badge = document.createElement('span');
+            badge.className = 'nav-badge';
+            badge.setAttribute('data-mensajes-badge', '');
+            badge.setAttribute('data-testid', 'badge-mensajes-no-leidos');
+            nav.appendChild(badge);
+        }
+        if (!badge) return;
+        badge.textContent = parsedCount;
+        badge.style.setProperty('display', parsedCount > 0 ? 'inline-flex' : 'none', 'important');
+    });
+}
+
 export function getCookie(name) {
     let cookieValue = null;
     if (document.cookie && document.cookie !== '') {
@@ -220,6 +239,9 @@ export function conectarSSE() {
                 if (data.unread_count !== undefined) {
                     actualizarBadges(data.unread_count);
                 }
+                if (data.mensajes_no_leidos !== undefined) {
+                    actualizarBadgesMensajes(data.mensajes_no_leidos);
+                }
             } catch (err) {
                 console.error('Error procesando evento init SSE:', err);
             }
@@ -231,6 +253,9 @@ export function conectarSSE() {
                 if (data.unread_count !== undefined) {
                     actualizarBadges(data.unread_count);
                 }
+                if (data.mensajes_no_leidos !== undefined) {
+                    actualizarBadgesMensajes(data.mensajes_no_leidos);
+                }
             } catch (err) {
                 console.error('Error procesando evento sync SSE:', err);
             }
@@ -241,6 +266,9 @@ export function conectarSSE() {
                 const data = JSON.parse(e.data);
                 if (data.unread_count !== undefined) {
                     actualizarBadges(data.unread_count);
+                }
+                if (data.mensajes_no_leidos !== undefined) {
+                    actualizarBadgesMensajes(data.mensajes_no_leidos);
                 }
                 const esMensajeDuplicadoWS = (
                     String(data.tipo || '').trim().toLowerCase() === 'mensaje'

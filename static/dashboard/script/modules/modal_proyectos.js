@@ -135,7 +135,7 @@ function hidratarCalificarModal(container) {
   if (puntuacionVal && caption) {
     pintarEstrellas(puntuacionVal);
     caption.textContent = RATING_CAPTIONS[puntuacionVal] || '';
-    caption.style.color = '#00e676';
+    caption.style.color = 'var(--accent, #16a34a)';
   }
 
   stars.forEach(function (star) {
@@ -145,7 +145,7 @@ function hidratarCalificarModal(container) {
       pintarEstrellas(puntuacionVal);
       if (caption) {
         caption.textContent = RATING_CAPTIONS[puntuacionVal] || '';
-        caption.style.color = '#00e676';
+        caption.style.color = 'var(--accent, #16a34a)';
       }
     });
     star.addEventListener('mouseenter', function () {
@@ -163,7 +163,7 @@ function hidratarCalificarModal(container) {
     const actualizarContador = function () {
       const len = txtComentario.value.trim().length;
       charCount.textContent = len + ' / 20 caracteres mínimos';
-      charCount.style.color = len >= 20 ? '#00e676' : '#666666';
+      charCount.style.color = len >= 20 ? 'var(--accent, #16a34a)' : '#666666';
     };
     txtComentario.addEventListener('input', actualizarContador);
     actualizarContador();
@@ -191,7 +191,7 @@ function initCalificarHooks() {
       activeCalificarTrigger.classList.remove('btn-primary', 'primary');
       activeCalificarTrigger.classList.add('btn-secondary');
       activeCalificarTrigger.innerHTML =
-        '<i data-lucide="check-circle-2" style="color:#00e676;"></i> Empresa calificada' +
+        '<i data-lucide="check-circle-2" style="color:#16a34a;"></i> Empresa calificada' +
         (detail.puntuacion ? ' (' + escapeHtml(detail.puntuacion) + '/5)' : '');
       activeCalificarTrigger.disabled = true;
       activeCalificarTrigger = null;
