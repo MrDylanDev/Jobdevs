@@ -23,6 +23,14 @@ HTTPS y el dominio `*.azurecontainerapps.io` los pone el *ingress* de Azure.
 3. Estar en `main` con los cambios de despliegue ya fusionados (WhiteNoise y las sondas `/healthz/` y `/readyz/`).
 4. Una **clave de API de Datadog** (*Organization Settings → API Keys*). El script la pide sin mostrarla; no la escribas en el repositorio ni en el chat.
 
+   La clave se toma, en este orden, de la variable `DD_API_KEY`, del archivo `~/.config/jobdevs-azure-demo/dd_api_key` (modo 600) o de una pregunta en la terminal. **El paso `app` necesita una terminal interactiva** o uno de los dos primeros métodos. Para guardarla en el archivo sin que quede en el historial de comandos:
+
+   ```bash
+   read -rs -p "Clave de Datadog: " k; echo
+   install -m 600 /dev/null ~/.config/jobdevs-azure-demo/dd_api_key
+   printf %s "$k" > ~/.config/jobdevs-azure-demo/dd_api_key; unset k
+   ```
+
 Región, grupo y sitio de Datadog se pueden cambiar con variables:
 
 ```bash

@@ -143,11 +143,20 @@ paso_imagen() {
 paso_app() {
   log "Desplegando la Container App"
   if [ -z "${DD_API_KEY:-}" ]; then
-    if [ "$SIMULAR" -eq 1 ]; then DD_API_KEY="simulada"; else
-      read -r -s -p "    Clave de API de Datadog (no se muestra): " DD_API_KEY; echo
+    local archivo="${DD_API_KEY_FILE:-$ESTADO_DIR/dd_api_key}"
+    if [ -r "$archivo" ]; then
+      DD_API_KEY="$(tr -d '[:space:]' < "$archivo")"
+      info "Clave de Datadog leída de $archivo"
+    elif [ "$SIMULAR" -eq 1 ]; then
+      DD_API_KEY="simulada"
+    elif [ -t 0 ]; then
+      read -r -s -p "    Clave de API de Datadog (no se muestra): " DD_API_KEY || true
+      echo
+    else
+      die "No hay terminal interactiva para pedir la clave de Datadog. Guárdala en $archivo (modo 600), exporta DD_API_KEY o ejecuta el script en una terminal normal."
     fi
   fi
-  [ -n "$DD_API_KEY" ] || die "Falta la clave de API de Datadog."
+  [ -n "${DD_API_KEY:-}" ] || die "Falta la clave de API de Datadog."
   [ -f "$ESTADO_DIR/imagen.env" ] && . "$ESTADO_DIR/imagen.env"
   TAG="${TAG:-$(git -C "$RAIZ" rev-parse --short HEAD)}"
   IMAGE="${ACR_SERVER}/jobdevs:${TAG}"
