@@ -191,7 +191,7 @@ function initCalificarHooks() {
       activeCalificarTrigger.classList.remove('btn-primary', 'primary');
       activeCalificarTrigger.classList.add('btn-secondary');
       activeCalificarTrigger.innerHTML =
-        '<i data-lucide="check-circle-2" style="color:#16a34a;"></i> Empresa calificada' +
+        '<i data-lucide="check-circle-2" style="color:var(--accent, #16a34a);"></i> Empresa calificada' +
         (detail.puntuacion ? ' (' + escapeHtml(detail.puntuacion) + '/5)' : '');
       activeCalificarTrigger.disabled = true;
       activeCalificarTrigger = null;

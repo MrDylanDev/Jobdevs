@@ -1094,13 +1094,13 @@
 }
 
 [data-theme="light"] #modalNuevaDisputa .disp-notice-danger {
-  background: #fef2f2;
+  background: var(--danger-light, #fef2f2);
   border-color: rgba(var(--danger-rgb, 220, 38, 38), 0.3);
-  color: color-mix(in srgb, #dc2626 82%, #000);
+  color: color-mix(in srgb, var(--danger, #dc2626) 82%, #000);
 }
 
 [data-theme="light"] #modalNuevaDisputa .disp-notice-danger strong {
-  color: #7f1d1d;
+  color: color-mix(in srgb, var(--danger, #dc2626) 60%, #000);
 }
 
 #modalNuevaDisputa .form-label-corp {
