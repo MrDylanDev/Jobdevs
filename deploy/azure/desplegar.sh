@@ -208,7 +208,14 @@ paso_app() {
 
 paso_datos() {
   log "Cargando los datos de demostración"
-  run az containerapp exec -n "$APP" -g "$RG" --container web --command "python manage.py seed_demo_data"
+  local cmd="az containerapp exec -n $APP -g $RG --container web --command 'python manage.py seed_demo_data'"
+  if [ -t 0 ] || [ "$SIMULAR" -eq 1 ]; then
+    run az containerapp exec -n "$APP" -g "$RG" --container web --command "python manage.py seed_demo_data"
+  else
+    # 'exec' exige una terminal: sin ella se crea una virtual con 'script'.
+    command -v script >/dev/null 2>&1 || die "Sin terminal interactiva y sin 'script'. Ejecuta este paso en una terminal normal."
+    script -qec "$cmd" /dev/null </dev/null
+  fi
 }
 
 paso_estado() {
