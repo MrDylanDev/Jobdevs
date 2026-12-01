@@ -1,4 +1,8 @@
-
+/*
+   PANEL DE CONTROL (#inicio) — TARJETAS CUADRADAS CORPORATIVAS
+   Geometría arquitectónica (border-radius: 0), superficies planas
+   con bordes 1px hairline, tipografía tabular y jerarquía B2B.
+*/
 #inicio {
   margin: 0;
   padding: 16px 24px 64px;
@@ -614,6 +618,11 @@
   }
 }
 
+/*
+   CENTRO DE MENSAJES (#centro-chat) — DELTAS DE EMPRESA
+   Layout 100dvh, resizer, panel contextual, wallpaper y burbujas
+   heredados de dashboard.css.
+*/
 body .app-layout .main-content.is-chat-active {
   padding: 0;
   overflow: hidden;
@@ -968,6 +977,7 @@ body .app-layout .main-content.is-chat-active {
   }
 }
 
+/* DRAWER DE CANDIDATOS (#drawerCandidatos) — TABS SOBRIOS */
 #drawerCandidatos .drawer-panel {
   border-left: 1px solid var(--corp-border);
 }
@@ -1069,6 +1079,7 @@ body .app-layout .main-content.is-chat-active {
   }
 }
 
+/* PROYECTOS EN MARCHA (#desarrollo) — TARJETA EXTERIOR CUADRADA */
 #desarrollo .dev-card-corp {
   border-radius: 0;
   box-shadow: none;
@@ -1085,6 +1096,7 @@ body .app-layout .main-content.is-chat-active {
   box-shadow: none;
 }
 
+/* CONTRATOS DIGITALES (#contratos) — TARJETA EXTERIOR CUADRADA */
 #contratos .contract-card-corp {
   border-radius: 0;
   box-shadow: none;
@@ -1149,6 +1161,7 @@ body .app-layout .main-content.is-chat-active {
   text-transform: uppercase;
 }
 
+/* MODAL DE CONTRATO DIGITAL (#modalContratoDigital) — SOBRIO */
 #modalContratoDigital .contract-modal-box {
   border-radius: 10px;
   box-shadow: var(--corp-shadow-pop);
@@ -1275,6 +1288,7 @@ body .app-layout .main-content.is-chat-active {
   border-radius: 6px;
 }
 
+/* SOLICITUDES DE CANCELACIÓN (#cancelaciones) — CUADRADO SOBRIO */
 #cancelaciones .cancel-workspace-grid {
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
@@ -1342,6 +1356,7 @@ body .app-layout .main-content.is-chat-active {
   text-transform: uppercase;
 }
 
+/* GESTIÓN DE HITOS (#panelHitos, #panelAvances) — TARJETAS RECTANGULARES */
 #panelHitos .card,
 #panelHitos .activity-empty,
 #panelAvances .card,
@@ -1426,6 +1441,7 @@ body .app-layout .main-content.is-chat-active {
   color: var(--text-primary);
 }
 
+/* PERFIL CORPORATIVO (#perfil) — RECTANGULAR Y SIN ÓVALOS */
 #perfil .linkedin-profile-card,
 #perfil .linkedin-content-card,
 #perfil .linkedin-job-card,
@@ -1767,6 +1783,7 @@ body .app-layout .main-content.is-chat-active {
   transition: opacity 110ms ease;
 }
 
+/* BELL RING ANIMATION (.notif-btn) */
 .notif-btn .bell {
   width: 16px;
   height: 16px;
@@ -1812,6 +1829,7 @@ body .app-layout .main-content.is-chat-active {
   }
 }
 
+/* MODAL CALIFICAR EQUIPO (#modalCalificarEquipo) */
 .calificar-dev-summary {
   padding: 12px 14px;
   background: var(--corp-surface-alt);

@@ -60,6 +60,7 @@ export function initLoginModal() {
     });
   }
 
+  /* MODAL DE LOGIN — controlador propio */
   // Bootstrap se cargaba entero (80 KB desde un segundo CDN) solo para abrir este
   // modal. Este controlador cubre lo que aportaba: ESC, clic en el fondo, bloqueo
   // del scroll del body, aria correcto, foco inicial, retorno del foco y trampa

@@ -109,6 +109,7 @@
   .candidato-inspector-panel { position: static; margin-top: 16px; }
 }
 
+/* ---- Extracted semantic classes for _lista_recibidas_split.html ---- */
 .funnel-tone-warning { color: var(--corp-warning, #b45309); }
 .funnel-tone-info { color: var(--corp-info, var(--info, #64748b)); }
 .funnel-tone-brand { color: var(--corp-brand, #00713f); }

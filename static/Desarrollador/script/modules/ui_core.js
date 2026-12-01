@@ -51,6 +51,7 @@ export function escapeHtml(val) {
     .replace(/'/g, '&#39;');
 }
 
+// MODO CLARO / OSCURO (comparte preferencia con la landing)
 export const DEV_THEME_STORAGE_KEY = 'jobdevs-theme';
 
 export function devTemaActual() {

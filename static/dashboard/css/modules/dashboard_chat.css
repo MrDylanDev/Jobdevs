@@ -1,4 +1,7 @@
-
+/*
+   CENTRO DE MENSAJES (#centro-chat / #chatSection) — PANTALLA COMPLETA
+   Layout compartido por Administrador, Desarrollador y Empresa
+*/
 body.is-chat-active .main-content,
 .main-content:has(#centro-chat.activa),
 .main-content:has(#chatSection.active),

@@ -47,6 +47,13 @@
   color-scheme: dark;
 }
 
+/*
+   TEMA CLARO
+   Se activa con <html data-theme="light">. Invierte la capa semántica: los
+   velos oscuros pasan a blancos y la "tinta" clara pasa a oscura. Los tokens
+   de componente (--accent, --slate-*) se redefinen con su propia paleta claro,
+   no se heredan, porque un verde fosforescente sobre blanco es ilegible.
+*/
 [data-theme="light"] {
   --bg: #ffffff;
   --bg-darker: #f7f8f7;
@@ -139,6 +146,7 @@ body {
   50% { box-shadow: 0 0 0 14px rgba(var(--scrim-rgb), 0), 0 0 40px var(--accent-glow); }
 }
 
+/* UTILS */
 .hidden { display: none; }
 
 /* desc mono paragraph */
@@ -168,6 +176,7 @@ body {
 .headline-line:nth-child(2) span { transition-delay: 0.1s; }
 .headline-line:nth-child(3) span { transition-delay: 0.2s; }
 
+/* BUTTONS */
 .btn-tech {
   display: inline-flex; align-items: center; justify-content: center; gap: 10px;
   background: var(--bg); color: var(--fg);
@@ -186,6 +195,7 @@ body {
 
 .pulse-btn { animation: pulse-cta 2.8s ease-out infinite; }
 
+/* TECH FRAME (4-corner crosshairs) */
 .tech-frame {
   position: relative; border: 1px solid var(--border-dim); background: rgba(var(--scrim-rgb), 0.6);
   padding: 40px; transition: border-color 0.3s;
@@ -213,6 +223,7 @@ body {
 }
 .reveal.in-view { opacity: 1; transform: translateY(0); }
 
+/* NAVBAR */
 .nav-tech {
   position: fixed; top: 0; left: 0; width: 100%; z-index: 1000;
   display: flex; justify-content: space-between; align-items: center;

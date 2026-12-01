@@ -36,9 +36,9 @@
     </header>
 
     <main class="main-content" style="display:flex; justify-content:center; align-items:flex-start;">
-
+      
       <div style="width: 100%; max-width: 800px;">
-
+        
         <!-- Tarjeta Informativa del Proyecto -->
         <div class="card" style="margin-bottom: 24px; border-left: 4px solid var(--accent); background: linear-gradient(to right, rgba(0,0,0,0.02), transparent);">
             <div style="display:flex; align-items:center; gap:8px; margin-bottom:8px;">
@@ -47,7 +47,7 @@
             </div>
             <h2 style="font-size: 22px; font-weight: 700; margin-bottom: 12px; color: var(--text-primary);">{{ proyecto.titulo }}</h2>
             <p style="font-size: 14px; color: var(--text-secondary); line-height: 1.6; margin-bottom: 20px;">{{ proyecto.descripcion }}</p>
-
+            
             <div style="display: flex; flex-wrap: wrap; gap: 20px; font-size: 13px; color: var(--text-secondary);">
                 <div><i style="margin-right:6px;opacity:.7;" data-lucide="building"></i> Empresa: <a href="{% url 'detalle_empresa' proyecto.empresa_id %}" style="color:var(--accent); text-decoration:none;" title="Ver reputación y reseñas de la empresa"><strong>{{ proyecto.empresa.nombre|default:proyecto.empresa.username }}</strong> <i style="font-size:10px; margin-left:2px;" data-lucide="arrow-up-right-from-square"></i></a></div>
                 <div><i data-lucide="{% if proyecto.modalidad == 'remoto' %}globe{% elif proyecto.modalidad == 'presencial' %}map-pin{% else %}laptop{% endif %}" style="margin-right:6px;opacity:.7;"></i> Modalidad: <strong>{{ proyecto.ubicacion_display }}</strong></div>
@@ -61,10 +61,10 @@
           <div class="card-header">
             <h3 class="card-title"><i style="margin-right:8px; opacity:.5;" data-lucide="paper-plane"></i>Completa tu Perfil para Postular</h3>
           </div>
-
+          
           <form method="post" style="display: flex; flex-direction: column; gap: 20px;">
             {% csrf_token %}
-
+            
             <div class="form-group">
                 <label class="form-label">Carta de Presentación</label>
                 <textarea name="carta" required class="form-input form-textarea" placeholder="¿Por qué te interesa este proyecto y cómo planeas abordarlo? Sé directo y profesional..." style="min-height: 120px;"></textarea>

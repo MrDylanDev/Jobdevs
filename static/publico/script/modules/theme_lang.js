@@ -12,6 +12,11 @@ export function initThemeLang() {
     });
   }
 
+  /*
+     TEMA CLARO / OSCURO
+     El tema inicial ya lo fijó el script de <head> antes del primer paint.
+     Acá solo se sincroniza la UI, se alterna y se recuerda la elección.
+  */
   const CLAVE_TEMA = 'jobdevs-theme';
   const botonTema = document.getElementById('themeToggle');
 

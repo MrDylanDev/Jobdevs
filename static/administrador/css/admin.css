@@ -8,6 +8,7 @@
   --shadow-lg:      0 10px 40px rgba(0, 0, 0, 0.65);
 }
 
+/* BASE OVERRIDE (reset, ::selection y texturas en dashboard.css) */
 html, body {
   background-color: var(--bg);
   color: var(--fg);
@@ -35,6 +36,7 @@ html, body {
   letter-spacing: 0.03em;
 }
 
+/* TOPBAR OVERRIDES (base heredada de dashboard.css) */
 .top-header {
   background: var(--bg-darker);
   padding: 0 24px;
@@ -119,6 +121,7 @@ html, body {
   padding: 20px 28px 24px;
 }
 
+/* METRIC CARDS OVERRIDES (base heredada de dashboard.css) */
 .metric-card {
   background: var(--bg-card);
   padding: 18px 20px;
@@ -185,6 +188,7 @@ html, body {
   font-family: var(--font-main);
 }
 
+/* CARDS, TABLES, BADGES & BUTTONS (base heredada de dashboard.css) */
 /* Grid helpers */
 .grid-2col {
   display: grid;
@@ -241,6 +245,7 @@ code {
   padding: 0;
 }
 
+/* FORM CONTROLS (clases base en dashboard.css; inputs sin clase en Admin) */
 input[type="text"],
 input[type="email"],
 input[type="password"],
@@ -394,6 +399,7 @@ input[type="checkbox"] {
   .nav-item i, .nav-item svg.lucide { font-size: 16px !important; margin: 0 !important; }
 }
 
+/* LUCIDE ICONS SUPPORT (base heredada de dashboard.css) */
 .mc-icon svg.lucide {
   width: 18px;
   height: 18px;
@@ -406,6 +412,8 @@ input[type="checkbox"] {
   margin-top: 3px;
   filter: drop-shadow(0 0 4px var(--accent-glow));
 }
+
+/* EXPLORAR CATÁLOGO & PROJECT CARDS (tag-solucion y project-desc en dashboard.css) */
 
 .admin-explore-card,
 .dev-explore-card {
