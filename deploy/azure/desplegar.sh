@@ -108,9 +108,22 @@ paso_infra() {
   LAW_ID="$(leer az monitor log-analytics workspace show -g "$RG" -n "$LAW" --query customerId -o tsv)"
   LAW_KEY="$(leer az monitor log-analytics workspace get-shared-keys -g "$RG" -n "$LAW" --query primarySharedKey -o tsv)"
 
-  if [ -z "$(leer az containerapp env show -n "$ENV" -g "$RG" --query name -o tsv)" ]; then
-    info "Entorno de Container Apps $ENV"
-    run az containerapp env create -n "$ENV" -g "$RG" -l "$LOC" \
+  # Las versiones recientes del CLI crean por defecto entornos 'Express', que solo admiten
+  # un contenedor por app. La demo usa cuatro (web, worker, Redis y Datadog), así que hace
+  # falta el modo estándar. El modo no se puede cambiar: se recrea si ya existe como Express.
+  local modo
+  modo="$(leer az containerapp env show -n "$ENV" -g "$RG" --query properties.environmentMode -o tsv)"
+  if [ "$modo" = "Express" ]; then
+    local apps
+    apps="$(leer az containerapp list -g "$RG" --query 'length(@)' -o tsv)"
+    [ "${apps:-0}" = "0" ] || die "El entorno $ENV es 'Express' y ya tiene apps. Bórralas o usa 'borrar' antes de recrearlo."
+    info "El entorno $ENV es 'Express' (un solo contenedor por app). Se recreará en modo estándar."
+    confirmar "Se elimina el entorno vacío $ENV y se vuelve a crear."
+    run az containerapp env delete -n "$ENV" -g "$RG" --yes -o none
+  fi
+  if [ -z "$(leer az containerapp env show -n "$ENV" -g "$RG" --query name -o tsv)" ] || [ "$modo" = "Express" ]; then
+    info "Entorno de Container Apps $ENV (modo estándar)"
+    run az containerapp env create -n "$ENV" -g "$RG" -l "$LOC" --environment-mode WorkloadProfiles \
       --logs-workspace-id "$LAW_ID" --logs-workspace-key "$LAW_KEY" -o none
   fi
 
