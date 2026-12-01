@@ -2,7 +2,7 @@
 # Despliegue de la demo de JobDevs en Azure Container Apps, con Datadog.
 #
 # Uso:   deploy/azure/desplegar.sh [--simular] [--si] <paso>
-# Pasos: preparar | infra | imagen | app | datos | estado | borrar | todo
+# Pasos: preparar | infra | imagen | app | datos | estado | pausar | reanudar | borrar | todo
 #
 # Es idempotente: se puede repetir cualquier paso. Los secretos generados se guardan
 # solo en ~/.config/jobdevs-azure-demo/estado.env (modo 600), fuera del repositorio.
@@ -200,6 +200,46 @@ paso_estado() {
   done
 }
 
+paso_pausar() {
+  log "Pausando la demo"
+  confirmar "La app quedará apagada y la base de datos detenida (el disco y el registro siguen costando poco)."
+  local rev r
+  rev="$(leer az containerapp revision list -n "$APP" -g "$RG" --query "[?properties.active].name" -o tsv)"
+  if [ -n "$rev" ]; then
+    for r in $rev; do
+      info "Desactivando la revisión $r"
+      run az containerapp revision deactivate -n "$APP" -g "$RG" --revision "$r" -o none
+    done
+  else
+    info "No hay revisión activa."
+  fi
+  if [ "$(leer az postgres flexible-server show -g "$RG" -n "$PG" --query state -o tsv)" = "Ready" ]; then
+    info "Deteniendo PostgreSQL $PG"
+    run az postgres flexible-server stop -g "$RG" -n "$PG" -o none
+  else
+    info "PostgreSQL ya está detenido o no existe."
+  fi
+  info "Aviso: Azure vuelve a encender la base de datos sola a los 7 días. Repite 'pausar' o usa 'borrar'."
+}
+
+paso_reanudar() {
+  log "Reanudando la demo"
+  if [ "$(leer az postgres flexible-server show -g "$RG" -n "$PG" --query state -o tsv)" = "Stopped" ]; then
+    info "Iniciando PostgreSQL $PG (tarda unos minutos)"
+    run az postgres flexible-server start -g "$RG" -n "$PG" -o none
+  fi
+  local ultima
+  ultima="$(leer az containerapp revision list -n "$APP" -g "$RG" --all --query "sort_by([],&properties.createdTime)[-1].name" -o tsv)"
+  if [ -n "$ultima" ]; then
+    info "Activando la revisión $ultima"
+    run az containerapp revision activate -n "$APP" -g "$RG" --revision "$ultima" -o none
+  else
+    info "No hay revisiones: ejecuta el paso 'app'."
+  fi
+  info "La app tarda un par de minutos en quedar lista (migraciones y worker)."
+  [ "$SIMULAR" -eq 1 ] || paso_estado
+}
+
 paso_borrar() {
   log "Borrando TODOS los recursos de la demo"
   confirmar "Se elimina el grupo '$RG' con la base de datos, el registro y la app. No se puede deshacer."
@@ -229,6 +269,8 @@ case "$PASO" in
   app)      paso_app ;;
   datos)    paso_datos ;;
   estado)   paso_estado ;;
+  pausar)   paso_pausar ;;
+  reanudar) paso_reanudar ;;
   borrar)   paso_borrar ;;
   todo)     paso_preparar; paso_infra; paso_imagen; paso_app; paso_estado ;;
   *)        die "Paso desconocido: $PASO" ;;

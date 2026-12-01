@@ -46,6 +46,8 @@ Cada paso se puede repetir por separado:
 | `app` | Genera el YAML y crea o actualiza la Container App |
 | `datos` | Carga los datos de demostración (`seed_demo_data`) |
 | `estado` | Muestra la URL y consulta `/healthz/`, `/readyz/` y `/` |
+| `pausar` | Desactiva la app y detiene PostgreSQL: deja de cobrarse el cómputo |
+| `reanudar` | Vuelve a encender la base y la app, y consulta el estado |
 | `borrar` | Elimina todo el grupo de recursos |
 
 Opciones: `--simular` (no cambia nada) y `--si` (no pide confirmación).
@@ -60,6 +62,12 @@ Es una estimación, no una cotización. Con la app siempre encendida, orden de *
 
 - Desplegar 2 o 3 días antes de la exposición y borrar al terminar (`borrar`).
 - Una suscripción Azure for Students tiene crédito limitado: revisa el gasto en *Cost Management*.
+
+### Pausar entre ensayos
+
+`pausar` apaga la Container App (sin cómputo no hay cargo) y detiene la base de datos. Siguen costando poco el disco de 32 GB (unos 4 USD al mes) y el registro (unos 0,17 USD al día), que no se pueden pausar. **Azure vuelve a encender la base solo a los 7 días**: repite `pausar` o usa `borrar`. `reanudar` lo deja todo como estaba; la app tarda un par de minutos en quedar lista.
+
+Solo `borrar` lleva el costo a cero, a cambio de perder los datos y de tardar unos 15 minutos en recrearlo.
 
 ## Límites conocidos
 
