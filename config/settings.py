@@ -60,6 +60,9 @@ INSTALLED_APPS = [
 
 MIDDLEWARE = [
     'django.middleware.security.SecurityMiddleware',
+    # Sirve /static/ desde la propia app: en plataformas sin nginx (p. ej. Azure Container Apps)
+    # nadie más lo hace. Con nginx delante sigue funcionando igual.
+    'whitenoise.middleware.WhiteNoiseMiddleware',
     'django.contrib.sessions.middleware.SessionMiddleware',
     'django.middleware.locale.LocaleMiddleware',
     # Después de LocaleMiddleware: fija el idioma por defecto en las URLs sin
@@ -242,8 +245,17 @@ USE_I18N = True
 USE_TZ = True
 
 STATIC_URL = '/static/'
+STORAGES = {
+    'default': {'BACKEND': 'django.core.files.storage.FileSystemStorage'},
+    'staticfiles': {'BACKEND': 'whitenoise.storage.CompressedStaticFilesStorage'},
+}
+# Servir /media/ desde la app, solo para demos sin nginx ni almacenamiento externo.
+# Django lo desaconseja en producción real: ahí usa nginx o un almacenamiento de objetos.
+SERVE_MEDIA_FROM_APP = os.environ.get('DJANGO_SERVE_MEDIA', 'False') == 'True'
 STATICFILES_DIRS = [BASE_DIR / 'static']
 STATIC_ROOT = BASE_DIR / 'staticfiles'
+# WhiteNoise avisa en cada arranque si el directorio no existe (antes de collectstatic).
+STATIC_ROOT.mkdir(parents=True, exist_ok=True)
 
 # Media Files Settings
 MEDIA_URL = '/media/'
