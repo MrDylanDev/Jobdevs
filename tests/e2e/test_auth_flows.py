@@ -78,7 +78,9 @@ class TestLoginE2E:
         """
         profile_dir = tmp_path / 'chromium-session-profile'
         # 1. Primera apertura: iniciar sesión mediante el formulario real.
-        ctx1 = browser.browser_type.launch_persistent_context(str(profile_dir), headless=True)
+        ctx1 = browser.browser_type.launch_persistent_context(
+            str(profile_dir), headless=True, **getattr(browser, 'launch_options', {})
+        )
         try:
             p1 = ctx1.new_page()
             p1.route('**/notificaciones/stream/**', lambda route: route.fulfill(status=204))
@@ -97,7 +99,9 @@ class TestLoginE2E:
             ctx1.close()
 
         # 2. Reapertura del navegador sobre el mismo perfil sin restauración de sesión.
-        ctx2 = browser.browser_type.launch_persistent_context(str(profile_dir), headless=True)
+        ctx2 = browser.browser_type.launch_persistent_context(
+            str(profile_dir), headless=True, **getattr(browser, 'launch_options', {})
+        )
         try:
             cookies_tras_reabrir = [c for c in ctx2.cookies() if c.get('name') == 'sessionid']
             assert cookies_tras_reabrir == []

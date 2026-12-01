@@ -49,6 +49,8 @@ def browser(request):
     options = {'channel': channel} if channel else {}
     with sync_playwright() as p:
         browser = getattr(p, engine).launch(headless=True, **options)
+        # Los tests que abren un perfil persistente deben usar el mismo motor y canal.
+        browser.launch_options = options
         _report_browser_version(request.config, request.param, browser.version)
         yield browser
         browser.close()

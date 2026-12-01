@@ -127,7 +127,7 @@ def test_fallo_de_auditoria_revierte_segunda_firma_y_efectos():
     cantidad_notificaciones = Notificacion.objects.count()
     cantidad_logs = LogAuditoria.objects.count()
     client.force_login(dev)
-    with patch('contrataciones.views.LogAuditoria.objects.create', side_effect=RuntimeError('Fallo auditoría RF')):
+    with patch('contrataciones.services.registrar_auditoria', side_effect=RuntimeError('Fallo auditoría RF')):
         response = client.post(url, {'acepta_terminos': 'on'}, HTTP_X_REQUESTED_WITH='XMLHttpRequest')
     assert response.status_code == 400
     contrato.refresh_from_db()
