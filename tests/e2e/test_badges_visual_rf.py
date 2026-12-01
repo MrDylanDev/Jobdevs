@@ -1,5 +1,5 @@
 """RF 9.2.2: validación visual multidispositivo (móvil y escritorio) de badges."""
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 
 import pytest
 from django.contrib.auth import get_user_model
@@ -11,7 +11,7 @@ from proyectos.models import Proyecto
 from usuarios.models import PerfilDesarrollador, PerfilEmpresa
 
 User = get_user_model()
-FECHA_VERIFICACION = datetime(2026, 4, 15, 12, 0, tzinfo=timezone.utc)
+FECHA_VERIFICACION = datetime(2026, 4, 15, 12, 0, tzinfo=UTC)
 
 
 def _assert_badge_visible_y_encuadrado(page, selector, texto_esperado, fecha_esperada):

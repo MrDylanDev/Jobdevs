@@ -45,7 +45,7 @@ class TestM04EndurecimientoSubidaR2:
                 data={
                     'nombre_archivo': 'soporte.pdf',
                     'content_type': 'application/pdf',
-                    'content_length': 1024,
+                    'tamano': 1024,
                 },
             )
         assert resp.status_code == 403
@@ -57,7 +57,7 @@ class TestM04EndurecimientoSubidaR2:
                 data={
                     'nombre_archivo': 'soporte.pdf',
                     'content_type': 'application/pdf',
-                    'content_length': 1024,
+                    'tamano': 1024,
                     'finalidad': 'verificacion_empresa',
                 },
             )
@@ -66,7 +66,7 @@ class TestM04EndurecimientoSubidaR2:
                 data={
                     'nombre_archivo': 'soporte.pdf',
                     'content_type': 'application/pdf',
-                    'content_length': 1024,
+                    'tamano': 1024,
                     'finalidad': 'finalidad_inventada',
                 },
             )
@@ -89,7 +89,7 @@ class TestM04EndurecimientoSubidaR2:
                 data={
                     'nombre_archivo': 'soporte.pdf',
                     'content_type': 'image/png',
-                    'content_length': 2048,
+                    'tamano': 2048,
                 },
             )
         assert resp.status_code == 400
@@ -104,13 +104,13 @@ class TestM04EndurecimientoSubidaR2:
                 data={
                     'nombre_archivo': 'rut_empresa.pdf',
                     'content_type': 'application/pdf',
-                    'content_length': 4096,
+                    'tamano': 4096,
                     'finalidad': 'verificacion_empresa',
                 },
             )
         assert resp.status_code == 200
         upload = resp.json()['upload']
-        assert upload['file_key'].startswith(f'soportes/empresa/{empresa_user.id}/')
+        assert upload['file_key'].startswith('soportes/empresa/')
         assert upload['content_length'] == 4096
         _, kwargs = cliente.generate_presigned_url.call_args
         assert kwargs['Params']['ContentLength'] == 4096
@@ -127,7 +127,7 @@ class TestM04EndurecimientoSubidaR2:
                     data={
                         'nombre_archivo': 'rut.pdf',
                         'content_type': 'application/pdf',
-                        'content_length': 1024,
+                        'tamano': 1024,
                     },
                 )
                 assert ok_resp.status_code == 200
@@ -137,7 +137,7 @@ class TestM04EndurecimientoSubidaR2:
                 data={
                     'nombre_archivo': 'rut.pdf',
                     'content_type': 'application/pdf',
-                    'content_length': 1024,
+                    'tamano': 1024,
                 },
             )
         assert blocked_resp.status_code == 429

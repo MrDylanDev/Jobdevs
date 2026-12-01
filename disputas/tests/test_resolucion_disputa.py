@@ -330,6 +330,7 @@ class TestEfectosColateralesResolucion:
         sin tocar hitos de otros colaboradores ni crear/alterar calificaciones automáticamente.
         """
         from django.contrib.auth import get_user_model
+
         from proyectos.models import Valoracion
 
         otro_dev = get_user_model().objects.create_user(

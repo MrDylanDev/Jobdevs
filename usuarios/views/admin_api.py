@@ -245,8 +245,6 @@ def api_crear_usuario(request):
                     defaults={'nombre_empresa': nombre or user.username},
                 )
         
-        if user.rol == 'administrador':
-            invalidar_cache_administradores()
         registrar_auditoria(
             usuario=request.user,
             accion=f'Creó el usuario {user.username}',
@@ -254,6 +252,7 @@ def api_crear_usuario(request):
             registro_id=user.id,
             valor_nuevo=f'email={user.email}; rol={user.rol}; estado={user.estado}',
         )
+        invalidar_cache_administradores()
 
         return JsonResponse({'id': user.id, 'status': 'created'}, status=201)
     except IntegrityError:
@@ -293,7 +292,6 @@ def api_actualizar_usuario(request, usuario_id):
             campo: getattr(user, campo)
             for campo in ('email', 'nombre', 'rol', 'estado', 'identificacion')
         }
-        rol_anterior = user.rol
 
         if 'email' in data: user.email = data['email']
         if 'nombre' in data: user.nombre = data['nombre']
@@ -353,8 +351,7 @@ def api_actualizar_usuario(request, usuario_id):
                 ),
             )
 
-        if rol_anterior == 'administrador' or user.rol == 'administrador':
-            invalidar_cache_administradores()
+        invalidar_cache_administradores()
 
         return JsonResponse({'status': 'updated'})
     except IntegrityError:

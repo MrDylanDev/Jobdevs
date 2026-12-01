@@ -157,6 +157,18 @@ def api_generar_url_subida_prefirmada(request):
     es_zip_generico = content_type == 'application/octet-stream' and ext == 'zip'
     if content_type not in content_types_permitidos and not es_zip_generico:
         return JsonResponse({'error': 'Tipo MIME no admitido.'}, status=400)
+    mime_por_extension = {
+        'pdf': ('application/pdf',),
+        'png': ('image/png',),
+        'jpg': ('image/jpeg',),
+        'jpeg': ('image/jpeg',),
+        'zip': ('application/zip', 'application/x-zip-compressed', 'application/octet-stream'),
+    }
+    if content_type not in mime_por_extension.get(ext, ()):
+        return JsonResponse(
+            {'error': 'El tipo MIME no coincide con la extensión del archivo.'},
+            status=400,
+        )
 
     prefijo = _resolver_prefijo_subida(request.user, data.get('prefijo'))
     if prefijo is None:

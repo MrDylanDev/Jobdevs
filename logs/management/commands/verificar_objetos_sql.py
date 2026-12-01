@@ -4,7 +4,6 @@ import json
 from django.core.management.base import BaseCommand, CommandError
 from django.db import connections
 
-
 EXPECTED = {
     'views': {'jobdevs_v_proyectos', 'jobdevs_v_hitos', 'jobdevs_v_valoraciones'},
     'functions': {'jobdevs_metricas_proyecto', 'jobdevs_proteger_registro'},

@@ -70,6 +70,7 @@ def test_checksum_incorrecto_se_rechaza_antes_de_crear_base(respaldo_con_checksu
 )
 def test_backup_postgresql_restaura_datos_reales_y_rechaza_dump_alterado(tmp_path):
     import psycopg
+
     from usuarios.models import Usuario
 
     usuario = Usuario.objects.create_user(

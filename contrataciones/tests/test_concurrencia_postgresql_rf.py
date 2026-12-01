@@ -77,7 +77,7 @@ def test_dos_segundas_firmas_no_superan_una_vacante():
     barrera = Barrier(2)
     with ThreadPoolExecutor(max_workers=2) as executor:
         futures = [executor.submit(_firmar_sincronizado, client, contrato.pk, barrera)
-                   for client, (contrato, _) in zip(clientes, contratos)]
+                   for client, (contrato, _) in zip(clientes, contratos, strict=False)]
         respuestas = [future.result(timeout=30) for future in futures]
     assert sorted(status for status, _ in respuestas) == [200, 400], respuestas
     rechazada = next(data for status, data in respuestas if status == 400)
@@ -95,7 +95,7 @@ def test_firmas_simultaneas_del_mismo_contrato_crean_una_contratacion():
     empresa, proyecto, contratos = _escenario(1)
     contrato, dev = contratos[0]
     clientes = [Client(), Client()]
-    for client, usuario in zip(clientes, [empresa, dev]):
+    for client, usuario in zip(clientes, [empresa, dev], strict=False):
         client.force_login(usuario)
     barrera = Barrier(2)
     with ThreadPoolExecutor(max_workers=2) as executor:

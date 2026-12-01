@@ -22,7 +22,7 @@ ENDPOINTS = [
 
 def parametros(nombre, desde, hasta, extra):
     claves = ('desde', 'hasta') if nombre == 'historial_actividad' else ('fecha_desde', 'fecha_hasta')
-    return dict(zip(claves, (desde, hasta)), **extra)
+    return dict(zip(claves, (desde, hasta), strict=False), **extra)
 
 
 @pytest.mark.parametrize('nombre,extra', ENDPOINTS)

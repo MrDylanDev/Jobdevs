@@ -710,6 +710,7 @@ def crear_hito_proyecto(
     descripcion: str,
     equipo: Any = None,
     desarrollador: Any = None,
+    cambiado_por: Any = None,
 ) -> Any:
     """Atomically create a deliverable milestone and notify assigned developer, team, or all active devs."""
     from notificaciones.services import notificar_usuario, notificar_usuarios
@@ -717,13 +718,15 @@ def crear_hito_proyecto(
     from .models import Entregable
 
     with transaction.atomic():
-        hito = Entregable.objects.create(
+        hito = Entregable(
             proyecto=proyecto,
             titulo=titulo,
             descripcion=descripcion,
             equipo=equipo,
             desarrollador=desarrollador,
         )
+        # N29: el actor queda en el historial si el hito devuelve el proyecto a en_desarrollo.
+        hito.save(cambiado_por=cambiado_por)
 
         if desarrollador:
             notificar_usuario(

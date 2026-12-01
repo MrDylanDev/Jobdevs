@@ -2,16 +2,16 @@
 
 No mocks of Channels, Redis, SSE, Beat or workers. SQLite is isolated on disk.
 """
-from concurrent.futures import ThreadPoolExecutor
-from contextlib import ExitStack
-from datetime import timedelta
 import json
 import os
-from pathlib import Path
 import socket
 import subprocess
 import sys
 import time
+from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
+from datetime import timedelta
+from pathlib import Path
 
 import pytest
 from django.conf import settings
@@ -93,8 +93,8 @@ def people():
     for i, role in enumerate(['empresa', 'desarrollador', 'empresa', 'administrador']):
         u = Usuario.objects.create_user(username=f'integration-{i}', email=f'rf-{i}@example.invalid', nombre=f'RF {i}', rol=role, estado='activo', password='isolated-test-only')
         users.append(u)
-    from proyectos.models import Proyecto
     from contrataciones.models import Contratacion
+    from proyectos.models import Proyecto
     project = Proyecto.objects.create(empresa=users[0], titulo='Proyecto integración', descripcion='Fixture', tipo_solucion='sitio_web', estado='en_desarrollo', vacantes=2)
     contract = Contratacion.objects.create(proyecto=project, empresa=users[0], desarrollador=users[1], estado='activa')
     cookies = []
@@ -106,8 +106,9 @@ def people():
 
 
 def test_websocket_directo_cruza_dos_procesos_y_aisla_tercero(network, people):
-    from websockets.sync.client import connect
     from websockets.exceptions import ConnectionClosed
+    from websockets.sync.client import connect
+
     from mensajes.models import Mensaje
     users, project, contract, cookies = people
     a, b = network
@@ -135,8 +136,9 @@ def test_websocket_directo_cruza_dos_procesos_y_aisla_tercero(network, people):
 
 
 def test_grupo_y_tripartita_cruzan_redis_y_rechazan_intruso(network, people):
-    from websockets.sync.client import connect
     from websockets.exceptions import ConnectionClosed, InvalidStatus
+    from websockets.sync.client import connect
+
     from disputas.models import Disputa, MensajeDisputa
     from mensajes.models import Mensaje
     users, project, contract, cookies = people
@@ -166,6 +168,7 @@ def test_grupo_y_tripartita_cruzan_redis_y_rechazan_intruso(network, people):
 def dashboard_observation(network, people, request):
     from playwright.sync_api import sync_playwright
     from websockets.sync.client import connect
+
     from mensajes.models import Mensaje
     users, project, contract, cookies = people
     recipient = request.param
@@ -287,10 +290,10 @@ def test_badge_mensajes_entrantes_sin_abrir_sala(dashboard_observation):
 def test_worker_y_beat_reales_expiran_y_generan_avisos(people):
     from config.celery import app
     from contrataciones.models import ContratoDigital
+    from logs.models import LogAuditoria
+    from notificaciones.models import AvisoCumplimiento, Notificacion
     from postulaciones.models import Postulacion
     from proyectos.models import Proyecto
-    from notificaciones.models import AvisoCumplimiento, Notificacion
-    from logs.models import LogAuditoria
     users, project, contract, cookies = people
     root = Path(os.environ['RF_INTEGRATION_SCRATCH'])
     processes = []

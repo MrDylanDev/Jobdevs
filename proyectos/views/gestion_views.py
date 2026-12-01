@@ -281,13 +281,6 @@ def editar_proyecto(request, proyecto_id):
         )
         return redirect('dashboard_empresa')
 
-    if Contratacion.objects.filter(proyecto=proyecto, estado='activa').exists():
-        messages.error(
-            request,
-            "No puedes modificar un proyecto con contratos activos. Finalízalo o retíralo primero.",
-        )
-        return redirect('gestionar_hitos', proyecto_id=proyecto.id)
-
     permite_edicion_tecnica = (
         proyecto.estado == 'publicado'
         and not Contratacion.objects.filter(proyecto=proyecto).exists()

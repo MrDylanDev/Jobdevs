@@ -1,8 +1,8 @@
 """Contrato documental V5: evidencia automática no cambia la ejecución manual."""
 import importlib.util
 import json
-from pathlib import Path
 import unittest
+from pathlib import Path
 
 # Dependencia documental opcional: no instalar openpyxl en el entorno app.
 if importlib.util.find_spec('openpyxl') is None:

@@ -29,7 +29,7 @@ from ..utils import invalidar_sesiones_activas_usuario
 
 RECUPERACION_COOLDOWN_SECONDS = 120
 
-@api_ratelimit(max_requests=10, window_seconds=60, methods=('POST',))
+@api_ratelimit(max_requests=20, window_seconds=60, methods=('POST',))
 def login_view(request):
     if request.method == 'POST':
         identificador = (request.POST.get('email') or request.POST.get('username') or '').strip()
@@ -110,7 +110,7 @@ def api_sesion(request):
         )
     return JsonResponse({'ok': True, 'usuario_id': request.user.id})
 
-@api_ratelimit(max_requests=5, window_seconds=300, methods=('POST',))
+@api_ratelimit(max_requests=10, window_seconds=60, methods=('POST',))
 def recuperar_view(request):
     if request.method == 'POST':
         quiere_json = espera_json(request, allow_format_param=True)

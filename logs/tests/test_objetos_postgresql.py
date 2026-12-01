@@ -1,7 +1,7 @@
 """Objetos reales PostgreSQL; no confundirlos con los triggers internos de FK."""
-from decimal import Decimal
 import os
 import shutil
+from decimal import Decimal
 
 import pytest
 from django.db import connection
@@ -91,6 +91,7 @@ def test_propiedad_vacantes_usa_funcion_sin_repetir_consultas_orm(empresa_user, 
 def test_reporte_proyectos_consume_vista_y_audita_una_sola_vez(admin_client, admin_user, empresa_user):
     from django.test.utils import CaptureQueriesContext
     from django.urls import reverse
+
     from logs.models import LogAuditoria
 
     Proyecto.objects.create(empresa=empresa_user, titulo='Reporte SQL', descripcion='D', tipo_solucion='sitio_web')
@@ -105,9 +106,11 @@ def test_reporte_proyectos_consume_vista_y_audita_una_sola_vez(admin_client, adm
 
 def test_reputacion_consume_vista_sin_reimplementar_formula(empresa_user, desarrollador_user):
     from fractions import Fraction
+
     from django.test.utils import CaptureQueriesContext
-    from proyectos.models import Valoracion
+
     from proyectos import services
+    from proyectos.models import Valoracion
 
     for indice, puntuacion in enumerate([1, 2]):
         proyecto = Proyecto.objects.create(empresa=empresa_user, titulo=f'Cohorte {indice}', descripcion='D', tipo_solucion='sitio_web')
@@ -125,6 +128,7 @@ def test_reputacion_consume_vista_sin_reimplementar_formula(empresa_user, desarr
 def test_comando_verifica_los_doce_objetos_sin_escribir():
     import json
     from io import StringIO
+
     from django.core.management import call_command, get_commands
     from django.test.utils import CaptureQueriesContext
 
@@ -140,6 +144,7 @@ def test_comando_verifica_los_doce_objetos_sin_escribir():
 
 def test_verificador_detecta_trigger_deshabilitado():
     from io import StringIO
+
     from django.core.management import call_command
     from django.core.management.base import CommandError
 
@@ -163,6 +168,7 @@ def test_respaldo_restaura_los_doce_objetos_y_su_comportamiento(tmp_path, empres
     import psycopg
     from django.core.management import call_command
     from django.utils import timezone
+
     from logs.management.commands.verify_db_recovery import Command
     from proyectos.models import RegularizacionCierreProyecto
 

@@ -1,8 +1,13 @@
 """Protecciones SQL: actualizaciones, no una garantía universal contra DELETE/TRUNCATE."""
 import pytest
 from django.db import IntegrityError, connection, transaction
-from proyectos.models import HistorialEstadoProyecto, Proyecto, RegularizacionCierreProyecto
+
 from logs.models import LogAuditoria
+from proyectos.models import (
+    HistorialEstadoProyecto,
+    Proyecto,
+    RegularizacionCierreProyecto,
+)
 from usuarios.models import Usuario
 
 pytestmark = [pytest.mark.django_db(transaction=True)]

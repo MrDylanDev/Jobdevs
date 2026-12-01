@@ -233,12 +233,12 @@ def api_detalle_proyecto(request, proyecto_id):
     tiene_postulacion = Postulacion.objects.filter(
         proyecto=proyecto, desarrollador=user
     ).exists()
-    es_publicado = proyecto.estado == 'publicado'
+    es_abierto_catalogo = proyecto.estado == 'publicado' or proyecto.acepta_postulaciones
 
     wants_htmx = es_htmx(request, allow_format_param=True)
 
     es_dev = user.rol == 'desarrollador' and (
-        esta_contratado or tiene_postulacion or es_publicado
+        esta_contratado or tiene_postulacion or es_abierto_catalogo
     )
     if not (es_admin or es_empresa or es_dev):
         if wants_htmx:
@@ -359,7 +359,7 @@ def api_detalle_proyecto(request, proyecto_id):
                 'estilo': 'secondary',
             })
         elif (
-            es_publicado
+            es_abierto_catalogo
             and proyecto.acepta_postulaciones
             and proyecto.vacantes_disponibles > 0
         ):
@@ -412,6 +412,7 @@ def api_detalle_proyecto(request, proyecto_id):
                     if perfil_empresa
                     else 0
                 ),
+                'metricas_reputacion': services.obtener_metricas_reputacion_empresa(proyecto.empresa_id),
             },
             'hitos': hitos,
             'hitos_completados': completados,

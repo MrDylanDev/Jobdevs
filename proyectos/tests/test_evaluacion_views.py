@@ -49,6 +49,7 @@ class TestFinalizarProyecto:
         self, auth_client, empresa_user, desarrollador_user
     ):
         """RF 5.2.1: el cierre automático antecede a la valoración del equipo."""
+
         from contrataciones.models import Contratacion
         from proyectos.models import HistorialEstadoProyecto, Valoracion
 
@@ -136,6 +137,7 @@ class TestFinalizarProyecto:
         self, auth_client, empresa_user, desarrollador_user
     ):
         """S5: POST HTMX con error de validación re-renderiza el partial con .msg-error."""
+
         from contrataciones.models import Contratacion
         from proyectos.models import HistorialEstadoProyecto, Valoracion
 
@@ -288,10 +290,12 @@ class TestCalificarEmpresa:
     def test_rechaza_calificacion_fuera_de_ventana(
         self, dev_client, proyecto_finalizado, desarrollador_user, empresa_user
     ):
+        from django.db.models import QuerySet
+
         from proyectos.models import HistorialEstadoProyecto, Valoracion
 
         historial = proyecto_finalizado.historial_estados.get(estado_nuevo='finalizado')
-        HistorialEstadoProyecto.objects.filter(pk=historial.pk).update(
+        QuerySet(HistorialEstadoProyecto).filter(pk=historial.pk).update(
             fecha=timezone.now() - timedelta(days=31)
         )
 
@@ -315,10 +319,12 @@ class TestCalificarEmpresa:
     def test_ajax_fuera_de_ventana_devuelve_json_error(
         self, dev_client, proyecto_finalizado
     ):
+        from django.db.models import QuerySet
+
         from proyectos.models import HistorialEstadoProyecto
 
         historial = proyecto_finalizado.historial_estados.get(estado_nuevo='finalizado')
-        HistorialEstadoProyecto.objects.filter(pk=historial.pk).update(
+        QuerySet(HistorialEstadoProyecto).filter(pk=historial.pk).update(
             fecha=timezone.now() - timedelta(days=31)
         )
 

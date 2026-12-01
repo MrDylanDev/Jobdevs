@@ -247,6 +247,7 @@ def gestionar_hitos(request, proyecto_id):
                     descripcion=descripcion,
                     equipo=equipo,
                     desarrollador=desarrollador,
+                    cambiado_por=request.user,
                 )
 
                 msg = f"Hito '{titulo}' creado y desarrolladores notificados."

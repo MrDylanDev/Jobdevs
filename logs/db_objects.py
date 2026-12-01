@@ -18,7 +18,7 @@ def metricas_proyecto(proyecto_id, capacidad=None, *, using=DEFAULT_DB_ALIAS):
         row = cursor.fetchone()
         if row is None:
             return None
-        return dict(zip([column[0] for column in cursor.description], row))
+        return dict(zip([column[0] for column in cursor.description], row, strict=False))
 
 
 def agregados_valoraciones(usuario_ids, rol_evaluador, *, using=DEFAULT_DB_ALIAS):

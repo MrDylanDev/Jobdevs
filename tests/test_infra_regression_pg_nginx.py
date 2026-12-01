@@ -99,7 +99,7 @@ def test_restablecer_no_filtra_token_en_error_log_de_nginx():
 
 
 def test_registrar_avance_bloquea_entregable_solo_en_su_tabla():
-    fuente = (RAIZ / 'avances' / 'views.py').read_text(encoding='utf-8')
+    fuente = (RAIZ / 'avances' / 'services.py').read_text(encoding='utf-8')
     assert "Entregable.objects.select_for_update(of=('self',))" in fuente
     assert not re.search(
         r'Entregable\.objects\.select_for_update\(\)\s*\.select_related', fuente

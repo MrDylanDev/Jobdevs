@@ -18,7 +18,7 @@ class TestM01RateLimitYCooldownAuth:
     def test_login_post_retorna_429_al_exceder_limite_por_ip(self, client):
         url = reverse('login')
         statuses = []
-        for i in range(12):
+        for i in range(22):
             resp = client.post(url, {'username': f'desconocido_{i}', 'password': 'BadPassword!'})
             statuses.append(resp.status_code)
         assert 429 in statuses
@@ -29,7 +29,7 @@ class TestM01RateLimitYCooldownAuth:
     def test_recuperar_post_retorna_429_al_exceder_limite_por_ip(self, client):
         url = reverse('recuperar')
         statuses = []
-        for i in range(7):
+        for i in range(12):
             resp = client.post(
                 url,
                 {'email': f'nobody_{i}@example.test'},

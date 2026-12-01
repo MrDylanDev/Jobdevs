@@ -66,10 +66,12 @@ def test_celery_purga_usa_servicio_con_default_30(admin_user):
 
 
 def test_invalidacion_sesiones_firmadas_usa_call_y_conserva_otras(admin_user, empresa_user, monkeypatch):
+    from unittest.mock import Mock
+
     from django.contrib.sessions.backends.db import SessionStore
     from django.contrib.sessions.models import Session
+
     from usuarios.utils import invalidar_sesiones_activas_usuario
-    from unittest.mock import Mock
 
     def create_session(user, expired=False):
         store = SessionStore()
@@ -99,8 +101,8 @@ def test_invalidacion_sesiones_firmadas_usa_call_y_conserva_otras(admin_user, em
 def test_revocar_excepcion_usa_call_y_audita_una_vez_incluso_repetida(
     admin_client, admin_user, desarrollador_user,
 ):
-    from usuarios.models import ExcepcionFichaSena
     from logs.models import LogAuditoria
+    from usuarios.models import ExcepcionFichaSena
     exception = ExcepcionFichaSena.objects.create(
         desarrollador=desarrollador_user.perfil_desarrollador,
         numero_ficha='3000123', justificacion='Temporal', autorizado_por=admin_user,
@@ -140,9 +142,12 @@ def test_marcar_leidas_usa_call_solo_propias_y_conteo_idempotente(
 def test_purga_preserva_aviso_cumplimiento_y_cuenta_solo_notificaciones(
     admin_user, empresa_user, personal,
 ):
-    from proyectos.models import Proyecto
     from notificaciones.models import AvisoCumplimiento
-    from notificaciones.services import depurar_notificaciones, limpiar_notificaciones_usuario
+    from notificaciones.services import (
+        depurar_notificaciones,
+        limpiar_notificaciones_usuario,
+    )
+    from proyectos.models import Proyecto
     project = Proyecto.objects.create(empresa=empresa_user, titulo='Aviso', descripcion='Prueba',
                                       tipo_solucion='sitio_web')
     notification = Notificacion.objects.create(usuario=admin_user, proyecto=project,
@@ -165,9 +170,10 @@ def test_purga_preserva_aviso_cumplimiento_y_cuenta_solo_notificaciones(
 
 def test_operaciones_respetan_rollback_externo(admin_user, desarrollador_user):
     from django.contrib.sessions.models import Session
-    from usuarios.models import ExcepcionFichaSena
+
     from logs import db_maintenance
     from notificaciones.services import limpiar_notificaciones_usuario
+    from usuarios.models import ExcepcionFichaSena
     notification = Notificacion.objects.create(usuario=admin_user, mensaje='Rollback')
     session = Session.objects.create(session_key='rollback-session', session_data='',
                                      expire_date=timezone.now() + timedelta(days=1))
@@ -191,6 +197,7 @@ def test_operaciones_respetan_rollback_externo(admin_user, desarrollador_user):
 
 def test_sesiones_solo_claves_identificadas_conteo_duplicados_y_vacias(admin_user):
     from django.contrib.sessions.models import Session
+
     from logs.db_maintenance import eliminar_sesiones
     for key in ['target', 'unrelated']:
         Session.objects.create(session_key=key, session_data='',
@@ -276,8 +283,8 @@ def test_catalogo_y_reversibilidad_procedimientos():
 def test_revocacion_fallo_auditoria_revierte_cambio_y_no_duplica_log(
     admin_client, admin_user, desarrollador_user, monkeypatch,
 ):
-    from usuarios.models import ExcepcionFichaSena
     from logs.models import LogAuditoria
+    from usuarios.models import ExcepcionFichaSena
     exception = ExcepcionFichaSena.objects.create(
         desarrollador=desarrollador_user.perfil_desarrollador, numero_ficha='3000123',
         justificacion='Temporal', autorizado_por=admin_user,
@@ -300,8 +307,8 @@ def test_revocacion_inexistente_sigue_404_sin_auditoria(admin_client):
 
 
 def test_actualizacion_excepcion_repetida_y_ausente_retorna_filas(admin_user, desarrollador_user):
-    from usuarios.models import ExcepcionFichaSena
     from logs.db_maintenance import revocar_excepcion
+    from usuarios.models import ExcepcionFichaSena
     exception = ExcepcionFichaSena.objects.create(
         desarrollador=desarrollador_user.perfil_desarrollador, numero_ficha='3000123',
         justificacion='Temporal', autorizado_por=admin_user,
@@ -330,7 +337,9 @@ def test_dos_purgas_concurrentes_no_duplican_conteos(admin_user):
         pytest.skip('Bloqueo de filas PostgreSQL')
     from concurrent.futures import ThreadPoolExecutor
     from threading import Barrier
+
     from django.db import connections
+
     from notificaciones.services import depurar_notificaciones
     notifications = [Notificacion(usuario=admin_user, mensaje=f'Antigua {i}', leida=True)
                      for i in range(10)]
