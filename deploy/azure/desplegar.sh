@@ -121,8 +121,9 @@ paso_infra() {
       --sku-name Standard_B1ms --tier Burstable --version 16 --storage-size 32 \
       --public-access 0.0.0.0 --yes -o none
   fi
-  if [ -z "$(leer az postgres flexible-server db show -g "$RG" -s "$PG" -d "$PG_DB" --query name -o tsv)" ]; then
-    run az postgres flexible-server db create -g "$RG" -s "$PG" -d "$PG_DB" -o none
+  if [ -z "$(leer az postgres flexible-server db list -g "$RG" -s "$PG" --query "[?name=='${PG_DB}'].name" -o tsv)" ]; then
+    info "Base de datos $PG_DB"
+    run az postgres flexible-server db create -g "$RG" -s "$PG" --name "$PG_DB" -o none
   fi
   info "Infraestructura lista."
 }
