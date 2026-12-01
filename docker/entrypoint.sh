@@ -1,8 +1,6 @@
 #!/bin/bash
-# ============================================================
 # JobDevs - Docker Entrypoint
 # Inicializacion automatica del contenedor web
-# ============================================================
 
 set -e
 

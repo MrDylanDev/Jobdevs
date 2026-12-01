@@ -1,9 +1,7 @@
-# ============================================================
 # JobDevs - Overlay Docker Compose para Producción con TLS (H-02)
 # Uso:
 #   docker compose -f docker-compose.yml -f docker-compose.prod.yml up -d
 # Requiere certificados válidos en ./docker/nginx/certs/{fullchain.pem,privkey.pem}
-# ============================================================
 
 services:
   web:

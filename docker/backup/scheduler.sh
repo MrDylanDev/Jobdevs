@@ -1,7 +1,5 @@
 #!/bin/bash
-# ============================================================
 # JobDevs - Planificador del respaldo diario de la base de datos (RNF-14)
-# ============================================================
 # Contenedor de un solo propósito: ejecuta `manage.py backup_db` todos los días
 # a la hora configurada (UTC) y, opcionalmente, un respaldo inmediato al
 # arrancar.

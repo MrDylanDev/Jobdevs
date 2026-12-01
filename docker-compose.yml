@@ -1,7 +1,5 @@
-# ============================================================
 # JobDevs - Docker Compose
 # Orquestación: PostgreSQL 16 + Django/Gunicorn + Nginx
-# ============================================================
 
 services:
 

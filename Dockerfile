@@ -1,7 +1,5 @@
-# ============================================================
 # JobDevs - Dockerfile Multi-Stage
 # Proyecto Django + PostgreSQL 16 + Gunicorn
-# ============================================================
 
 # -------------------- STAGE 1: Builder --------------------
 FROM python:3.14-slim AS builder
