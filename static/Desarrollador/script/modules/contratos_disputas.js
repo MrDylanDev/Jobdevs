@@ -9,9 +9,6 @@ import {
   _cleanupModalFocusTrap,
 } from './ui_core.js';
 
-// ═══════════════════════════════════════════════
-// MODAL DE DISPUTAS
-// ═══════════════════════════════════════════════
 let disputaPrevFocusEl = null;
 
 export function abrirModalNuevaDisputaDev() {
@@ -50,9 +47,6 @@ export function cerrarModalNuevaDisputaDev() {
 export const abrirModalDisputa = abrirModalNuevaDisputaDev;
 export const cerrarModalDisputa = cerrarModalNuevaDisputaDev;
 
-// ═══════════════════════════════════════════════
-// FILTRADO DE DISPUTAS EN TIEMPO REAL (SIN RECARGA)
-// ═══════════════════════════════════════════════
 export function filtrarDisputasEnTiempoReal(event, estado, btn) {
   if (event) {
     event.preventDefault();
@@ -118,9 +112,6 @@ export function filtrarDisputasEnTiempoReal(event, estado, btn) {
   return false;
 }
 
-// ═══════════════════════════════════════════════
-// MODAL DE CANCELACIÓN DE CONTRATO
-// ═══════════════════════════════════════════════
 export function abrirModalCancelacionDev() {
   const modal = document.getElementById('modalCancelacionDev');
   if (!modal) return;
@@ -160,9 +151,6 @@ export function actualizarActionCancelacion(selectEl) {
   }
 }
 
-// ═══════════════════════════════════════════════
-// POP-UP DE CONTRATO PENDIENTE
-// ═══════════════════════════════════════════════
 export function cerrarPopupContrato(id) {
   const el = document.getElementById(id);
   if (el) {

@@ -1,7 +1,3 @@
-/**
- * JobDevs - Prevalidación asíncrona de archivos y FileReader con Promesas (SCRUM-194)
- * Valida tamaño, extensiones y magic bytes en el cliente antes de subir archivos.
- */
 (function() {
     'use strict';
 

@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Modales de Disputas,
- * Calificaciones, Valoraciones y Filtros en Tiempo Real
- * ============================================================
- */
-
 import { t, escaparHtml } from './ui_utils.js';
 
 // --- Helpers HTMX para Modales de Disputas y Calificaciones ---

@@ -192,8 +192,9 @@ class TestPaletaClara:
         assert rgb(claro['--ink-rgb']) == rgb(NEGRO)
 
     def test_el_acento_tiene_su_propio_verde(self, claro):
-        assert rgb(claro['--accent']) != rgb('#00e676'), (
-            'El verde fosforescente sobre blanco da 1.6:1: ilegible'
+        assert rgb(claro['--accent']) == rgb('#00713f'), (
+            'El acento claro es el verde de marca #00713F (el brillante '
+            'no alcanza contraste sobre blanco)'
         )
 
     def test_fondo_y_texto_se_invierten(self, claro):

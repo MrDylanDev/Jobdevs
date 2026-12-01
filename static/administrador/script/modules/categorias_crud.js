@@ -1,9 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Panel Administrador: CRUD de Categorías de Solución
- * ============================================================
- */
-
 import {
   getCSRFToken,
   adminNotify,

@@ -177,9 +177,7 @@
   color: var(--text-muted);
 }
 
-/* ==========================================================================
-   [FEAT][CHAT-01] Estados de Entrega e Indicadores Visuales de Mensajes
-   ========================================================================== */
+/* [FEAT][CHAT-01] Estados de Entrega e Indicadores Visuales de Mensajes */
 
 .message-meta-row {
   display: flex;
@@ -230,7 +228,7 @@
 }
 
 .message-delivered .message-status {
-  color: #38bdf8;
+  color: #22c55e;
 }
 
 .status-check-delivered {
@@ -297,7 +295,7 @@
 }
 
 .chat-btn-retry {
-  color: #0369a1;
+  color: #00713f;
 }
 
 .chat-btn-retry:hover {
@@ -333,9 +331,7 @@
   color: #991b1b;
 }
 
-/* ==========================================================================
-   [FEAT][CHAT-01] Previews Visuales tipo Card para Repositorios GitHub
-   ========================================================================== */
+/* [FEAT][CHAT-01] Previews Visuales tipo Card para Repositorios GitHub */
 
 .chat-preview-card {
   margin-top: 8px;
@@ -407,7 +403,7 @@
   padding: 2px 7px;
   border-radius: 999px;
   background: rgba(56, 189, 248, 0.15);
-  color: #38bdf8;
+  color: #22c55e;
   font-weight: 600;
   border: 1px solid rgba(56, 189, 248, 0.3);
 }
@@ -441,9 +437,7 @@
   opacity: 0.9;
 }
 
-/* ==========================================================================
-   [FEAT][CHAT-01] Previews para Archivos Compartidos e Imágenes Asíncronas
-   ========================================================================== */
+/* [FEAT][CHAT-01] Previews para Archivos Compartidos e Imágenes Asíncronas */
 
 .chat-preview-card.file-card {
   padding: 8px 12px;
@@ -476,7 +470,7 @@
 
 .message-received .file-card-icon {
   background: rgba(56, 189, 248, 0.14);
-  color: #38bdf8;
+  color: #22c55e;
 }
 
 .file-card-info {
@@ -545,7 +539,7 @@
 /* Contraste AA para texto pequeño en previews recibidos (fondo claro) */
 .message-received .github-card-badge,
 .message-received .file-card-icon {
-  color: #0369a1;
+  color: #00713f;
 }
 
 /* Respeta la preferencia de movimiento reducido */

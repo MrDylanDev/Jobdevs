@@ -11,9 +11,7 @@ from usuarios.decorators import api_ratelimit
 
 from ..models import CategoriaSolucion
 
-# ---------------------------------------------------------------------------
 # API administrativa: categorías de solución
-# ---------------------------------------------------------------------------
 
 
 def _categoria_to_dict(categoria, proyectos_count=None):

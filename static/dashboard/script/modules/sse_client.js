@@ -1,8 +1,3 @@
-/**
- * JobDevs — Cliente Server-Sent Events (SSE), sincronización de badges,
- * deduplicación WS y formularios de notificaciones (SCRUM-188).
- */
-
 import { mostrarToast } from './toast_manager.js';
 
 const STREAM_URL = '/notificaciones/stream/';

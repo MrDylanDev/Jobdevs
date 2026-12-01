@@ -354,7 +354,6 @@ def test_abrir_disputa_htmx_jdm_fuerza_mayor_ids_y_gravedad_disabled(client):
     assert 'name="confirma_gravedad" id="confirma_gravedad" value="1" disabled' in html
 
 
-
 @pytest.mark.django_db
 def test_detalle_disputa_htmx_get_retorna_partial_sala_con_xss_escapado(client):
     """S6: GET detalle_disputa con HX-Request retorna partial de sala con XSS escapado."""

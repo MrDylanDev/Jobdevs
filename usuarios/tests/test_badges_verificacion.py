@@ -24,7 +24,7 @@ def _listado(dev_client):
     return response.content.decode()
 
 
-# --- Listado de proyectos ---
+# Listado de proyectos
 
 def test_listado_empresa_verificada_juridica(dev_client, perfil, proyecto):
     perfil.estado_verificacion = 'verificada'
@@ -75,7 +75,7 @@ def test_listado_contexto_incluye_datos_verificacion(dev_client, perfil, proyect
     assert item['empresa_estado_verificacion'] == 'verificada'
 
 
-# --- Dashboard empresa ---
+# Dashboard empresa
 
 def test_dashboard_empresa_enlace_verificacion(auth_client, perfil):
     response = auth_client.get(reverse('dashboard_empresa'))
@@ -99,7 +99,7 @@ def test_dashboard_empresa_muestra_badge_estado(auth_client, perfil, estado, tip
     assert texto in html
 
 
-# --- Dashboard desarrollador ---
+# Dashboard desarrollador
 
 def test_dashboard_desarrollador_contexto_badge_empresa(dev_client, desarrollador_user, empresa_user, perfil):
     from proyectos.models import Equipo

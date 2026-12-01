@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Gráfica Lineal en Vivo (#inicio)
- * (Datos Reales + Morph SVG)
- * ============================================================
- */
-
 const state = {
   data: null,
   metric: 'avances',

@@ -30,7 +30,6 @@ def _crear_png_valido():
     return buf.getvalue()
 
 
-
 class TestAvanceModel:
     """Tests for Avance model."""
 
@@ -588,10 +587,6 @@ class TestRevisarAvance:
         assert entregable.estado == 'completado'
         content = response.content.decode('utf-8')
         assert 'No se pueden revisar avances' not in content
-
-
-
-
 
 
 class TestGuardasHitosIndividuales:
@@ -1159,9 +1154,6 @@ class TestRevisarAvanceHTMX:
         assert response.status_code == 302
         avance.refresh_from_db()
         assert avance.estado == 'aceptado'
-
-
-
 
 
 @pytest.mark.django_db

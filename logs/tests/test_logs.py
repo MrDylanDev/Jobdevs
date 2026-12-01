@@ -89,8 +89,6 @@ class TestLogAuditoriaModel:
         assert log.accion == 'Cambio original'
 
 
-
-
 class TestReportes:
     """Tests for report views (admin only)."""
 
@@ -474,7 +472,6 @@ class TestReportes:
         html_activo = _badge_estado_html('Activo')
         assert 'badge-ok' not in html_inactivo
         assert 'badge-ok' in html_activo
-
 
 
 class TestVisorLogsTecnicos:

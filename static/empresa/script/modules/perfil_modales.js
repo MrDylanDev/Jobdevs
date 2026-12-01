@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Modales de Perfil,
- * Verificación de Identidad y Sub-tabs de Perfil / Historial
- * ============================================================
- */
-
 import { t } from './ui_utils.js';
 
 // --- Modal de Editar Perfil In-Situ ---

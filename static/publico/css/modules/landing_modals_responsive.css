@@ -1,7 +1,9 @@
-/* ========== UTILIDADES QUE VENIAN DE BOOTSTRAP ==========
+/*
+   UTILIDADES QUE VENIAN DE BOOTSTRAP
    La landing cargaba 227 KB de CSS y 80 KB de JS desde dos CDN para usar un
    puñado de clases. Estas son todas: se replican con los tokens del tema para
-   que sigan al claro/oscuro como el resto de la piel. */
+   que sigan al claro/oscuro como el resto de la piel.
+*/
 /* Los iconos de la landing son SVG de Lucide en linea. Font Awesome los pintaba
    como glifo tipografico con su propio line-height; un SVG se apoya en la linea
    base y queda alto, asi que se baja un octavo de em como hace Lucide. */
@@ -20,7 +22,6 @@ body.modal-open { overflow: hidden; }
   background: transparent url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Cpath d='M2 2l12 12M14 2L2 14' stroke='%23000' stroke-width='2'/%3E%3C/svg%3E") center / 1em no-repeat;
 }
 
-/* ========== MODAL BASE ========== */
 .modal {
   display: none;
   position: fixed;
@@ -138,7 +139,7 @@ body.modal-open { overflow: hidden; }
 #loginModal.theme-dev .input-tech:focus { border-color: var(--accent); }
 #loginModal.theme-dev .btn-submit-tech:hover { border-color: var(--accent); background: rgba(var(--accent-rgb), 0.06); }
 
-/* ========== TOAST ========== */
+/* TOAST */
 .toast-row { display: flex; align-items: flex-start; gap: 12px; }
 .toast-icon-circle {
   width: 28px; height: 28px; background: var(--accent);
@@ -157,12 +158,12 @@ body.modal-open { overflow: hidden; }
 }
 .toast-tech.visible { transform: translateX(0); }
 
-/* ==========================================================================
+/*
    TEMA CLARO — bandas full-bleed con foto
    La capa semántica ya invierte el velo hacia blanco. Lo que falta acá es
    devolver luz a las fotos (en oscuro están deliberadamente subexpuestas) y
    densificar el velo donde el titular grande cae directo sobre la imagen.
-   ========================================================================== */
+*/
 /* Metodología: degradado inferior en modo claro para dejar la foto nítida arriba
    y sostener el título y la barra de 4 fases abajo. */
 [data-theme="light"] .wf-bg-overlay {
@@ -253,7 +254,6 @@ body.modal-open { overflow: hidden; }
   background: rgba(0, 0, 0, 0.25);
 }
 [data-theme="light"] .cta-hero-btn:hover { background: #ffffff; color: var(--fg); border-color: #ffffff; }
-
 
 /* Los objetos que pueden caer sobre una foto van opacos y sin blur: blanco
    translúcido con backdrop-filter se lee como una mancha difusa. */
@@ -378,8 +378,6 @@ body.modal-open { overflow: hidden; }
    quedaba en 3:1, así que conservan el acento brillante del tema oscuro. */
 [data-theme="light"] .story-img-tag { color: #22c55e; }
 
-
-/* ========== RESPONSIVE ========== */
 @media (max-width: 992px) {
   .foot-grid { grid-template-columns: 1fr 1fr; gap: 40px; }
 }
@@ -445,7 +443,6 @@ body.modal-open { overflow: hidden; }
   .toast-tech { left: 16px; right: 16px; max-width: none; }
 }
 
-/* ========== CUSTOM CURSOR ========== */
 @media (hover: hover) {
   body { cursor: none !important; }
   a, button, .btn-tech, .nav-cta,
@@ -475,7 +472,6 @@ body.modal-open { overflow: hidden; }
   border-color: rgba(var(--ink-rgb), 0.5);
 }
 
-/* ========== PUNTERO DENTRO DEL MODAL ========== */
 /* El sitio oculta el cursor nativo y dibuja .cursor-dot/.cursor-ring con
    z-index 9998-9999, pero el modal sube a 99999: al abrirlo no quedaba ningun
    puntero visible. Dentro del modal vuelve el cursor nativo, con I-beam en los
@@ -497,7 +493,6 @@ body.modal-open,
 .modal-open .modal .btn-close,
 .modal-open .modal [role="button"] { cursor: pointer !important; }
 
-/* ========== LOGIN SPINNER OVERLAY ========== */
 .login-spinner-overlay {
   position: fixed;
   inset: 0;

@@ -1,7 +1,3 @@
-/**
- * JobDevs — Gestor de toasts accesibles y contrato window.JobDevsToast.
- */
-
 export const TOAST_DURACION_MS = 5000;
 export const TOAST_MAX_VISIBLES = 4;
 export const TOAST_SALIDA_MS = 320;

@@ -783,8 +783,3 @@ class TestAdminHtmxPhase4S1:
         assert 'hx-disabled-elt="find button[type=\'submit\']"' in html
 
 
-
-
-
-
-

@@ -384,8 +384,6 @@ class TestListarProyectos:
         assert response_empty['HX-Replace-Url'] == reverse('listar_proyectos')
 
 
-
-
 class TestCrearProyecto:
     """Tests for crear_proyecto view."""
 
@@ -2328,6 +2326,5 @@ class TestEmpresaOfertasHtmx:
             {'fecha_limite': (hoy + timedelta(days=5)).isoformat()},
         )
         assert resp_reabrir.status_code == 302
-
 
 

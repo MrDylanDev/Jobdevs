@@ -1,4 +1,4 @@
-/* ========== EXPLORAR CATÁLOGO (base de tag-solucion, project-desc y lucide en dashboard.css) ========== */
+/* EXPLORAR CATÁLOGO (base de tag-solucion, project-desc y lucide en dashboard.css) */
 .tag-solucion {
   color: var(--text-muted);
   background: transparent;
@@ -7,9 +7,6 @@
   border-radius: 0;
 }
 
-/* ============================================================
-   EXPLORAR CATÁLOGO DE PROYECTOS (ESTILO LINEAR / RAYCAST)
-   ============================================================ */
 .explore-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -319,9 +316,6 @@
   flex-shrink: 0;
 }
 
-/* ============================================================
-   PAGINACIÓN CYBER TECH PARA CATÁLOGO DE EXPLORAR
-   ============================================================ */
 .dev-pagination-wrap {
   display: flex;
   flex-direction: column;
@@ -399,9 +393,6 @@
 
 /* .fav-toggle-btn y @keyframes heartPop heredados de dashboard.css */
 
-/* ============================================================
-   MIS POSTULACIONES (REDISEÑO LINEAR / GITHUB)
-   ============================================================ */
 .post-kpi-bar {
   display: grid;
   grid-template-columns: repeat(2, 1fr);
@@ -1084,9 +1075,6 @@
   padding-top: 16px;
 }
 
-/* ============================================================
-   PROYECTOS EN DESARROLLO (DISEÑO LIMPIO Y PROFESIONAL)
-   ============================================================ */
 .active-project-card {
   background: var(--bg-card);
   border: 1px solid var(--border-dim);
@@ -1432,9 +1420,6 @@
   color: var(--text-primary);
 }
 
-/* ============================================================
-   CENTRO DE HISTORIAL (TABS UNIFICADAS)
-   ============================================================ */
 .historial-tabs {
   display: flex;
   align-items: center;

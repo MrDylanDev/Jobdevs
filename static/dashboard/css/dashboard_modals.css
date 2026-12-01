@@ -1,6 +1,4 @@
-/* ==========================================================================
-   Tema Claro: Contraste y Legibilidad en Modales (SCRUM-455 / SCRUM-457)
-   ========================================================================== */
+/* Tema Claro: Contraste y Legibilidad en Modales (SCRUM-455 / SCRUM-457) */
 [data-theme="light"] .jdm-modal {
   color: var(--text-primary);
 }

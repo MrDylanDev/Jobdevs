@@ -160,7 +160,6 @@ def test_cli_incluye_cuentas_sin_perfil_en_el_padron():
     assert PerfilEmpresa.objects.get(usuario=empresa).calificacion_promedio == 0
 
 
-
 @pytest.mark.parametrize('rol,funcion,perfil_modelo', [
     ('empresa', 'obtener_metricas_reputacion_desarrollador', PerfilDesarrollador),
     ('desarrollador', 'obtener_metricas_reputacion_empresa', PerfilEmpresa),
@@ -223,7 +222,6 @@ def test_cli_error_revierte_reconciliacion_parcial(empresa_user, desarrollador_u
     assert PerfilDesarrollador.objects.get(usuario=desarrollador_user).calificacion_promedio == 2
 
 
-
 @pytest.mark.parametrize('rol,funcion', [
     ('empresa', 'obtener_metricas_reputacion_desarrollador'),
     ('desarrollador', 'obtener_metricas_reputacion_empresa'),
@@ -246,7 +244,6 @@ def test_promedio_periodico_no_pierde_empate_de_redondeo(empresa_user, desarroll
     html = render_to_string('proyectos/partials/_reputacion_transparente.html', {'metricas': metricas})
     assert 'R = 4/3' in html
     assert 'C = 7/5' in html
-
 
 
 @pytest.mark.parametrize('formato', ['htmx', 'json'])
@@ -283,7 +280,6 @@ def test_detalle_proyecto_expone_ambas_cohortes_sin_sustituir_promedio(client, e
         assert '(empresas)' in html
         assert '(desarrolladores)' in html
         assert html.count('referencia inicial de la plataforma, no mérito personal') == (0 if con_valoraciones else 2)
-
 
 
 @pytest.mark.parametrize('formato', ['html', 'htmx', 'json'])
@@ -323,7 +319,6 @@ def test_catalogo_expone_bayesiana_R_v_C_m(client, empresa_user, desarrollador_u
         for texto in ['Reputación bayesiana', 'Promedio simple', 'Cantidad', 'R =', 'v =', 'C =', 'm =', '(v / (v + m))']:
             assert texto in html
         assert ('referencia inicial de la plataforma, no mérito personal' in html) == (not con_valoraciones)
-
 
 
 def test_cli_reconcilia_padron_y_separa_puntajes_idempotentemente(empresa_user, desarrollador_user):
@@ -376,7 +371,6 @@ def test_cli_reconcilia_padron_y_separa_puntajes_idempotentemente(empresa_user, 
     assert perfil.calificacion_promedio == 5
     assert perfil.num_proyectos_completados == 1
     assert PerfilEmpresa.objects.get(usuario=empresa_user).calificacion_promedio == 1
-
 
 
 @pytest.mark.parametrize('rol,funcion', [

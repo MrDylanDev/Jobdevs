@@ -1,8 +1,3 @@
-/* ==========================================================================
-   JobDevs — Popover de notificaciones (dashboards admin y desarrollador)
-   Comparte la identidad visual oscura/neón usada en los paneles.
-   ========================================================================== */
-
 .notif-wrapper {
   position: relative;
   display: inline-flex;

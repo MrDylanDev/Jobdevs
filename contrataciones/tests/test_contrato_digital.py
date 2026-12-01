@@ -136,9 +136,7 @@ class TestContratoDigitalModel:
         assert postulacion.contrato_digital is not None
 
 
-# ---------------------------------------------------------------------------
 # Vistas: ver / editar / firmar contrato digital
-# ---------------------------------------------------------------------------
 
 from django.test import Client
 from django.urls import reverse
@@ -783,6 +781,5 @@ class TestContratoDigitalHTMX:
         res_full = empresa_c.get(url)
         assert res_full.status_code == 200
         assert '<!DOCTYPE html>' in res_full.content.decode()
-
 
 

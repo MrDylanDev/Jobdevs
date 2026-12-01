@@ -1,8 +1,8 @@
-# ===== Git =====
+# Git
 .git
 .gitignore
 
-# ===== Python =====
+# Python
 __pycache__
 *.py[cod]
 *$py.class
@@ -13,36 +13,35 @@ __pycache__
 pip-log.txt
 pip-delete-this-directory.txt
 
-# ===== Entornos Virtuales =====
+# Entornos Virtuales
 venv/
 env/
 ENV/
 .venv/
 
-# ===== Variables de Entorno =====
+# Variables de Entorno
 .env*
 *.env*
 docker/.env*
 
-# ===== OpenCode / AI Tools =====
+# OpenCode / AI Tools
 .atl/
 .pi/
 .agents/
 odd/
 .codegraph/
 
-# ===== Base de Datos Local y Dumps =====
-database/
+# Base de Datos Local y Dumps
 db.sqlite3
 *.mysql
 postgres_data/
 
-# ===== Documentación =====
+# Documentación
 *.md
 docs/
 LICENSE
 
-# ===== Pruebas y Cobertura =====
+# Pruebas y Cobertura
 tests/
 .pytest_cache/
 .ruff_cache/
@@ -52,26 +51,26 @@ test-results/
 playwright-report/
 .playwright/
 
-# ===== User Media (montado via volumen) =====
+# User Media (montado via volumen)
 media/
 private_media/
 backups/
 *.dump
 *.dump.sha256
 
-# ===== Editores e IDEs =====
+# Editores e IDEs
 .vscode/
 .idea/
 
-# ===== OS =====
+# OS
 .DS_Store
 Thumbs.db
 desktop.ini
 
-# ===== Archivos Temporales =====
+# Archivos Temporales
 scratch/
 tmp/
 *.log
 
-# ===== Archivos compilados de static =====
+# Archivos compilados de static
 staticfiles/

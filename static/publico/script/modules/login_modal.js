@@ -1,11 +1,4 @@
-/* =========================================
-   Jobdevs // SYSTEM.ROOT — Login Modal, Recovery & Auth Spinner
-   ========================================= */
-
 export function initLoginModal() {
-  /* ============================
-     TOGGLE PASSWORD
-     ============================ */
   const togglePassBtn = document.getElementById('togglePassTech');
   if (togglePassBtn) {
     togglePassBtn.addEventListener('click', function () {
@@ -17,9 +10,6 @@ export function initLoginModal() {
     });
   }
 
-  /* ============================
-     I18N & RECOVERY FORM STATE
-     ============================ */
   // Textos traducidos por el template: el JS no guarda copias en español.
   const TEXTOS_I18N = (function () {
     const nodo = document.getElementById('textos-i18n');
@@ -70,9 +60,7 @@ export function initLoginModal() {
     });
   }
 
-  /* ============================
-     MODAL DE LOGIN — controlador propio
-     ============================ */
+  /* MODAL DE LOGIN — controlador propio */
   // Bootstrap se cargaba entero (80 KB desde un segundo CDN) solo para abrir este
   // modal. Este controlador cubre lo que aportaba: ESC, clic en el fondo, bloqueo
   // del scroll del body, aria correcto, foco inicial, retorno del foco y trampa
@@ -157,9 +145,6 @@ export function initLoginModal() {
     }
   });
 
-  /* ============================
-     DJANGO MESSAGES MODAL
-     ============================ */
   const djangoMsgs = document.getElementById('django-messages');
   if (djangoMsgs) {
     const spans = djangoMsgs.querySelectorAll('span');
@@ -169,7 +154,7 @@ export function initLoginModal() {
       msgContainer.style.marginBottom = '14px';
       spans.forEach(function (s) {
         const msgDiv = document.createElement('div');
-        msgDiv.style.cssText = 'background:rgba(220,38,38,0.06);border:1px solid rgba(220,38,38,0.15);padding:10px 14px;margin-bottom:8px;font-size:13px;color:#fca5a5;display:flex;align-items:center;gap:8px;';
+        msgDiv.style.cssText = 'background:rgba(220,38,38,0.06);border:1px solid rgba(220,38,38,0.15);padding:10px 14px;margin-bottom:8px;font-size:13px;color:var(--danger, #dc2626);display:flex;align-items:center;gap:8px;';
         const icon = document.createElement('span');
         icon.innerHTML = '<svg xmlns="http://www.w3.org/2000/svg" width="1em" height="1em" viewBox="0 0 24 24" fill="none" stroke="#dc2626" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="lucide lucide-circle-alert icono-linea" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" x2="12" y1="8" y2="12"/><line x1="12" x2="12.01" y1="16" y2="16"/></svg>';
         icon.style.display = 'flex';
@@ -183,9 +168,6 @@ export function initLoginModal() {
     }
   }
 
-  /* ============================
-     URL PARAM MODAL
-     ============================ */
   const urlParams = new URLSearchParams(window.location.search);
   if (urlParams.get('login') === '1' || urlParams.has('recuperar')) {
     abrirLoginModal();
@@ -205,9 +187,6 @@ export function initLoginModal() {
     recoveryLink.addEventListener('click', function (e) { e.preventDefault(); showRecovery(); });
   }
 
-  /* ============================
-     LOGIN SPINNER OVERLAY
-     ============================ */
   const loginFormEl = document.getElementById('loginFormElement');
   const loginSpinnerOverlay = document.getElementById('loginSpinnerOverlay');
   if (loginFormEl) {

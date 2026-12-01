@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Proyectos & Ofertas
- * (Crear, Editar, Filtrar y Confirmar Retiro)
- * ============================================================
- */
-
 import { t, switchTab } from './ui_core.js';
 import { initCorpDatepicker, setDatepickerValue } from './datepicker.js';
 

@@ -1,10 +1,3 @@
-/**
- * ============================================================
- * JobDevs - Dashboard Empresa: Contratos Digitales & Hitos
- * (Expediente Contractual HTMX, Firma Electrónica y Rechazo de Avances)
- * ============================================================
- */
-
 import {
   t,
   mostrarToastCorp,

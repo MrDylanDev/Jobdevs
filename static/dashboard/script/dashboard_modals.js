@@ -1,8 +1,3 @@
-/**
- * JobDevs — Sistema de Modales Integrados en Dashboards (ES Module Orchestrator)
- * Controla Contratos, Avances, Calificaciones, Empresas, Desarrolladores y Disputas sin redirecciones.
- */
-
 import {
   onReady,
   mostrarToast,

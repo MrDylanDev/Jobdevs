@@ -28,7 +28,7 @@ def _url(perfil):
     return reverse(URL_NAME, args=[perfil.id])
 
 
-# ── Permisos ────────────────────────────────────────────────────────────────
+# Permisos
 
 def test_anonimo_redirige_a_login(client, perfil):
     response = client.post(_url(perfil), {'accion': 'aprobar'})
@@ -54,7 +54,7 @@ def test_get_no_permitido(admin_client, perfil):
     assert admin_client.get(_url(perfil)).status_code == 405
 
 
-# ── Aprobación ──────────────────────────────────────────────────────────────
+# Aprobación
 
 def test_aprobar_actualiza_perfil(admin_client, admin_user, perfil):
     antes = timezone.now()
@@ -87,7 +87,7 @@ def test_aprobar_crea_log_y_notificacion(admin_client, admin_user, empresa_user,
     assert 'verificad' in notif.mensaje.lower() or 'aprob' in notif.mensaje.lower()
 
 
-# ── Rechazo ─────────────────────────────────────────────────────────────────
+# Rechazo
 
 def test_rechazar_actualiza_perfil(admin_client, admin_user, perfil):
     response = admin_client.post(
@@ -143,7 +143,7 @@ def test_perfil_inexistente_404(admin_client):
     ).status_code == 404
 
 
-# ── Dashboard ───────────────────────────────────────────────────────────────
+# Dashboard
 
 def test_dashboard_contexto_empresas_en_revision(admin_client, perfil):
     response = admin_client.get(reverse('dashboard_admin'))
@@ -198,7 +198,7 @@ def test_dashboard_limita_a_50_y_cuenta_total(admin_client, perfil):
     assert len(response.context['empresas_en_revision']) == 50
 
 
-# ── Descarga privada del documento de soporte ───────────────────────────────
+# Descarga privada del documento de soporte
 
 def _doc_url(perfil):
     return reverse('descargar_documento_soporte_empresa', args=[perfil.id])

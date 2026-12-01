@@ -49,7 +49,6 @@ class Contratacion(models.Model):
         return f"Contrato: {self.proyecto.titulo}"
 
 
-
 class SolicitudCancelacion(models.Model):
     class Causal(models.TextChoices):
         ACUERDO_MUTUO = 'acuerdo_mutuo', 'Acuerdo mutuo'

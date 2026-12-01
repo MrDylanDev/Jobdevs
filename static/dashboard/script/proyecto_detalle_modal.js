@@ -1,7 +1,7 @@
-/* ─────────────────────────────────────────────────────────────
+/*
    Modal compartido "Ver proyecto" — admin, empresa y desarrollador.
    Carga el partial HTML vía HTMX (`HX-Request: true`) en `#jdpModal`.
-   ───────────────────────────────────────────────────────────── */
+*/
 (function () {
   'use strict';
 

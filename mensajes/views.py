@@ -141,9 +141,7 @@ def sala_chat(request, receptor_id, proyecto_id=None):
     })
 
 
-# =============================================
 #  MENSAJERÍA DIRECTA (Inbox / Sent / Redactar)
-# =============================================
 
 @login_required
 def mensajeria_inbox(request):
@@ -394,9 +392,7 @@ def admin_auditar_mensajes(request):
     ))
 
 
-# =============================================
 #  API JSON PARA EL CHAT EMBEBIDO (panel tipo WhatsApp)
-# =============================================
 
 def _nombre_usuario(usuario):
     """Nombre visible de un usuario, con fallback al username."""

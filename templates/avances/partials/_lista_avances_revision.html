@@ -9,7 +9,7 @@
             <span style="font-size:15px; font-weight:700; color:var(--corp-slate-900);">
               {{ avance.entregable.titulo|default:"Avance General" }}
             </span>
-            <span class="badge" style="background:{% if avance.estado == 'aceptado' %}#e6faf0{% elif avance.estado == 'rechazado' %}#ffe4e6{% else %}#fef9c3{% endif %}; color:{% if avance.estado == 'aceptado' %}#00713f{% elif avance.estado == 'rechazado' %}#dc2626{% else %}#b45309{% endif %}; border:1px solid {% if avance.estado == 'aceptado' %}rgba(var(--success-rgb, 22, 163, 74),0.3){% elif avance.estado == 'rechazado' %}#fecdd3{% else %}#fde047{% endif %}; font-weight:700; font-size:11px; padding:3px 9px; border-radius:10px;">
+            <span class="badge" style="background:{% if avance.estado == 'aceptado' %}var(--success-light, #e6faf0){% elif avance.estado == 'rechazado' %}var(--danger-light, #fef2f2){% else %}var(--warning-light, #fffbeb){% endif %}; color:{% if avance.estado == 'aceptado' %}var(--success, #00713f){% elif avance.estado == 'rechazado' %}var(--danger, #dc2626){% else %}var(--warning, #b45309){% endif %}; border:1px solid {% if avance.estado == 'aceptado' %}rgba(var(--success-rgb, 22, 163, 74),0.3){% elif avance.estado == 'rechazado' %}rgba(var(--danger-rgb, 220, 38, 38),0.3){% else %}rgba(var(--warning-rgb, 180, 83, 9),0.3){% endif %}; font-weight:700; font-size:11px; padding:3px 9px; border-radius:10px;">
               <i data-lucide="{% if avance.estado == 'aceptado' %}check-circle-2{% elif avance.estado == 'rechazado' %}x-circle{% else %}clock{% endif %}" style="width:11px; height:11px; display:inline-block; vertical-align:middle; margin-right:3px;"></i>
               {{ avance.get_estado_display|upper }}
             </span>

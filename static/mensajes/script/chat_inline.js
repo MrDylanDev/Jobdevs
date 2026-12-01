@@ -1,21 +1,3 @@
-/**
- * JobDevs — Chat embebido tipo WhatsApp (ES Module Orchestrator).
- *
- * Convierte un bloque [data-chat-root] en un panel de dos columnas:
- * lista de conversaciones a la izquierda y conversación activa a la derecha,
- * sin recargar ni navegar a otra página.
- *
- * Cada elemento .jd-chat-item declara:
- *   data-url       -> endpoint JSON del historial (GET, solo carga inicial)
- *   data-receptor  -> id del usuario con el que se conversa
- *   data-proyecto  -> id del proyecto (0 = conversación general)
- *
- * La conversación activa se conecta al WebSocket existente de Django Channels
- * (/ws/chat/<receptor_id>/?proyecto_id=<id>) para recibir y enviar mensajes
- * en tiempo real. No se hace polling HTTP. [data-send-url] se conserva solo
- * como fallback puntual si el socket no está disponible al enviar.
- */
-
 import { createChatRenderer } from './modules/chat_renderer.js';
 import { createChatWs } from './modules/chat_ws.js';
 

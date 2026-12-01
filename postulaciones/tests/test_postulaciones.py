@@ -351,7 +351,6 @@ class TestAceptarPostulacion:
             assert mock_lock.called, "select_for_update debe ser invocado sobre Proyecto para serializar contrataciones"
 
 
-
 class TestPostulacionEnNegociacion:
     """SCRUM-150/151: el estado en_negociacion reserva cupo de vacantes."""
 
@@ -874,8 +873,6 @@ class TestDrawerCandidatosHTMX:
         assert res.status_code == 200
         data = res.json()
         assert data['status'] == 'ok'
-
-
 
 
 class TestPostularseAjax:

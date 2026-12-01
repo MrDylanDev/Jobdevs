@@ -1,10 +1,3 @@
-/* ==========================================================================
-   JobDevs — Panel Desarrollador (Cyber Tech Theme matching Landing Page)
-   Base / Layout — Módulos de dominio cargados en paralelo vía <link>:
-   modules/dev_explorar_postulaciones.css, modules/dev_contratos_disputas.css,
-   modules/dev_perfil_cockpit.css, modules/dev_light_theme.css
-   ========================================================================== */
-
 /* Tokens compartidos (superficies, texto, bordes, acento base, fuentes y sombras)
    heredados de dashboard.css. Aquí sólo se declaran overrides propios del rol. */
 :root {
@@ -106,9 +99,7 @@
   html { transition: background-color 0.3s ease, color 0.3s ease; }
 }
 
-/* ============================================================
-   SELECTOR DE TEMA CLARO / OSCURO (1:1 con la landing)
-   ============================================================ */
+/* SELECTOR DE TEMA CLARO / OSCURO (1:1 con la landing) */
 .header-actions {
   display: flex;
   align-items: center;
@@ -201,7 +192,7 @@
 [data-theme="dark"] .theme-toggle:hover[aria-pressed="false"] .theme-toggle-icon--dark,
 [data-theme="dark"] .theme-toggle:hover[aria-pressed="true"] .theme-toggle-icon--light { opacity: 1; }
 
-/* ========== BASE OVERRIDE (reset, ::selection, texturas y shell en dashboard.css) ========== */
+/* BASE OVERRIDE (reset, ::selection, texturas y shell en dashboard.css) */
 html, body {
   background-color: var(--bg);
   color: var(--fg);
@@ -210,7 +201,6 @@ html, body {
   height: 100vh;
 }
 
-/* ========== CUSTOM SCROLLBAR (ESTILO LANDING) ========== */
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: var(--bg-darker); }
 ::-webkit-scrollbar-thumb { background: var(--accent-dim); border-radius: 4px; }
@@ -223,7 +213,7 @@ html, body {
 @keyframes blink { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
 .blink { animation: blink 1s step-end infinite; }
 
-/* ========== SIDEBAR (base, layout y colapsado heredados de dashboard.css; overrides propios de Dev) ========== */
+/* SIDEBAR (base, layout y colapsado heredados de dashboard.css; overrides propios de Dev) */
 .sidebar-group {
   padding: 20px 14px 10px;
 }
@@ -236,7 +226,7 @@ html, body {
   margin-bottom: 6px;
 }
 
-/* ========== TOPBAR FLOATING OVERRIDE (base heredada de dashboard.css) ========== */
+/* TOPBAR FLOATING OVERRIDE (base heredada de dashboard.css) */
 /* Top header flotante en la esquina superior derecha (Estilo Empresa: solo notificaciones y perfil) */
 .top-header {
   position: absolute;
@@ -344,9 +334,6 @@ html, body {
   color: var(--accent);
 }
 
-/* ============================================================
-   POP-UP FLOTANTE DE CONTRATO PENDIENTE
-   ============================================================ */
 .contrato-popup-overlay {
   position: fixed;
   bottom: 24px;
@@ -539,12 +526,12 @@ body.is-chat-active .contrato-popup-overlay {
   font-family: var(--font-mono);
 }
 
-/* ========== MAIN CONTENT AREA (page-header, metrics-grid y labels en dashboard.css) ========== */
+/* MAIN CONTENT AREA (page-header, metrics-grid y labels en dashboard.css) */
 .main-content {
   padding: 24px 28px;
 }
 
-/* ========== CARDS, TABLES, ALERTS, BADGES & BUTTONS (base heredada de dashboard.css) ========== */
+/* CARDS, TABLES, ALERTS, BADGES & BUTTONS (base heredada de dashboard.css) */
 /* Details and Accordions */
 details {
   background: var(--bg-card);
