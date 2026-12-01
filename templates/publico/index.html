@@ -5,21 +5,21 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="{% trans "Jobdevs — El sistema operativo del talento SENA. Contrata aprendices verificados o construye tu portafolio con proyectos reales: contratos digitales, hitos con evidencia y reputación verificable." %}">
-  <title>{% trans "Jobdevs — El sistema operativo del talento SENA" %}</title>
+  <meta name="description" content="{% trans "JobDevs — El sistema operativo del talento SENA. Contrata aprendices verificados o construye tu portafolio con proyectos reales: contratos digitales, hitos con evidencia y reputación verificable." %}">
+  <title>{% trans "JobDevs — El sistema operativo del talento SENA" %}</title>
 
   <!-- Open Graph / redes sociales -->
   <meta property="og:type" content="website">
-  <meta property="og:site_name" content="Jobdevs">
+  <meta property="og:site_name" content="JobDevs">
   <meta property="og:locale" content="{% if IDIOMA == 'en' %}en_US{% else %}es_CO{% endif %}">
-  <meta property="og:title" content="{% trans "Jobdevs — El sistema operativo del talento SENA" %}">
+  <meta property="og:title" content="{% trans "JobDevs — El sistema operativo del talento SENA" %}">
   <meta property="og:description" content="{% trans "Contrata talento SENA verificado o construye tu portafolio con proyectos reales. Contratos digitales, hitos con evidencia y reputación verificable." %}">
   <meta property="og:image" content="{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{% static 'IMG/og-preview.jpg' %}">
   <meta property="og:image:width" content="1200">
   <meta property="og:image:height" content="630">
-  <meta property="og:image:alt" content="{% trans "Jobdevs — El sistema operativo del talento SENA" %}">
+  <meta property="og:image:alt" content="{% trans "JobDevs — El sistema operativo del talento SENA" %}">
   <meta name="twitter:card" content="summary_large_image">
-  <meta name="twitter:title" content="{% trans "Jobdevs — El sistema operativo del talento SENA" %}">
+  <meta name="twitter:title" content="{% trans "JobDevs — El sistema operativo del talento SENA" %}">
   <meta name="twitter:description" content="{% trans "Contrata talento SENA verificado o construye tu portafolio con proyectos reales. Contratos digitales, hitos con evidencia y reputación verificable." %}">
   <meta name="twitter:image" content="{% if request %}{{ request.scheme }}://{{ request.get_host }}{% endif %}{% static 'IMG/og-preview.jpg' %}">
 {% if request %}
@@ -70,7 +70,7 @@
 <nav class="nav-tech" id="navbar">
   {% if IDIOMA == 'en' %}{% url_idioma 'es-co' as URL_IDIOMA %}{% else %}{% url_idioma 'en' as URL_IDIOMA %}{% endif %}
   <a href="#inicio" class="nav-brand">
-    <img src="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" alt="Jobdevs" class="nav-brand-logo" width="38" height="38" decoding="async">
+    <img src="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" alt="JobDevs" class="nav-brand-logo" width="38" height="38" decoding="async">
   </a>
   <ul class="nav-links" id="navLinks">
     <li class="d-md-none"><a href="#" data-abrir-login class="nav-link-accent">{% trans "Ingresar" %}</a></li>

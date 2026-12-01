@@ -5,8 +5,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <meta name="description" content="{% block meta_description %}{% if IDIOMA == 'en' %}Official legal framework and policies of Jobdevs — Medellín, Colombia.{% else %}Marco legal y políticas oficiales de Jobdevs — Medellín, Colombia.{% endif %}{% endblock %}">
-  <title>{% block title %}{% if IDIOMA == 'en' %}Legal framework | Jobdevs{% else %}Marco legal | Jobdevs{% endif %}{% endblock %}</title>
+  <meta name="description" content="{% block meta_description %}{% if IDIOMA == 'en' %}Official legal framework and policies of JobDevs — Medellín, Colombia.{% else %}Marco legal y políticas oficiales de JobDevs — Medellín, Colombia.{% endif %}{% endblock %}">
+  <title>{% block title %}{% if IDIOMA == 'en' %}Legal framework | JobDevs{% else %}Marco legal | JobDevs{% endif %}{% endblock %}</title>
   <link rel="shortcut icon" href="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" type="image/svg+xml">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -30,8 +30,8 @@
 <body>
   <header class="legal-nav">
     <div class="legal-nav-inner">
-      <a href="{% url 'inicio' %}" class="legal-brand" aria-label="{% if IDIOMA == 'en' %}Jobdevs — Home{% else %}Jobdevs — Inicio{% endif %}">
-        <img src="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" alt="Jobdevs" class="legal-brand-logo">
+      <a href="{% url 'inicio' %}" class="legal-brand" aria-label="{% if IDIOMA == 'en' %}JobDevs — Home{% else %}JobDevs — Inicio{% endif %}">
+        <img src="{% static 'IMG/JobDevs_logo_vector_transparente.svg' %}" alt="JobDevs" class="legal-brand-logo">
         <span>Job<span class="legal-brand-accent">devs</span></span>
       </a>
 

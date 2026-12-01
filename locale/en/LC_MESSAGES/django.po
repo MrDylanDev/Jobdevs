@@ -25,20 +25,6 @@ msgstr "Django site admin"
 msgid "Django administration"
 msgstr "Django administration"
 
-#: templates/publico/index.html:7
-msgid ""
-"JobDevs — El sistema operativo del talento SENA. Contrata aprendices "
-"verificados o construye tu portafolio con proyectos reales: contratos "
-"digitales, hitos con evidencia y reputación verificable."
-msgstr ""
-"JobDevs — The operating system for SENA talent. Hire verified apprentices or "
-"build your portfolio with real projects: digital contracts, milestone "
-"evidence and verifiable reputation."
-
-#: templates/publico/index.html:8
-msgid "JobDevs — El sistema operativo del talento SENA"
-msgstr "JobDevs — The operating system for SENA talent"
-
 #: templates/publico/index.html:15 templates/publico/index.html:22
 msgid ""
 "Contrata talento SENA verificado o construye tu portafolio con proyectos "
@@ -354,14 +340,6 @@ msgstr "Companies that"
 msgid "confían en nosotros"
 msgstr "trust in us"
 
-#: templates/publico/index.html:298
-msgid ""
-"Compañías colombianas que ya construyen su software con aprendices y "
-"egresados SENA verificados a través de JobDevs."
-msgstr ""
-"Colombian companies already building their software with verified SENA "
-"apprentices and graduates through JobDevs."
-
 #: templates/publico/index.html:307
 msgid "Empresas colombianas que contratan talento SENA"
 msgstr "Colombian companies hiring SENA talent"
@@ -445,14 +423,6 @@ msgstr "Designed for Companies"
 #: templates/publico/index.html:427
 msgid "Desarrolladores SENA"
 msgstr "SENA Developers"
-
-#: templates/publico/index.html:428
-msgid ""
-"Selecciona tu rol para conocer el flujo, las herramientas y las garantías "
-"que JobDevs tiene para ti."
-msgstr ""
-"Pick your role to see the flow, the tools and the guarantees JobDevs has for "
-"you."
 
 #: templates/publico/index.html:432
 msgid "Selector de rol"
@@ -609,14 +579,6 @@ msgstr "you can verify"
 #: templates/publico/index.html:492
 msgid "en producción."
 msgstr "in production."
-
-#: templates/publico/index.html:493
-msgid ""
-"Empresas que confiaron el desarrollo de sus plataformas críticas a "
-"desarrolladores del SENA a través de JobDevs."
-msgstr ""
-"Companies that trusted SENA developers with their critical platforms through "
-"JobDevs."
 
 #: templates/publico/index.html:501
 msgid "FINTECH"
@@ -834,10 +796,6 @@ msgstr "contacto@jobdevs.co"
 msgid "Preguntas frecuentes"
 msgstr "Frequently asked questions"
 
-#: templates/publico/index.html:651
-msgid "¿Qué es JobDevs?"
-msgstr "What is JobDevs?"
-
 #: templates/publico/index.html:652
 msgid ""
 "Plataforma que conecta empresas con talento del SENA para el desarrollo de "
@@ -908,10 +866,6 @@ msgstr "Reset password"
 #: templates/publico/index.html:687
 msgid "Medellín, Colombia"
 msgstr "Medellín, Colombia"
-
-#: templates/publico/index.html:688
-msgid "© 2026 JobDevs"
-msgstr "© 2026 JobDevs"
 
 #: templates/publico/index.html:698
 msgid "JobDevs · Ecosistema SENA"
@@ -1251,13 +1205,6 @@ msgstr "Verified Business"
 
 msgid "Verificación Rechazada"
 msgstr "Verification Rejected"
-
-
-
-
-
-
-
 
 msgid "+1 Mes"
 msgstr "+1 Month"
@@ -3587,11 +3534,11 @@ msgstr "Direct communication with support and SENA talent in your active project
 
 # ==================== PUBLIC LANDING (templates/publico/index.html) ====================
 
-msgid "Jobdevs — El sistema operativo del talento SENA. Contrata aprendices verificados o construye tu portafolio con proyectos reales: contratos digitales, hitos con evidencia y reputación verificable."
-msgstr "Jobdevs — The operating system for SENA talent. Hire verified apprentices or build your portfolio with real projects: digital contracts, milestone evidence, and verifiable reputation."
+msgid "JobDevs — El sistema operativo del talento SENA. Contrata aprendices verificados o construye tu portafolio con proyectos reales: contratos digitales, hitos con evidencia y reputación verificable."
+msgstr "JobDevs — The operating system for SENA talent. Hire verified apprentices or build your portfolio with real projects: digital contracts, milestone evidence, and verifiable reputation."
 
-msgid "Jobdevs — El sistema operativo del talento SENA"
-msgstr "Jobdevs — The operating system for SENA talent"
+msgid "JobDevs — El sistema operativo del talento SENA"
+msgstr "JobDevs — The operating system for SENA talent"
 
 msgid "Menú"
 msgstr "Menu"
@@ -3608,11 +3555,11 @@ msgstr "Tech leaders and companies"
 msgid "100% de hitos completados. Cierre formal con sello digital verificable y calificación mutua."
 msgstr "100% of milestones completed. Formal closing with a verifiable digital seal and mutual rating."
 
-msgid "Compañías colombianas que ya construyen su software con aprendices y egresados SENA verificados a través de Jobdevs."
-msgstr "Colombian companies already building their software with verified SENA apprentices and graduates through Jobdevs."
+msgid "Compañías colombianas que ya construyen su software con aprendices y egresados SENA verificados a través de JobDevs."
+msgstr "Colombian companies already building their software with verified SENA apprentices and graduates through JobDevs."
 
-msgid "Selecciona tu rol para conocer el flujo, las herramientas y las garantías que Jobdevs tiene para ti."
-msgstr "Select your role to explore the workflow, tools, and guarantees Jobdevs offers you."
+msgid "Selecciona tu rol para conocer el flujo, las herramientas y las garantías que JobDevs tiene para ti."
+msgstr "Select your role to explore the workflow, tools, and guarantees JobDevs offers you."
 
 msgid "y"
 msgstr "and"
@@ -3620,8 +3567,8 @@ msgstr "and"
 msgid "Aprendiz"
 msgstr "Apprentice"
 
-msgid "Empresas que confiaron el desarrollo de sus plataformas críticas a desarrolladores del SENA a través de Jobdevs."
-msgstr "Companies that trusted SENA developers with building their critical platforms through Jobdevs."
+msgid "Empresas que confiaron el desarrollo de sus plataformas críticas a desarrolladores del SENA a través de JobDevs."
+msgstr "Companies that trusted SENA developers with building their critical platforms through JobDevs."
 
 msgid "Caso anterior"
 msgstr "Previous story"
@@ -3737,8 +3684,8 @@ msgstr "Create account"
 msgid "Redes sociales"
 msgstr "Social media"
 
-msgid "¿Qué es Jobdevs?"
-msgstr "What is Jobdevs?"
+msgid "¿Qué es JobDevs?"
+msgstr "What is JobDevs?"
 
 msgid "Legal"
 msgstr "Legal"
@@ -3752,8 +3699,8 @@ msgstr "Privacy Policy"
 msgid "Política de cookies"
 msgstr "Cookie Policy"
 
-msgid "© 2026 Jobdevs"
-msgstr "© 2026 Jobdevs"
+msgid "© 2026 JobDevs"
+msgstr "© 2026 JobDevs"
 
 msgid "Autenticación"
 msgstr "Authentication"

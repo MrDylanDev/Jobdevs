@@ -59,7 +59,7 @@ class TestQueEsJobDevs:
 
     def test_titular_pregunta_que_es_jobdevs(self, bloque_que_es):
         assert re.search(r'<h2[^>]*class="sh-title"[^>]*>¿Qué es ', bloque_que_es)
-        assert 'Jobdevs' in bloque_que_es
+        assert 'JobDevs' in bloque_que_es
 
     def test_solo_un_parrafo_de_texto(self, bloque_que_es):
         parrafos = re.findall(r'<p class="desc-mono">([^<]+)</p>', bloque_que_es)
