@@ -149,7 +149,7 @@ class Proyecto(models.Model):
     @property
     def acepta_postulaciones(self):
         """Publicado o en desarrollo con cupo libre y plazo de postulación vigente."""
-        if self.fecha_limite and self.fecha_limite < timezone.now().date():
+        if self.fecha_limite and self.fecha_limite < timezone.localdate():
             return False
         return (
             self.estado in ('publicado', 'en_desarrollo')

@@ -867,7 +867,7 @@ def _guardar_edicion_proyecto(
     fecha_limite = datos.get('fecha_limite') or None
     if fecha_limite:
         _validar_fecha_no_pasada(
-            fecha_limite, timezone.now().date(),
+            fecha_limite, timezone.localdate(),
             "La fecha límite no puede ser anterior a la fecha actual.",
             "Formato de fecha límite inválido.",
         )
@@ -926,7 +926,7 @@ def publicar_proyecto(empresa: Usuario, datos: Mapping[str, Any]) -> Proyecto:
     fecha_limite = datos.get('fecha_limite') or None
     if fecha_limite:
         _validar_fecha_no_pasada(
-            fecha_limite, timezone.now().date(),
+            fecha_limite, timezone.localdate(),
             "La fecha límite no puede ser anterior a la fecha actual.",
             "Formato de fecha límite inválido.",
         )

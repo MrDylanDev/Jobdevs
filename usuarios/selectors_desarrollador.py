@@ -277,7 +277,7 @@ def proyectos_explorar(usuario, ids_con_accion, numero_pagina):
     qs = (
         Proyecto.objects.filter(
             (Q(estado='publicado') | Q(estado='en_desarrollo')),
-            (Q(fecha_limite__isnull=True) | Q(fecha_limite__gte=timezone.now().date())),
+            (Q(fecha_limite__isnull=True) | Q(fecha_limite__gte=timezone.localdate())),
         )
         .exclude(id__in=ids_con_accion)
         .select_related('empresa', 'empresa__perfil_empresa', 'categoria')
