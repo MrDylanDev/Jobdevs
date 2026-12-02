@@ -1,0 +1,263 @@
+{
+ "__plantilla__": "desarrollador/Desarrollador.html",
+ "abrir_verificacion": false,
+ "admin_id": "admin",
+ "calificacion_promedio": 4.0,
+ "cancelaciones_pendientes_dev_count": 1,
+ "categorias_solucion": [
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>"
+ ],
+ "contrataciones_pendientes_calificar": [
+  "<Contratacion:P finalizado>"
+ ],
+ "contratos_cancelables_dev": [],
+ "contratos_digitales_page": {
+  "__page__": 1,
+  "items": [
+   "<ContratoDigital:P negociacion>"
+  ],
+  "paginas": 1,
+  "total": 1
+ },
+ "contratos_formalizados_count": 0,
+ "contratos_historial": [
+  "<Contratacion:P finalizado>"
+ ],
+ "contratos_pendientes_firma_count": 1,
+ "contratos_vigentes": [
+  "<Contratacion:P activo>"
+ ],
+ "contratos_vigentes_count": 1,
+ "conversaciones_chat": [
+  {
+   "empresa_badge": null,
+   "empresa_estado_verificacion": "sin_verificar",
+   "empresa_id": "empresa",
+   "empresa_logo": null,
+   "empresa_nombre": "Empresa Test",
+   "empresa_verificada": false,
+   "estado": "en_desarrollo",
+   "fecha_fin": "2099-01-01",
+   "hitos": [
+    {
+     "descripcion": null,
+     "estado": "completado",
+     "proyecto_id": "P activo",
+     "titulo": "Hito 1"
+    },
+    {
+     "descripcion": null,
+     "estado": "pendiente",
+     "proyecto_id": "P activo",
+     "titulo": "Hito 2"
+    }
+   ],
+   "hitos_completados": 1,
+   "hitos_pendientes": 1,
+   "hitos_totales": 2,
+   "num_desarrolladores": 1,
+   "porcentaje_avance": 50,
+   "proximo_hito": {
+    "descripcion": null,
+    "estado": "pendiente",
+    "proyecto_id": "P activo",
+    "titulo": "Hito 2"
+   },
+   "proyecto_id": "P activo",
+   "titulo": "P activo",
+   "ultimo_avance": null
+  },
+  {
+   "empresa_id": "empresa",
+   "empresa_logo": null,
+   "empresa_nombre": "Empresa Test",
+   "es_negociacion": true,
+   "estado_postulacion": "en_negociacion",
+   "proyecto_id": "P negociacion",
+   "titulo": "P negociacion"
+  }
+ ],
+ "disputas_activas": [],
+ "disputas_activas_count": 0,
+ "disputas_filtradas": [],
+ "disputas_por_estado": {
+  "abierta": 0,
+  "cancelada": 0,
+  "en_mediacion": 0,
+  "resuelta": 0
+ },
+ "disputas_resueltas": [],
+ "errores": {},
+ "favoritos": [
+  "<Favorito:P favorito>"
+ ],
+ "favoritos_count": 1,
+ "favoritos_ids": [
+  "P favorito"
+ ],
+ "filtro_estado_actual": "",
+ "hitos_pendientes_count": 1,
+ "mensajes_no_leidos": 1,
+ "metricas_reputacion": {
+  "cantidad": 1,
+  "minimo_confianza": 5,
+  "promedio_global": "4",
+  "promedio_global_exacto": "4",
+  "promedio_simple": "4",
+  "promedio_simple_exacto": "4",
+  "referencia_inicial": false,
+  "reputacion": "4.00"
+ },
+ "mis_contratos_digitales": [
+  "<ContratoDigital:P negociacion>"
+ ],
+ "mis_postulaciones": [
+  "<Postulacion:P pendiente>",
+  "<Postulacion:P negociacion>",
+  "<Postulacion:P rechazado>"
+ ],
+ "mis_proyectos_activos_v": [
+  {
+   "empresa_badge": null,
+   "empresa_estado_verificacion": "sin_verificar",
+   "empresa_id": "empresa",
+   "empresa_logo": null,
+   "empresa_nombre": "Empresa Test",
+   "empresa_verificada": false,
+   "estado": "en_desarrollo",
+   "fecha_fin": "2099-01-01",
+   "hitos": [
+    {
+     "descripcion": null,
+     "estado": "completado",
+     "proyecto_id": "P activo",
+     "titulo": "Hito 1"
+    },
+    {
+     "descripcion": null,
+     "estado": "pendiente",
+     "proyecto_id": "P activo",
+     "titulo": "Hito 2"
+    }
+   ],
+   "hitos_completados": 1,
+   "hitos_pendientes": 1,
+   "hitos_totales": 2,
+   "num_desarrolladores": 1,
+   "porcentaje_avance": 50,
+   "proximo_hito": {
+    "descripcion": null,
+    "estado": "pendiente",
+    "proyecto_id": "P activo",
+    "titulo": "Hito 2"
+   },
+   "proyecto_id": "P activo",
+   "titulo": "P activo",
+   "ultimo_avance": null
+  }
+ ],
+ "mis_proyectos_finalizados": [
+  "<Contratacion:P finalizado>"
+ ],
+ "notificaciones": [],
+ "notificaciones_pendientes_count": 0,
+ "nuevos_proyectos": 5,
+ "pendientes_calificar_empresa_count": 1,
+ "perfil": "<PerfilDesarrollador:sin etiqueta>",
+ "perfil_form": "<form:PerfilDesarrolladorForm>",
+ "postulaciones_en_evaluacion": [
+  "<Postulacion:P pendiente>"
+ ],
+ "postulaciones_historial": [
+  "<Postulacion:P rechazado>"
+ ],
+ "postulaciones_historial_count": 1,
+ "postulaciones_negociacion_count": 1,
+ "postulaciones_revision_count": 1,
+ "postulaciones_vigentes": [
+  "<Postulacion:P negociacion>",
+  "<Postulacion:P pendiente>"
+ ],
+ "postulaciones_vigentes_count": 2,
+ "presupuesto_total_dev": 0,
+ "presupuesto_total_dev_formateado": "0",
+ "proxima_entrega": "2099-01-01",
+ "proximo_proyecto": {
+  "empresa_badge": null,
+  "empresa_estado_verificacion": "sin_verificar",
+  "empresa_id": "empresa",
+  "empresa_logo": null,
+  "empresa_nombre": "Empresa Test",
+  "empresa_verificada": false,
+  "estado": "en_desarrollo",
+  "fecha_fin": "2099-01-01",
+  "hitos": [
+   {
+    "descripcion": null,
+    "estado": "completado",
+    "proyecto_id": "P activo",
+    "titulo": "Hito 1"
+   },
+   {
+    "descripcion": null,
+    "estado": "pendiente",
+    "proyecto_id": "P activo",
+    "titulo": "Hito 2"
+   }
+  ],
+  "hitos_completados": 1,
+  "hitos_pendientes": 1,
+  "hitos_totales": 2,
+  "num_desarrolladores": 1,
+  "porcentaje_avance": 50,
+  "proximo_hito": {
+   "descripcion": null,
+   "estado": "pendiente",
+   "proyecto_id": "P activo",
+   "titulo": "Hito 2"
+  },
+  "proyecto_id": "P activo",
+  "titulo": "P activo",
+  "ultimo_avance": null
+ },
+ "proyectos_activos_count": 1,
+ "proyectos_completados": 1,
+ "proyectos_disputables": [
+  "<Proyecto:P activo>"
+ ],
+ "proyectos_explorar": [
+  "<Proyecto:P explorar>",
+  "<Proyecto:P favorito>"
+ ],
+ "proyectos_explorar_page": {
+  "__page__": 1,
+  "items": [
+   "<Proyecto:P explorar>",
+   "<Proyecto:P favorito>"
+  ],
+  "paginas": 1,
+  "total": 2
+ },
+ "proyectos_explorar_total": 2,
+ "seccion_activa": "inicio",
+ "serie_actividad_json": {
+  "puntos": 6
+ },
+ "solicitudes_cancelacion_dev": [
+  "<SolicitudCancelacion:P activo>"
+ ],
+ "total_contratos_digitales": 1,
+ "total_disputas": 0,
+ "total_hitos_6m": 0,
+ "total_posts_6m": 3,
+ "valores": {
+  "condicion_sena": "aprendiz",
+  "ficha": "",
+  "metodo": "automatica",
+  "programa_formacion": ""
+ }
+}
