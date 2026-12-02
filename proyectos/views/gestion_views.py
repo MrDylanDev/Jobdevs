@@ -12,11 +12,11 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from contrataciones.models import Contratacion
 from postulaciones.models import Postulacion
 
 from .. import services
 from ..models import CategoriaSolucion, Proyecto
+from ..policies import estado_admite_edicion
 from ._helpers import _es_htmx, _espera_json
 
 logger = logging.getLogger(__name__)
@@ -275,27 +275,22 @@ def editar_proyecto(request, proyecto_id):
 
     proyecto = get_object_or_404(Proyecto, id=proyecto_id, empresa=request.user)
 
-    if proyecto.estado not in ('publicado', 'en_desarrollo', 'en_revision'):
+    if not estado_admite_edicion(proyecto):
         messages.error(
             request, "No puedes editar un proyecto retirado, finalizado o en disputa."
         )
         return redirect('dashboard_empresa')
 
-    permite_edicion_tecnica = (
-        proyecto.estado == 'publicado'
-        and not Contratacion.objects.filter(proyecto=proyecto).exists()
-        and not proyecto.postulaciones.filter(estado='en_negociacion').exists()
-    )
+    permite_edicion_tecnica = services.permite_edicion_tecnica(proyecto)
 
     if request.method == 'POST' and not permite_edicion_tecnica:
-        titulo = (request.POST.get('titulo') or '').strip()
-        prioridad = request.POST.get('prioridad')
-        if not titulo or len(titulo) > 200 or prioridad not in dict(Proyecto.PRIORIDAD):
-            messages.error(request, "Título o prioridad inválidos.")
+        try:
+            services.actualizar_datos_basicos_proyecto(
+                proyecto, request.POST.get('titulo'), request.POST.get('prioridad'),
+            )
+        except services.ErrorEdicionProyecto as exc:
+            messages.error(request, str(exc))
             return redirect('editar_proyecto', proyecto_id=proyecto.id)
-        proyecto.titulo = titulo
-        proyecto.prioridad = prioridad
-        proyecto.save(update_fields=['titulo', 'prioridad'])
         messages.success(request, "Datos básicos del proyecto actualizados.")
         if _espera_json(request):
             return JsonResponse({
@@ -304,104 +299,11 @@ def editar_proyecto(request, proyecto_id):
             })
         return redirect(f"{reverse('dashboard_empresa')}#desarrollo")
 
-    categorias_solucion = CategoriaSolucion.objects.filter(activo=True)
-    if proyecto.categoria_id:
-        # Conserva visible la categoría actual aunque haya sido desactivada.
-        categorias_solucion = CategoriaSolucion.objects.filter(
-            Q(activo=True) | Q(pk=proyecto.categoria_id)
-        )
+    categorias_solucion = services.categorias_para_edicion(proyecto)
 
     if request.method == 'POST':
         try:
-            vacantes = int(request.POST.get('vacantes', 1))
-        except (ValueError, TypeError):
-            vacantes = 0
-
-        if vacantes < 1:
-            messages.error(
-                request, "Las vacantes deben ser un número mayor o igual a 1."
-            )
-            return redirect('editar_proyecto', proyecto_id=proyecto.id)
-
-        contratos_activos = Contratacion.objects.filter(
-            proyecto=proyecto, estado='activa'
-        ).count()
-        negociaciones_activas = proyecto.postulaciones.filter(
-            estado='en_negociacion'
-        ).count()
-        comprometidas = contratos_activos + negociaciones_activas
-        if vacantes < comprometidas:
-            messages.error(
-                request,
-                f"No puedes reducir las vacantes a {vacantes} porque ya hay {comprometidas} "
-                f"vacante(s) comprometida(s) ({contratos_activos} contratos activos y {negociaciones_activas} en negociación).",
-            )
-            return redirect('editar_proyecto', proyecto_id=proyecto.id)
-
-        # Hallazgo 9: Validar que fecha_limite no sea en el pasado
-        fecha_limite = request.POST.get('fecha_limite') or None
-        if fecha_limite:
-            try:
-                fecha_limite_dt = datetime.strptime(fecha_limite, '%Y-%m-%d').date()
-                if fecha_limite_dt < timezone.now().date():
-                    messages.error(
-                        request,
-                        "La fecha límite no puede ser anterior a la fecha actual.",
-                    )
-                    return redirect('editar_proyecto', proyecto_id=proyecto.id)
-            except ValueError:
-                messages.error(request, "Formato de fecha límite inválido.")
-                return redirect('editar_proyecto', proyecto_id=proyecto.id)
-
-        fecha_cumplimiento = (
-            request.POST.get('fecha_cumplimiento') or None
-            if 'fecha_cumplimiento' in request.POST
-            else proyecto.fecha_cumplimiento
-        )
-        if 'fecha_cumplimiento' in request.POST and fecha_cumplimiento:
-            try:
-                fecha_cumplimiento_dt = datetime.strptime(
-                    fecha_cumplimiento, '%Y-%m-%d'
-                ).date()
-                if fecha_cumplimiento_dt < timezone.localdate():
-                    messages.error(
-                        request,
-                        "La fecha de cumplimiento no puede estar en el pasado.",
-                    )
-                    return redirect('editar_proyecto', proyecto_id=proyecto.id)
-            except ValueError:
-                messages.error(request, "Formato de fecha de cumplimiento inválido.")
-                return redirect('editar_proyecto', proyecto_id=proyecto.id)
-
-        try:
-            proyecto.titulo = request.POST.get('titulo')
-            proyecto.descripcion = request.POST.get('descripcion')
-            tipo_solucion = request.POST.get('tipo_solucion')
-            categoria = categorias_solucion.filter(slug=tipo_solucion).first()
-            if categoria is None and tipo_solucion not in dict(Proyecto.TIPO_SOLUCION):
-                messages.error(
-                    request, "Error: el tipo de solución seleccionado no es válido."
-                )
-                return redirect('editar_proyecto', proyecto_id=proyecto.id)
-            proyecto.categoria = categoria
-            proyecto.tipo_solucion = categoria.slug if categoria else tipo_solucion
-            proyecto.prioridad = request.POST.get('prioridad', 'media')
-            modalidad = request.POST.get('modalidad', 'remoto')
-            if modalidad not in dict(Proyecto.MODALIDAD):
-                modalidad = 'remoto'
-            ciudad = (request.POST.get('ciudad') or '').strip()
-            if modalidad == 'remoto':
-                ciudad = ''
-            proyecto.modalidad = modalidad
-            proyecto.ciudad = ciudad
-            proyecto.vacantes = vacantes
-            proyecto.fecha_limite = fecha_limite
-            proyecto.fecha_cumplimiento = fecha_cumplimiento
-            # Hallazgo 18: full_clean() para capturar validaciones de modelo de forma limpia.
-            # tipo_solucion se excluye porque admite slugs dinamicos de CategoriaSolucion
-            # (ya validado contra TIPO_SOLUCION por la vista cuando no hay categoria).
-            proyecto.full_clean(exclude=['tipo_solucion'])
-            proyecto.save()
+            services.actualizar_proyecto(proyecto, request.POST, categorias_solucion)
 
             messages.success(
                 request, f"Proyecto '{proyecto.titulo}' actualizado exitosamente."
@@ -412,14 +314,18 @@ def editar_proyecto(request, proyecto_id):
                     'message': f"Proyecto '{proyecto.titulo}' actualizado exitosamente.",
                 })
             return redirect(f"{reverse('dashboard_empresa')}#ofertas")
+        except services.ErrorEdicionProyecto as exc:
+            messages.error(request, str(exc))
+            return redirect('editar_proyecto', proyecto_id=proyecto.id)
         except ValidationError as ve:
             msg = f"Error de validación: {', '.join(ve.messages)}"
             messages.error(request, msg)
             if _espera_json(request):
                 return JsonResponse({'status': 'error', 'message': msg}, status=400)
             return redirect('editar_proyecto', proyecto_id=proyecto.id)
-        except Exception as e:
-            msg = f"Error: {e}"
+        except Exception:
+            logger.exception("Error inesperado editando proyecto %s", proyecto.id)
+            msg = "Ocurrió un error interno al actualizar el proyecto."
             messages.error(request, msg)
             if _espera_json(request):
                 return JsonResponse({'status': 'error', 'message': msg}, status=500)

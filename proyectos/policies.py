@@ -7,6 +7,9 @@ que vistas y servicios dejen de duplicar la regla con matices distintos.
 #: Estados en los que un proyecto admite cerrarse (hallazgo 5 de la auditoría).
 ESTADOS_FINALIZABLES = ('en_desarrollo', 'en_revision')
 
+#: Estados en los que un proyecto admite editarse (retirado, finalizado y en disputa no).
+ESTADOS_EDITABLES = ('publicado', 'en_desarrollo', 'en_revision')
+
 
 def puede_gestionar_proyecto(usuario, proyecto):
     """True si el usuario es la empresa dueña del proyecto."""
@@ -25,3 +28,8 @@ def puede_finalizar_proyecto(usuario, proyecto):
         puede_gestionar_proyecto(usuario, proyecto)
         and proyecto.estado in ESTADOS_FINALIZABLES
     )
+
+
+def estado_admite_edicion(proyecto):
+    """True si el estado del proyecto permite editarlo."""
+    return proyecto.estado in ESTADOS_EDITABLES
