@@ -20,7 +20,7 @@ from django.utils.html import escape
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from config.http import es_htmx, espera_json
+from config.http import es_htmx, espera_json, htmx_toast_header
 from contrataciones.models import Contratacion
 from proyectos.models import Entregable, Proyecto
 
@@ -269,10 +269,12 @@ def registrar_avance(request, proyecto_id):
             msg_exito = '¡Hito completado y avance registrado exitosamente!'
             if is_htmx:
                 response = HttpResponse('')
-                response['HX-Trigger'] = json.dumps({
-                    'jobdevs:toast': {'tipo': 'success', 'mensaje': msg_exito},
-                    'jobdevs:avance-registrado': {'proyecto_id': proyecto.id},
-                })
+                response['HX-Trigger'] = htmx_toast_header(
+                    msg_exito, tipo='success',
+                    extra_triggers={
+                        'jobdevs:avance-registrado': {'proyecto_id': proyecto.id},
+                    },
+                )
                 return response
             messages.success(request, msg_exito)
             if is_ajax:
@@ -368,7 +370,7 @@ def revisar_avance(request, avance_id):
         msg = "Solo las empresas pueden revisar avances."
         if es_htmx:
             response = _htmx_error(msg, status=403)
-            response['HX-Trigger'] = json.dumps({'jobdevs:toast': {'tipo': 'error', 'mensaje': msg}})
+            response['HX-Trigger'] = htmx_toast_header(msg, tipo='error')
             return response
         messages.error(request, msg)
         return redirect('inicio')

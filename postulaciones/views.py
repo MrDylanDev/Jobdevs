@@ -1,4 +1,3 @@
-import json
 import logging
 
 from django.contrib import messages
@@ -22,7 +21,7 @@ from .models import Postulacion
 logger = logging.getLogger(__name__)
 
 
-from config.http import es_htmx, espera_json
+from config.http import es_htmx, espera_json, htmx_toast_header
 
 
 def _espera_json(request):
@@ -141,9 +140,7 @@ def _render_drawer_htmx(request, proyecto, estado_filtro='', toast_msg=None, toa
     )
     response = render(request, template, context, status=status)
     if toast_msg:
-        response['HX-Trigger'] = json.dumps({
-            'jobdevs:toast': {'tipo': toast_tipo, 'mensaje': toast_msg}
-        })
+        response['HX-Trigger'] = htmx_toast_header(toast_msg, tipo=toast_tipo)
     return response
 
 
@@ -177,13 +174,15 @@ def _respuesta_error_postulacion_htmx(mensaje, nivel='error', status=400, requie
         f'<div class="jd-inline-feedback is-error">{escape(mensaje)}</div>',
         status=status,
     )
-    response['HX-Trigger'] = json.dumps({
-        'jobdevs:toast': {'tipo': tipo_toast, 'mensaje': mensaje},
-        'jobdevs:postulacion-error': {
-            'mensaje': mensaje,
-            'requiere_verificacion': bool(requiere_verificacion),
+    response['HX-Trigger'] = htmx_toast_header(
+        mensaje, tipo=tipo_toast,
+        extra_triggers={
+            'jobdevs:postulacion-error': {
+                'mensaje': mensaje,
+                'requiere_verificacion': bool(requiere_verificacion),
+            },
         },
-    })
+    )
     response['HX-Reswap'] = 'none'
     return response
 
@@ -331,13 +330,15 @@ def postularse_a_proyecto(request, proyecto_id):
                             'detalle_proyecto_url': detalle_proyecto_url,
                         },
                     )
-                    response['HX-Trigger'] = json.dumps({
-                        'jobdevs:toast': {'tipo': 'success', 'mensaje': mensaje_exito},
-                        'jobdevs:postulacion-creada': {
-                            'proyecto_id': proyecto.id,
-                            'requiere_verificacion': False,
+                    response['HX-Trigger'] = htmx_toast_header(
+                        mensaje_exito, tipo='success',
+                        extra_triggers={
+                            'jobdevs:postulacion-creada': {
+                                'proyecto_id': proyecto.id,
+                                'requiere_verificacion': False,
+                            },
                         },
-                    })
+                    )
                     return response
 
                 return JsonResponse({

@@ -14,7 +14,7 @@ from django.utils import timezone
 from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
-from config.http import espera_json
+from config.http import espera_json, htmx_toast_header
 
 from .models import Notificacion
 
@@ -211,9 +211,7 @@ def _render_lista_notificaciones_htmx(request, toast_msg, toast_tipo='success'):
         'notificaciones': notificaciones,
     })
     if toast_msg:
-        response['HX-Trigger'] = json.dumps({
-            'jobdevs:toast': {'tipo': toast_tipo, 'mensaje': toast_msg}
-        })
+        response['HX-Trigger'] = htmx_toast_header(toast_msg, tipo=toast_tipo)
     return response
 
 

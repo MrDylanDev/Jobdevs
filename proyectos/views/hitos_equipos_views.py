@@ -1,4 +1,3 @@
-import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -10,6 +9,7 @@ from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from avances.models import Avance
+from config.http import htmx_toast_header
 from contrataciones.models import Contratacion
 
 from .. import services
@@ -34,9 +34,7 @@ def _render_equipos_panel_htmx(request, proyecto, mensaje, tipo='success'):
         'proyectos/partials/_equipos_panel.html',
         _contexto_equipos_panel(proyecto),
     )
-    response['HX-Trigger'] = json.dumps({
-        'jobdevs:toast': {'tipo': tipo, 'mensaje': mensaje},
-    })
+    response['HX-Trigger'] = htmx_toast_header(mensaje, tipo=tipo)
     return response
 
 
@@ -65,9 +63,7 @@ def _render_hitos_panel_htmx(request, proyecto, mensaje, tipo='success'):
         'proyectos/partials/_hitos_panel.html',
         _contexto_hitos_panel(proyecto),
     )
-    response['HX-Trigger'] = json.dumps({
-        'jobdevs:toast': {'tipo': tipo, 'mensaje': mensaje},
-    })
+    response['HX-Trigger'] = htmx_toast_header(mensaje, tipo=tipo)
     return response
 
 
