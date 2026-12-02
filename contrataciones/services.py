@@ -368,6 +368,67 @@ class ErrorFirmaContrato(Exception):
         self.nivel = nivel
 
 
+def _aplicar_firma(contrato: ContratoDigital, usuario: Any, rol_contrato: str, activar_cb: Any) -> str:
+    """Registra la firma de una parte sobre un contrato ya bloqueado y devuelve el mensaje de resultado."""
+    postulacion = contrato.postulacion
+    ya_firmo = contrato.firmado_empresa if rol_contrato == 'empresa' else contrato.firmado_desarrollador
+    if ya_firmo:
+        raise ErrorFirmaContrato("Ya firmaste este contrato.", nivel='warning')
+
+    if contrato.hash_documento:
+        if contrato.hash_documento != contrato.calcular_hash_documento():
+            raise ErrorFirmaContrato(
+                "El contenido firmado fue alterado; no se puede continuar.",
+                status=409,
+            )
+    if not contrato.hash_documento:
+        contrato.perfil_profesional = contrato.obtener_perfil_profesional()
+
+    ahora = timezone.now()
+    if rol_contrato == 'empresa':
+        contrato.firmado_empresa = True
+        contrato.fecha_firma_empresa = ahora
+        otra_parte = postulacion.desarrollador
+    else:
+        contrato.firmado_desarrollador = True
+        contrato.fecha_firma_desarrollador = ahora
+        otra_parte = postulacion.proyecto.empresa
+    contrato.hash_documento = contrato.hash_documento or contrato.calcular_hash_documento()
+    contrato.hash_contrato = contrato.calcular_hash()
+
+    if contrato.esta_firmado:
+        activar_cb(contrato, postulacion.proyecto.empresa)
+        mensaje = "Contrato firmado por ambas partes. ¡La contratación quedó formalizada!"
+        valor_anterior = contrato.hash_documento
+        valor_nuevo = contrato.hash_contrato
+    else:
+        contrato.estado = ContratoDigital.Estado.PENDIENTE_FIRMA
+        notificar_usuario(
+            usuario=otra_parte,
+            proyecto=postulacion.proyecto,
+            tipo='alerta',
+            mensaje=(
+                f"{usuario.nombre} firmó el contrato digital del proyecto "
+                f"'{postulacion.proyecto.titulo}'. El contrato espera tu firma."
+            ),
+        )
+        mensaje = "Has firmado el contrato. Queda pendiente la firma de la otra parte."
+        valor_anterior = None
+        valor_nuevo = contrato.hash_documento
+
+    registrar_auditoria(
+        usuario=usuario,
+        accion=f"Firmó el contrato digital #{contrato.id} ({rol_contrato})",
+        tabla_afectada='contratos_digitales',
+        registro_id=contrato.id,
+        valor_anterior=valor_anterior,
+        valor_nuevo=valor_nuevo,
+    )
+
+    contrato.save()
+    return mensaje
+
+
 def firmar_contrato_digital_service(
     contrato_id: int,
     usuario: Any,
@@ -376,6 +437,7 @@ def firmar_contrato_digital_service(
     activar_cb: Any,
 ) -> tuple[ContratoDigital, str]:
     """Atomically sign a digital contract, verify SHA integrity, and activate when both sign."""
+    plazo_vencido = False
     with transaction.atomic():
         contrato = ContratoDigital.objects.select_for_update().select_related(
             'postulacion__proyecto__empresa', 'postulacion__desarrollador'
@@ -392,64 +454,14 @@ def firmar_contrato_digital_service(
             from postulaciones.services import expirar_negociacion
 
             expirar_negociacion(postulacion.id)
-            raise ErrorFirmaContrato("El plazo para formalizar este contrato ha expirado.", status=409)
+            # El error se lanza al salir del bloque: dentro revertiría la expiración.
+            plazo_vencido = True
 
-        ya_firmo = contrato.firmado_empresa if rol_contrato == 'empresa' else contrato.firmado_desarrollador
-        if ya_firmo:
-            raise ErrorFirmaContrato("Ya firmaste este contrato.", nivel='warning')
+        if not plazo_vencido:
+            mensaje = _aplicar_firma(contrato, usuario, rol_contrato, activar_cb)
 
-        if contrato.hash_documento:
-            if contrato.hash_documento != contrato.calcular_hash_documento():
-                raise ErrorFirmaContrato(
-                    "El contenido firmado fue alterado; no se puede continuar.",
-                    status=409,
-                )
-        if not contrato.hash_documento:
-            contrato.perfil_profesional = contrato.obtener_perfil_profesional()
-
-        ahora = timezone.now()
-        if rol_contrato == 'empresa':
-            contrato.firmado_empresa = True
-            contrato.fecha_firma_empresa = ahora
-            otra_parte = postulacion.desarrollador
-        else:
-            contrato.firmado_desarrollador = True
-            contrato.fecha_firma_desarrollador = ahora
-            otra_parte = postulacion.proyecto.empresa
-        contrato.hash_documento = contrato.hash_documento or contrato.calcular_hash_documento()
-        contrato.hash_contrato = contrato.calcular_hash()
-
-        if contrato.esta_firmado:
-            activar_cb(contrato, postulacion.proyecto.empresa)
-            mensaje = "Contrato firmado por ambas partes. ¡La contratación quedó formalizada!"
-            valor_anterior = contrato.hash_documento
-            valor_nuevo = contrato.hash_contrato
-        else:
-            contrato.estado = ContratoDigital.Estado.PENDIENTE_FIRMA
-            notificar_usuario(
-                usuario=otra_parte,
-                proyecto=postulacion.proyecto,
-                tipo='alerta',
-                mensaje=(
-                    f"{usuario.nombre} firmó el contrato digital del proyecto "
-                    f"'{postulacion.proyecto.titulo}'. El contrato espera tu firma."
-                ),
-            )
-            mensaje = "Has firmado el contrato. Queda pendiente la firma de la otra parte."
-            valor_anterior = None
-            valor_nuevo = contrato.hash_documento
-
-        registrar_auditoria(
-            usuario=usuario,
-            accion=f"Firmó el contrato digital #{contrato.id} ({rol_contrato})",
-            tabla_afectada='contratos_digitales',
-            registro_id=contrato.id,
-            valor_anterior=valor_anterior,
-            valor_nuevo=valor_nuevo,
-        )
-
-        contrato.save()
-
+    if plazo_vencido:
+        raise ErrorFirmaContrato("El plazo para formalizar este contrato ha expirado.", status=409)
     return contrato, mensaje
 
 
