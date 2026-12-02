@@ -10,6 +10,8 @@ Patrón de la capa de servicios:
 
 from __future__ import annotations
 
+from collections.abc import Mapping
+from decimal import Decimal, InvalidOperation
 from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
@@ -449,3 +451,133 @@ def firmar_contrato_digital_service(
         contrato.save()
 
     return contrato, mensaje
+
+
+MENSAJE_CONTRATO_NO_EDITABLE = (
+    "El contrato ya no puede editarse porque tiene firmas o no está en negociación."
+)
+MONTO_MAXIMO_EXCLUSIVO = Decimal('10000000000')
+
+
+class ErrorTerminosContrato(Exception):
+    """Domain error raised when the contract terms cannot be validated or edited."""
+
+    def __init__(self, errores: list[str] | str, *, status: int = 400) -> None:
+        self.errores = [errores] if isinstance(errores, str) else list(errores)
+        self.mensaje = ' '.join(self.errores)
+        self.status = status
+        super().__init__(self.mensaje)
+
+
+def contrato_es_editable(contrato: ContratoDigital) -> bool:
+    """Los términos solo se editan mientras no exista ninguna firma ni formalización."""
+    return (
+        contrato.estado in (ContratoDigital.Estado.BORRADOR, ContratoDigital.Estado.PENDIENTE_FIRMA)
+        and not contrato.firmado_empresa
+        and not contrato.firmado_desarrollador
+        and contrato.postulacion.estado == 'en_negociacion'
+    )
+
+
+def expirar_si_vencido(contrato: ContratoDigital) -> bool:
+    """Expira la negociación si su plazo venció y recarga contrato y postulación.
+
+    Devuelve True cuando el plazo estaba vencido (y se intentó expirar).
+    """
+    postulacion = contrato.postulacion
+    vencido = bool(
+        contrato.estado in (ContratoDigital.Estado.BORRADOR, ContratoDigital.Estado.PENDIENTE_FIRMA)
+        and postulacion.estado == 'en_negociacion'
+        and postulacion.fecha_limite_negociacion
+        and postulacion.fecha_limite_negociacion < timezone.now()
+    )
+    if not vencido:
+        return False
+
+    from postulaciones.services import expirar_negociacion
+
+    expirar_negociacion(postulacion.id)
+    contrato.refresh_from_db()
+    postulacion.refresh_from_db()
+    return True
+
+
+def _parsear_monto(valor: str) -> Decimal | None:
+    try:
+        monto = Decimal(valor.strip().replace(',', '.'))
+        if not monto.is_finite() or monto < 0 or monto >= MONTO_MAXIMO_EXCLUSIVO:
+            raise InvalidOperation
+        return monto.quantize(Decimal('0.01'))
+    except (InvalidOperation, ValueError):
+        return None
+
+
+def validar_terminos_contrato(
+    datos: Mapping[str, str], *, medio_pago_actual: str | None = None,
+) -> dict[str, Any]:
+    """Valida y normaliza los términos enviados; acumula todos los errores en uno solo."""
+    errores: list[str] = []
+
+    monto = _parsear_monto(datos.get('monto', ''))
+    if monto is None:
+        errores.append("El monto debe ser un número válido mayor o igual a cero.")
+
+    moneda = datos.get('moneda', '')
+    if moneda not in dict(ContratoDigital.MONEDAS):
+        errores.append("Moneda no válida.")
+    forma_pago = datos.get('forma_pago', '')
+    if forma_pago not in dict(ContratoDigital.FORMAS_PAGO):
+        errores.append("Forma de pago no válida.")
+    medio_pago = datos.get('medio_pago', '').strip() or medio_pago_actual or 'transferencia'
+    if medio_pago not in dict(ContratoDigital.MEDIOS_PAGO):
+        errores.append("Medio de pago no válido.")
+
+    if errores:
+        raise ErrorTerminosContrato(errores)
+
+    return {
+        'monto': monto,
+        'moneda': moneda,
+        'forma_pago': forma_pago,
+        'medio_pago': medio_pago,
+        'comentarios_adicionales': datos.get('comentarios_adicionales', '').strip(),
+    }
+
+
+def actualizar_terminos_contrato(
+    contrato_id: int, usuario: Any, terminos: Mapping[str, Any],
+) -> ContratoDigital:
+    """Atomically update contract terms, serialized against concurrent signatures (H-03)."""
+    editable = False
+    with transaction.atomic():
+        # Bloquear y releer dentro de la transacción: nunca sobrescribir firmas
+        # ni hashes con un estado obsoleto.
+        contrato = (
+            ContratoDigital.objects.select_for_update()
+            .select_related('postulacion__proyecto__empresa', 'postulacion__desarrollador')
+            .get(id=contrato_id)
+        )
+        expirar_si_vencido(contrato)
+
+        editable = contrato_es_editable(contrato)
+        if editable:
+            contrato.monto = terminos['monto']
+            contrato.moneda = terminos['moneda']
+            contrato.forma_pago = terminos['forma_pago']
+            contrato.medio_pago = terminos['medio_pago']
+            contrato.comentarios_adicionales = terminos['comentarios_adicionales']
+            contrato.save(
+                update_fields=['monto', 'moneda', 'forma_pago', 'medio_pago', 'comentarios_adicionales']
+            )
+            registrar_auditoria(
+                usuario=usuario,
+                accion=f"Actualizó los términos del contrato digital #{contrato.id}",
+                tabla_afectada='contratos_digitales',
+                registro_id=contrato.id,
+            )
+
+    # Se lanza fuera del atomic: si la expiración se aplicó dentro del lock,
+    # su commit debe conservarse (lanzar adentro lo revertiría).
+    if not editable:
+        raise ErrorTerminosContrato(MENSAJE_CONTRATO_NO_EDITABLE, status=409)
+    return contrato

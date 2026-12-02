@@ -286,6 +286,121 @@ class TestVerContratoDigital:
         assert contrato.monto == 0
 
 
+class TestEdicionTerminosCaracterizacion:
+    """Fija el comportamiento de la edición de términos antes de moverla a un servicio."""
+
+    @staticmethod
+    def _payload(**override):
+        base = {
+            'monto': '10', 'moneda': 'COP', 'forma_pago': 'mensual',
+            'medio_pago': 'transferencia', 'comentarios_adicionales': '',
+        }
+        base.update(override)
+        return base
+
+    def test_medio_pago_invalido_no_modifica(self, empresa_c, contrato):
+        res = empresa_c.post(
+            reverse('ver_contrato_digital', args=[contrato.id]),
+            self._payload(medio_pago='trueque'),
+        )
+        assert res.status_code == 302
+        contrato.refresh_from_db()
+        assert contrato.monto == 0 and contrato.forma_pago == 'por_hito'
+
+    def test_monto_en_el_limite_superior_se_rechaza(self, empresa_c, contrato):
+        url = reverse('ver_contrato_digital', args=[contrato.id])
+        res = empresa_c.post(
+            url, self._payload(monto='10000000000'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        assert res.status_code == 400
+        assert 'El monto debe ser un número válido' in res.json()['message']
+        contrato.refresh_from_db()
+        assert contrato.monto == 0
+
+    def test_monto_justo_bajo_el_limite_se_acepta_con_coma_decimal(self, empresa_c, contrato):
+        url = reverse('ver_contrato_digital', args=[contrato.id])
+        res = empresa_c.post(
+            url, self._payload(monto='9999999999,99'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        assert res.status_code == 200
+        contrato.refresh_from_db()
+        assert str(contrato.monto) == '9999999999.99'
+
+    def test_errores_de_validacion_xhr_se_acumulan_en_un_solo_mensaje(self, empresa_c, contrato):
+        res = empresa_c.post(
+            reverse('ver_contrato_digital', args=[contrato.id]),
+            self._payload(monto='abc', moneda='EUR', forma_pago='x', medio_pago='y'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        assert res.status_code == 400
+        mensaje = res.json()['message']
+        for fragmento in ('monto', 'Moneda no válida', 'Forma de pago no válida', 'Medio de pago no válido'):
+            assert fragmento in mensaje
+
+    def test_edicion_con_firma_previa_xhr_responde_400_y_no_modifica(self, empresa_c, contrato):
+        contrato.firmado_desarrollador = True
+        contrato.estado = 'pendiente_firma'
+        contrato.save()
+        res = empresa_c.post(
+            reverse('ver_contrato_digital', args=[contrato.id]),
+            self._payload(monto='555'),
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        assert res.status_code == 400
+        assert 'ya no puede editarse' in res.json()['message']
+        contrato.refresh_from_db()
+        assert contrato.monto == 0
+
+    def test_edicion_exitosa_conserva_medio_pago_previo_si_no_se_envia(self, empresa_c, contrato):
+        contrato.medio_pago = 'efectivo'
+        contrato.save()
+        payload = self._payload()
+        del payload['medio_pago']
+        res = empresa_c.post(
+            reverse('ver_contrato_digital', args=[contrato.id]), payload,
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+        )
+        assert res.status_code == 200
+        contrato.refresh_from_db()
+        assert contrato.medio_pago == 'efectivo'
+
+    @pytest.mark.parametrize('metodo', ['get', 'post'])
+    def test_negociacion_vencida_expira_contrato_y_bloquea_edicion(
+        self, empresa_c, contrato, postulacion, metodo,
+    ):
+        postulacion.fecha_limite_negociacion = timezone.now() - timezone.timedelta(hours=1)
+        postulacion.save(update_fields=['fecha_limite_negociacion'])
+        url = reverse('ver_contrato_digital', args=[contrato.id])
+
+        if metodo == 'get':
+            res = empresa_c.get(url)
+            assert res.status_code == 200
+        else:
+            res = empresa_c.post(
+                url, self._payload(monto='777'), HTTP_X_REQUESTED_WITH='XMLHttpRequest',
+            )
+            assert res.status_code == 400
+            assert 'ya no puede editarse' in res.json()['message']
+
+        contrato.refresh_from_db()
+        postulacion.refresh_from_db()
+        assert contrato.estado == 'expirado'
+        assert postulacion.estado == 'rechazada'
+        assert contrato.monto == 0
+
+    def test_negociacion_vigente_no_expira_al_ver(self, empresa_c, contrato, postulacion):
+        postulacion.fecha_limite_negociacion = timezone.now() + timezone.timedelta(hours=1)
+        postulacion.save(update_fields=['fecha_limite_negociacion'])
+        res = empresa_c.get(reverse('ver_contrato_digital', args=[contrato.id]))
+        assert res.status_code == 200
+        contrato.refresh_from_db()
+        postulacion.refresh_from_db()
+        assert contrato.estado == 'borrador'
+        assert postulacion.estado == 'en_negociacion'
+
+
 class TestFirmarContratoDigital:
     def test_contrato_legado_con_firma_conserva_hash_y_no_inventa_perfil(self, empresa_c, contrato):
         contrato.firmado_desarrollador = True
