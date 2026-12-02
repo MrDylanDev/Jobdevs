@@ -1,4 +1,3 @@
-import json
 import logging
 
 from django.contrib import messages
@@ -10,7 +9,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 
 from config.http import es_htmx as es_htmx_request
-from config.http import espera_json
+from config.http import espera_json, htmx_toast_header
 from contrataciones.models import Contratacion
 
 from .. import services
@@ -95,18 +94,18 @@ def finalizar_proyecto(request, proyecto_id):
                                 'action_url': action_url,
                             },
                         )
-                        response['HX-Trigger'] = json.dumps({
-                            'jobdevs:toast': {'tipo': 'success', 'mensaje': msg},
-                        })
+                        response['HX-Trigger'] = htmx_toast_header(msg, tipo='success')
                         return response
                     response = HttpResponse('')
-                    response['HX-Trigger'] = json.dumps({
-                        'jobdevs:toast': {'tipo': 'success', 'mensaje': msg},
-                        'jobdevs:calificacion-guardada': {
-                            'proyecto_id': proyecto.id,
-                            'reload_hash': 'historial',
+                    response['HX-Trigger'] = htmx_toast_header(
+                        msg, tipo='success',
+                        extra_triggers={
+                            'jobdevs:calificacion-guardada': {
+                                'proyecto_id': proyecto.id,
+                                'reload_hash': 'historial',
+                            },
                         },
-                    })
+                    )
                     return response
                 messages.success(request, msg)
             except (PermissionDenied, ValidationError) as exc:
@@ -209,13 +208,15 @@ def finalizar_proyecto(request, proyecto_id):
             )
             if es_htmx:
                 response = HttpResponse('')
-                response['HX-Trigger'] = json.dumps({
-                    'jobdevs:toast': {'tipo': 'success', 'mensaje': msg},
-                    'jobdevs:calificacion-guardada': {
-                        'proyecto_id': proyecto.id,
-                        'reload_hash': 'historial',
+                response['HX-Trigger'] = htmx_toast_header(
+                    msg, tipo='success',
+                    extra_triggers={
+                        'jobdevs:calificacion-guardada': {
+                            'proyecto_id': proyecto.id,
+                            'reload_hash': 'historial',
+                        },
                     },
-                })
+                )
                 return response
             messages.success(request, msg)
             return redirect('dashboard_empresa')
@@ -238,18 +239,18 @@ def finalizar_proyecto(request, proyecto_id):
                         'action_url': action_url,
                     },
                 )
-                response['HX-Trigger'] = json.dumps({
-                    'jobdevs:toast': {'tipo': 'success', 'mensaje': msg},
-                })
+                response['HX-Trigger'] = htmx_toast_header(msg, tipo='success')
                 return response
             response = HttpResponse('')
-            response['HX-Trigger'] = json.dumps({
-                'jobdevs:toast': {'tipo': 'success', 'mensaje': msg},
-                'jobdevs:calificacion-guardada': {
-                    'proyecto_id': proyecto.id,
-                    'reload_hash': 'historial',
+            response['HX-Trigger'] = htmx_toast_header(
+                msg, tipo='success',
+                extra_triggers={
+                    'jobdevs:calificacion-guardada': {
+                        'proyecto_id': proyecto.id,
+                        'reload_hash': 'historial',
+                    },
                 },
-            })
+            )
             return response
 
         messages.success(request, msg)
@@ -491,13 +492,15 @@ def calificar_empresa(request, proyecto_id):
                 ),
                 status=200,
             )
-            response['HX-Trigger'] = json.dumps({
-                'jobdevs:toast': {'tipo': 'success', 'mensaje': ok_msg},
-                'jobdevs:calificacion-empresa-guardada': {
-                    'proyecto_id': proyecto.id,
-                    'puntuacion': puntuacion,
+            response['HX-Trigger'] = htmx_toast_header(
+                ok_msg, tipo='success',
+                extra_triggers={
+                    'jobdevs:calificacion-empresa-guardada': {
+                        'proyecto_id': proyecto.id,
+                        'puntuacion': puntuacion,
+                    },
                 },
-            })
+            )
             return response
         messages.success(request, ok_msg)
         return redirect('dashboard_desarrollador')

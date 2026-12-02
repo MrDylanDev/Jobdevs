@@ -1,4 +1,3 @@
-import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -7,6 +6,7 @@ from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.views.decorators.http import require_POST
 
+from config.http import htmx_toast_header
 from usuarios.decorators import requiere_rol
 
 from .. import services
@@ -86,9 +86,7 @@ def _render_cancelaciones_htmx(request, *, toast=None):
         )
     if toast:
         tipo, mensaje = toast
-        response['HX-Trigger'] = json.dumps({
-            'jobdevs:toast': {'tipo': tipo, 'mensaje': mensaje},
-        })
+        response['HX-Trigger'] = htmx_toast_header(mensaje, tipo=tipo)
     return response
 
 

@@ -1,4 +1,3 @@
-import json
 import logging
 from datetime import timedelta
 
@@ -11,6 +10,7 @@ from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
+from config.http import htmx_toast_header
 from usuarios import selectors_empresa
 
 from .. import services
@@ -32,9 +32,7 @@ def crear_proyecto(request):
             return JsonResponse({'ok': False, 'mensaje': msg}, status=400)
         if es_htmx:
             response = HttpResponse(status=200)
-            response['HX-Trigger'] = json.dumps({
-                'jobdevs:toast': {'tipo': 'error', 'mensaje': msg},
-            })
+            response['HX-Trigger'] = htmx_toast_header(msg, tipo='error')
             return response
         messages.error(request, msg)
         return redirect(reverse('dashboard_empresa') + '#ofertas')
@@ -63,13 +61,15 @@ def crear_proyecto(request):
             })
         if es_htmx:
             response = HttpResponse(status=204)
-            response['HX-Trigger'] = json.dumps({
-                'jobdevs:toast': {'tipo': 'success', 'mensaje': msg_exito},
-                'jobdevs:proyecto-creado': {
-                    'proyecto_id': proyecto.id,
-                    'reload_hash': 'ofertas',
+            response['HX-Trigger'] = htmx_toast_header(
+                msg_exito, tipo='success',
+                extra_triggers={
+                    'jobdevs:proyecto-creado': {
+                        'proyecto_id': proyecto.id,
+                        'reload_hash': 'ofertas',
+                    },
                 },
-            })
+            )
             return response
 
         messages.success(request, msg_exito)
@@ -98,9 +98,7 @@ def _render_ofertas_htmx(request, *, toast=None):
     )
     if toast:
         tipo, mensaje = toast
-        response['HX-Trigger'] = json.dumps({
-            'jobdevs:toast': {'tipo': tipo, 'mensaje': mensaje},
-        })
+        response['HX-Trigger'] = htmx_toast_header(mensaje, tipo=tipo)
     return response
 
 

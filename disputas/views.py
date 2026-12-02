@@ -1,4 +1,3 @@
-import json
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -24,7 +23,7 @@ from .services import (
 ESTADOS_MENSAJERIA = ('abierta', 'en_mediacion')
 
 
-from config.http import es_htmx, espera_json
+from config.http import es_htmx, espera_json, htmx_toast_header
 
 
 def _quiere_json(request, allow_origen_dashboard=False):
@@ -205,10 +204,12 @@ def abrir_disputa_view(request, proyecto_id):
             })
         if es_htmx:
             response = HttpResponse('')
-            response['HX-Trigger'] = json.dumps({
-                'jobdevs:toast': {'tipo': 'success', 'mensaje': msg_exito},
-                'jobdevs:disputa-creada': {'disputa_id': disputa.id, 'reload_hash': 'desarrollo'},
-            })
+            response['HX-Trigger'] = htmx_toast_header(
+                msg_exito, tipo='success',
+                extra_triggers={
+                    'jobdevs:disputa-creada': {'disputa_id': disputa.id, 'reload_hash': 'desarrollo'},
+                },
+            )
             return response
         messages.success(request, msg_exito)
         return redirect('disputas:detalle_disputa', disputa_id=disputa.id)
@@ -401,9 +402,7 @@ def enviar_mensaje_disputa_view(request, disputa_id):
                 _contexto_sala_modal(disputa, user, error=error),
                 status=200,
             )
-            response['HX-Trigger'] = json.dumps({
-                'jobdevs:toast': {'tipo': 'error', 'mensaje': error},
-            })
+            response['HX-Trigger'] = htmx_toast_header(error, tipo='error')
             return response
         return render(
             request, 'disputas/sala_mediacion.html', _contexto_sala(disputa, error), status=400,
@@ -417,9 +416,7 @@ def enviar_mensaje_disputa_view(request, disputa_id):
             _contexto_sala_modal(disputa, user),
             status=200,
         )
-        response['HX-Trigger'] = json.dumps({
-            'jobdevs:toast': {'tipo': 'success', 'mensaje': 'Mensaje enviado.'},
-        })
+        response['HX-Trigger'] = htmx_toast_header('Mensaje enviado.', tipo='success')
         return response
     return redirect('disputas:detalle_disputa', disputa_id=disputa.id)
 
@@ -454,9 +451,7 @@ def resolver_disputa_view(request, disputa_id):
                 _contexto_sala_modal(disputa, request.user, error=error_msg),
                 status=200,
             )
-            response['HX-Trigger'] = json.dumps({
-                'jobdevs:toast': {'tipo': 'error', 'mensaje': error_msg},
-            })
+            response['HX-Trigger'] = htmx_toast_header(error_msg, tipo='error')
             return response
         return render(
             request, 'disputas/sala_mediacion.html',
@@ -467,10 +462,12 @@ def resolver_disputa_view(request, disputa_id):
         return JsonResponse({'ok': True, 'mensaje': msg_exito})
     if is_htmx:
         response = HttpResponse('')
-        response['HX-Trigger'] = json.dumps({
-            'jobdevs:toast': {'tipo': 'success', 'mensaje': msg_exito},
-            'jobdevs:disputa-resuelta': {'disputa_id': disputa.id},
-        })
+        response['HX-Trigger'] = htmx_toast_header(
+            msg_exito, tipo='success',
+            extra_triggers={
+                'jobdevs:disputa-resuelta': {'disputa_id': disputa.id},
+            },
+        )
         return response
     messages.success(request, msg_exito)
     return redirect('disputas:detalle_disputa', disputa_id=disputa_id)
