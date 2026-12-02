@@ -30,11 +30,16 @@ from usuarios.models import PerfilDesarrollador, PerfilEmpresa, Usuario
 from .models import (
     CategoriaSolucion,
     ConfiguracionReputacion,
+    Equipo,
     Proyecto,
     RegularizacionCierreProyecto,
     Valoracion,
 )
-from .policies import ESTADOS_FINALIZABLES, puede_finalizar_proyecto
+from .policies import (
+    ESTADOS_FINALIZABLES,
+    ESTADOS_OPERATIVOS_HITOS_EQUIPOS,
+    puede_finalizar_proyecto,
+)
 
 # RF 5.2.1 / 5.2.2: mínimo exigido al comentario cualitativo de una valoración.
 MIN_COMENTARIO = 20
@@ -753,7 +758,7 @@ def crear_hito_proyecto(
     return hito
 
 
-class ErrorEdicionProyecto(Exception):
+class ErrorProyectoInvalido(Exception):
     """Domain error raised when project edit input is rejected before reaching the model."""
 
 
@@ -777,19 +782,47 @@ def actualizar_datos_basicos_proyecto(proyecto: Proyecto, titulo: str | None, pr
     """Edita solo título y prioridad (proyecto con compromisos vigentes)."""
     titulo = (titulo or '').strip()
     if not titulo or len(titulo) > 200 or prioridad not in dict(Proyecto.PRIORIDAD):
-        raise ErrorEdicionProyecto("Título o prioridad inválidos.")
+        raise ErrorProyectoInvalido("Título o prioridad inválidos.")
     proyecto.titulo = titulo
     proyecto.prioridad = prioridad
     proyecto.save(update_fields=['titulo', 'prioridad'])
+
+
+def _parsear_vacantes(valor: Any) -> int:
+    try:
+        vacantes = int(valor)
+    except (ValueError, TypeError):
+        vacantes = 0
+    if vacantes < 1:
+        raise ErrorProyectoInvalido("Las vacantes deben ser un número mayor o igual a 1.")
+    return vacantes
+
+
+def _resolver_tipo_solucion(
+    tipo_solucion: str | None, categorias_solucion: QuerySet[CategoriaSolucion],
+) -> tuple[CategoriaSolucion | None, str | None]:
+    """Devuelve (categoría, tipo_solucion final); el slug dinámico gana sobre el fijo."""
+    categoria = categorias_solucion.filter(slug=tipo_solucion).first()
+    if categoria is None and tipo_solucion not in dict(Proyecto.TIPO_SOLUCION):
+        raise ErrorProyectoInvalido("Error: el tipo de solución seleccionado no es válido.")
+    return categoria, (categoria.slug if categoria else tipo_solucion)
+
+
+def _normalizar_modalidad_ciudad(datos: Mapping[str, Any]) -> tuple[str, str]:
+    modalidad = datos.get('modalidad', 'remoto')
+    if modalidad not in dict(Proyecto.MODALIDAD):
+        modalidad = 'remoto'
+    ciudad = (datos.get('ciudad') or '').strip()
+    return modalidad, ('' if modalidad == 'remoto' else ciudad)
 
 
 def _validar_fecha_no_pasada(valor: str, hoy, msg_pasado: str, msg_formato: str) -> None:
     try:
         fecha = datetime.strptime(valor, '%Y-%m-%d').date()
     except ValueError:
-        raise ErrorEdicionProyecto(msg_formato) from None
+        raise ErrorProyectoInvalido(msg_formato) from None
     if fecha < hoy:
-        raise ErrorEdicionProyecto(msg_pasado)
+        raise ErrorProyectoInvalido(msg_pasado)
 
 
 def actualizar_proyecto(
@@ -799,15 +832,10 @@ def actualizar_proyecto(
 ) -> Proyecto:
     """Valida y guarda la edición completa de un proyecto publicado sin compromisos.
 
-    Lanza `ErrorEdicionProyecto` ante entradas rechazadas antes del modelo y deja
+    Lanza `ErrorProyectoInvalido` ante entradas rechazadas antes del modelo y deja
     propagar el `ValidationError` de `full_clean()`.
     """
-    try:
-        vacantes = int(datos.get('vacantes', 1))
-    except (ValueError, TypeError):
-        vacantes = 0
-    if vacantes < 1:
-        raise ErrorEdicionProyecto("Las vacantes deben ser un número mayor o igual a 1.")
+    vacantes = _parsear_vacantes(datos.get('vacantes', 1))
 
     with transaction.atomic():
         # Mismo lock que iniciar_negociacion_service: sin él, una negociación que se abre
@@ -822,7 +850,7 @@ def _validar_vacantes_no_comprometidas(proyecto: Proyecto, vacantes: int) -> Non
     negociaciones_activas = proyecto.postulaciones.filter(estado='en_negociacion').count()
     comprometidas = contratos_activos + negociaciones_activas
     if vacantes < comprometidas:
-        raise ErrorEdicionProyecto(
+        raise ErrorProyectoInvalido(
             f"No puedes reducir las vacantes a {vacantes} porque ya hay {comprometidas} "
             f"vacante(s) comprometida(s) ({contratos_activos} contratos activos y "
             f"{negociaciones_activas} en negociación)."
@@ -858,19 +886,13 @@ def _guardar_edicion_proyecto(
 
     proyecto.titulo = datos.get('titulo')
     proyecto.descripcion = datos.get('descripcion')
-    tipo_solucion = datos.get('tipo_solucion')
-    categoria = categorias_solucion.filter(slug=tipo_solucion).first()
-    if categoria is None and tipo_solucion not in dict(Proyecto.TIPO_SOLUCION):
-        raise ErrorEdicionProyecto("Error: el tipo de solución seleccionado no es válido.")
+    categoria, tipo_solucion = _resolver_tipo_solucion(
+        datos.get('tipo_solucion'), categorias_solucion,
+    )
     proyecto.categoria = categoria
-    proyecto.tipo_solucion = categoria.slug if categoria else tipo_solucion
+    proyecto.tipo_solucion = tipo_solucion
     proyecto.prioridad = datos.get('prioridad', 'media')
-    modalidad = datos.get('modalidad', 'remoto')
-    if modalidad not in dict(Proyecto.MODALIDAD):
-        modalidad = 'remoto'
-    ciudad = (datos.get('ciudad') or '').strip()
-    if modalidad == 'remoto':
-        ciudad = ''
+    modalidad, ciudad = _normalizar_modalidad_ciudad(datos)
     proyecto.modalidad = modalidad
     proyecto.ciudad = ciudad
     proyecto.vacantes = vacantes
@@ -881,3 +903,135 @@ def _guardar_edicion_proyecto(
     proyecto.full_clean(exclude=['tipo_solucion'])
     proyecto.save()
     return proyecto
+
+
+def publicar_proyecto(empresa: Usuario, datos: Mapping[str, Any]) -> Proyecto:
+    """Valida y publica un proyecto nuevo de la empresa.
+
+    Lanza `ErrorProyectoInvalido` ante entradas rechazadas antes del modelo y deja
+    propagar el `ValidationError` de `full_clean()`.
+    """
+    pendientes = contar_calificaciones_pendientes_empresa(empresa.id)
+    if pendientes > 0:
+        raise ErrorProyectoInvalido(
+            f"Debes calificar a los desarrolladores pendientes ({pendientes}) de tus "
+            "proyectos finalizados antes de publicar un nuevo proyecto."
+        )
+
+    vacantes = _parsear_vacantes(datos.get('vacantes', 1))
+    categoria, tipo_solucion = _resolver_tipo_solucion(
+        datos.get('tipo_solucion'), CategoriaSolucion.objects.filter(activo=True),
+    )
+
+    fecha_limite = datos.get('fecha_limite') or None
+    if fecha_limite:
+        _validar_fecha_no_pasada(
+            fecha_limite, timezone.now().date(),
+            "La fecha límite no puede ser anterior a la fecha actual.",
+            "Formato de fecha límite inválido.",
+        )
+
+    fecha_cumplimiento = (datos.get('fecha_cumplimiento') or '').strip()
+    if not fecha_cumplimiento:
+        raise ErrorProyectoInvalido("La fecha de cumplimiento es obligatoria.")
+    _validar_fecha_no_pasada(
+        fecha_cumplimiento, timezone.localdate(),
+        "La fecha de cumplimiento no puede estar en el pasado.",
+        "Formato de fecha de cumplimiento inválido.",
+    )
+
+    prioridad = datos.get('prioridad', 'media')
+    if prioridad not in dict(Proyecto.PRIORIDAD):
+        prioridad = 'media'
+    modalidad, ciudad = _normalizar_modalidad_ciudad(datos)
+
+    proyecto = Proyecto(
+        empresa=empresa,
+        titulo=datos.get('titulo'),
+        descripcion=datos.get('descripcion'),
+        categoria=categoria,
+        tipo_solucion=tipo_solucion,
+        prioridad=prioridad,
+        modalidad=modalidad,
+        ciudad=ciudad,
+        vacantes=vacantes,
+        fecha_limite=fecha_limite,
+        fecha_cumplimiento=fecha_cumplimiento,
+        estado='publicado',
+    )
+    # tipo_solucion se excluye porque admite slugs dinámicos de CategoriaSolucion
+    # (ya validado contra TIPO_SOLUCION arriba cuando no hay categoría).
+    proyecto.full_clean(exclude=['tipo_solucion'])
+    proyecto.save()
+    proyecto.registrar_cambio_estado('publicado', empresa, estado_anterior=None)
+    return proyecto
+
+
+class ErrorHitoProyecto(Exception):
+    """Domain error raised when a milestone cannot be created.
+
+    `codigo` distingue la causa (`estado`, `titulo_obligatorio`, `equipo`,
+    `desarrollador`) y `proyecto` es la copia leída bajo lock, para re-renderizar.
+    """
+
+    def __init__(self, mensaje: str, *, codigo: str, proyecto: Proyecto) -> None:
+        super().__init__(mensaje)
+        self.codigo = codigo
+        self.proyecto = proyecto
+
+
+def registrar_hito_proyecto(
+    proyecto_id: int,
+    empresa: Usuario,
+    *,
+    titulo: str | None,
+    descripcion: str | None,
+    equipo_id: str | None,
+    desarrollador_id: str | None,
+) -> tuple[Proyecto, Any]:
+    """Crea un hito revalidando bajo lock el estado del proyecto y las asignaciones (H-04)."""
+    with transaction.atomic():
+        # H-04: serializar la creación de hitos con la apertura de disputa bloqueando
+        # primero el Proyecto.
+        proyecto = Proyecto.objects.select_for_update().get(id=proyecto_id, empresa=empresa)
+        if proyecto.estado not in ESTADOS_OPERATIVOS_HITOS_EQUIPOS:
+            raise ErrorHitoProyecto(
+                f"No se pueden agregar hitos a un proyecto {proyecto.get_estado_display().lower()}.",
+                codigo='estado', proyecto=proyecto,
+            )
+        if not titulo:
+            raise ErrorHitoProyecto(
+                "El nombre del hito es obligatorio.", codigo='titulo_obligatorio', proyecto=proyecto,
+            )
+
+        equipo = None
+        if equipo_id:
+            equipo = Equipo.objects.filter(id=equipo_id, proyecto=proyecto).first()
+            if not equipo:
+                raise ErrorHitoProyecto(
+                    "Error: El equipo seleccionado no pertenece a este proyecto.",
+                    codigo='equipo', proyecto=proyecto,
+                )
+
+        # SCRUM-309 (HU-E13): el desarrollador asignado debe tener contratación activa.
+        desarrollador = None
+        if desarrollador_id:
+            contratacion = (
+                Contratacion.objects.filter(
+                    proyecto=proyecto, desarrollador_id=desarrollador_id, estado='activa',
+                )
+                .select_related('desarrollador')
+                .first()
+            )
+            if not contratacion:
+                raise ErrorHitoProyecto(
+                    "Error: El desarrollador seleccionado no tiene una contratación activa en este proyecto.",
+                    codigo='desarrollador', proyecto=proyecto,
+                )
+            desarrollador = contratacion.desarrollador
+
+        hito = crear_hito_proyecto(
+            proyecto=proyecto, titulo=titulo, descripcion=descripcion,
+            equipo=equipo, desarrollador=desarrollador, cambiado_por=empresa,
+        )
+    return proyecto, hito
