@@ -1,6 +1,6 @@
 import json
 import logging
-from datetime import datetime, timedelta
+from datetime import timedelta
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
@@ -15,7 +15,7 @@ from django.views.decorators.http import require_http_methods, require_POST
 from postulaciones.models import Postulacion
 
 from .. import services
-from ..models import CategoriaSolucion, Proyecto
+from ..models import Proyecto
 from ..policies import estado_admite_edicion
 from ._helpers import _es_htmx, _espera_json
 
@@ -43,118 +43,38 @@ def crear_proyecto(request):
     if request.user.rol != 'empresa':
         return responder_error("Solo las empresas pueden publicar proyectos.")
 
-    categorias_solucion = CategoriaSolucion.objects.filter(activo=True)
-
     if request.method == 'POST':
-        pendientes_calificar = services.contar_calificaciones_pendientes_empresa(request.user.id)
-        if pendientes_calificar > 0:
-            return responder_error(
-                f"Debes calificar a los desarrolladores pendientes ({pendientes_calificar}) de tus proyectos finalizados antes de publicar un nuevo proyecto."
-            )
         try:
-            try:
-                vacantes = int(request.POST.get('vacantes', 1))
-            except (ValueError, TypeError):
-                vacantes = 0
-
-            if vacantes < 1:
-                return responder_error(
-                    "Las vacantes deben ser un número mayor o igual a 1."
-                )
-
-            tipo_solucion = request.POST.get('tipo_solucion')
-            categoria = categorias_solucion.filter(slug=tipo_solucion).first()
-            if categoria is None and tipo_solucion not in dict(Proyecto.TIPO_SOLUCION):
-                return responder_error(
-                    "Error: el tipo de solución seleccionado no es válido."
-                )
-
-            # Hallazgo 9: Validar que fecha_limite no sea en el pasado
-            fecha_limite = request.POST.get('fecha_limite') or None
-            if fecha_limite:
-                try:
-                    fecha_limite_dt = datetime.strptime(fecha_limite, '%Y-%m-%d').date()
-                    if fecha_limite_dt < timezone.now().date():
-                        return responder_error(
-                            "La fecha límite no puede ser anterior a la fecha actual."
-                        )
-                except ValueError:
-                    return responder_error("Formato de fecha límite inválido.")
-
-            fecha_cumplimiento = (request.POST.get('fecha_cumplimiento') or '').strip()
-            if not fecha_cumplimiento:
-                return responder_error("La fecha de cumplimiento es obligatoria.")
-            try:
-                fecha_cumplimiento_dt = datetime.strptime(
-                    fecha_cumplimiento, '%Y-%m-%d'
-                ).date()
-                if fecha_cumplimiento_dt < timezone.localdate():
-                    return responder_error(
-                        "La fecha de cumplimiento no puede estar en el pasado."
-                    )
-            except ValueError:
-                return responder_error("Formato de fecha de cumplimiento inválido.")
-
-            prioridad = request.POST.get('prioridad', 'media')
-            if prioridad not in dict(Proyecto.PRIORIDAD):
-                prioridad = 'media'
-
-            modalidad = request.POST.get('modalidad', 'remoto')
-            if modalidad not in dict(Proyecto.MODALIDAD):
-                modalidad = 'remoto'
-            ciudad = (request.POST.get('ciudad') or '').strip()
-            if modalidad == 'remoto':
-                ciudad = ''
-
-            proyecto = Proyecto(
-                empresa=request.user,
-                titulo=request.POST.get('titulo'),
-                descripcion=request.POST.get('descripcion'),
-                categoria=categoria,
-                tipo_solucion=categoria.slug if categoria else tipo_solucion,
-                prioridad=prioridad,
-                modalidad=modalidad,
-                ciudad=ciudad,
-                vacantes=vacantes,
-                fecha_limite=fecha_limite,
-                fecha_cumplimiento=fecha_cumplimiento,
-                estado='publicado',
-            )
-            # Hallazgo 18: full_clean() para capturar validaciones de modelo de forma limpia.
-            # tipo_solucion se excluye porque admite slugs dinamicos de CategoriaSolucion
-            # (ya validado contra TIPO_SOLUCION por la vista cuando no hay categoria).
-            proyecto.full_clean(exclude=['tipo_solucion'])
-            proyecto.save()
-            proyecto.registrar_cambio_estado(
-                'publicado', request.user, estado_anterior=None
-            )
-
-            msg_exito = f"¡Proyecto '{proyecto.titulo}' publicado exitosamente!"
-            if es_ajax:
-                return JsonResponse({
-                    'ok': True,
-                    'mensaje': msg_exito,
-                    'proyecto_id': proyecto.id,
-                    'redirect_url': reverse('dashboard_empresa') + '#ofertas',
-                })
-            if es_htmx:
-                response = HttpResponse(status=204)
-                response['HX-Trigger'] = json.dumps({
-                    'jobdevs:toast': {'tipo': 'success', 'mensaje': msg_exito},
-                    'jobdevs:proyecto-creado': {
-                        'proyecto_id': proyecto.id,
-                        'reload_hash': 'ofertas',
-                    },
-                })
-                return response
-
-            messages.success(request, msg_exito)
-            return redirect(reverse('dashboard_empresa') + '#ofertas')
+            proyecto = services.publicar_proyecto(request.user, request.POST)
+        except services.ErrorProyectoInvalido as exc:
+            return responder_error(str(exc))
         except ValidationError as ve:
             return responder_error(f"Error de validación: {', '.join(ve.messages)}")
         except Exception:
             logger.exception("Error inesperado creando proyecto para usuario %s", request.user.id)
             return responder_error("Ocurrió un error interno al crear el proyecto.")
+
+        msg_exito = f"¡Proyecto '{proyecto.titulo}' publicado exitosamente!"
+        if es_ajax:
+            return JsonResponse({
+                'ok': True,
+                'mensaje': msg_exito,
+                'proyecto_id': proyecto.id,
+                'redirect_url': reverse('dashboard_empresa') + '#ofertas',
+            })
+        if es_htmx:
+            response = HttpResponse(status=204)
+            response['HX-Trigger'] = json.dumps({
+                'jobdevs:toast': {'tipo': 'success', 'mensaje': msg_exito},
+                'jobdevs:proyecto-creado': {
+                    'proyecto_id': proyecto.id,
+                    'reload_hash': 'ofertas',
+                },
+            })
+            return response
+
+        messages.success(request, msg_exito)
+        return redirect(reverse('dashboard_empresa') + '#ofertas')
 
     return redirect(reverse('dashboard_empresa') + '#ofertas')
 
@@ -288,7 +208,7 @@ def editar_proyecto(request, proyecto_id):
             services.actualizar_datos_basicos_proyecto(
                 proyecto, request.POST.get('titulo'), request.POST.get('prioridad'),
             )
-        except services.ErrorEdicionProyecto as exc:
+        except services.ErrorProyectoInvalido as exc:
             messages.error(request, str(exc))
             return redirect('editar_proyecto', proyecto_id=proyecto.id)
         messages.success(request, "Datos básicos del proyecto actualizados.")
@@ -314,7 +234,7 @@ def editar_proyecto(request, proyecto_id):
                     'message': f"Proyecto '{proyecto.titulo}' actualizado exitosamente.",
                 })
             return redirect(f"{reverse('dashboard_empresa')}#ofertas")
-        except services.ErrorEdicionProyecto as exc:
+        except services.ErrorProyectoInvalido as exc:
             messages.error(request, str(exc))
             return redirect('editar_proyecto', proyecto_id=proyecto.id)
         except ValidationError as ve:

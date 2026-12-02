@@ -8,7 +8,7 @@ from django.db import close_old_connections, connection, connections, transactio
 
 from postulaciones.models import Postulacion
 from proyectos.models import CategoriaSolucion, Proyecto
-from proyectos.services import ErrorEdicionProyecto, actualizar_proyecto
+from proyectos.services import ErrorProyectoInvalido, actualizar_proyecto
 
 pytestmark = [
     pytest.mark.django_db(transaction=True),
@@ -27,7 +27,7 @@ def _reducir_vacantes(proyecto_id, vacantes):
         }
         try:
             actualizar_proyecto(proyecto, datos, CategoriaSolucion.objects.all())
-        except ErrorEdicionProyecto as exc:
+        except ErrorProyectoInvalido as exc:
             return str(exc)
         return None
     finally:

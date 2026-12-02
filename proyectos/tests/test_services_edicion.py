@@ -11,7 +11,7 @@ from postulaciones.models import Postulacion
 from proyectos.models import CategoriaSolucion, Proyecto
 from proyectos.policies import estado_admite_edicion
 from proyectos.services import (
-    ErrorEdicionProyecto,
+    ErrorProyectoInvalido,
     actualizar_datos_basicos_proyecto,
     actualizar_proyecto,
     categorias_para_edicion,
@@ -98,7 +98,7 @@ class TestActualizarDatosBasicos:
         (None, 'alta'), ('', 'alta'), ('x' * 201, 'alta'), ('ok', 'urgentisima'), ('ok', None),
     ])
     def test_rechaza_entradas_invalidas_sin_guardar(self, proyecto, titulo, prioridad):
-        with pytest.raises(ErrorEdicionProyecto, match='Título o prioridad inválidos'):
+        with pytest.raises(ErrorProyectoInvalido, match='Título o prioridad inválidos'):
             actualizar_datos_basicos_proyecto(proyecto, titulo, prioridad)
         proyecto.refresh_from_db()
         assert proyecto.titulo == 'Original'
@@ -113,7 +113,7 @@ class TestActualizarProyecto:
     @pytest.mark.parametrize('vacantes', ['0', '-1', 'abc', None])
     def test_vacantes_invalidas(self, proyecto, vacantes):
         datos = _datos(vacantes=vacantes)
-        with pytest.raises(ErrorEdicionProyecto, match='mayor o igual a 1'):
+        with pytest.raises(ErrorProyectoInvalido, match='mayor o igual a 1'):
             actualizar_proyecto(proyecto, datos, _categorias(proyecto))
 
     def test_vacantes_por_debajo_de_lo_comprometido(
@@ -127,7 +127,7 @@ class TestActualizarProyecto:
             proyecto=proyecto, desarrollador=desarrollador, empresa=empresa_user, estado='activa',
         )
         Postulacion.objects.create(proyecto=proyecto, desarrollador=otro, estado='en_negociacion')
-        with pytest.raises(ErrorEdicionProyecto) as exc:
+        with pytest.raises(ErrorProyectoInvalido) as exc:
             actualizar_proyecto(proyecto, _datos(vacantes='1'), _categorias(proyecto))
         assert str(exc.value) == (
             "No puedes reducir las vacantes a 1 porque ya hay 2 vacante(s) comprometida(s) "
@@ -147,7 +147,7 @@ class TestActualizarProyecto:
     def test_fecha_limite_hoy_se_acepta_y_ayer_no(self, proyecto):
         hoy = timezone.now().date()
         actualizar_proyecto(proyecto, _datos(fecha_limite=hoy.isoformat()), _categorias(proyecto))
-        with pytest.raises(ErrorEdicionProyecto, match='anterior a la fecha actual'):
+        with pytest.raises(ErrorProyectoInvalido, match='anterior a la fecha actual'):
             actualizar_proyecto(
                 proyecto, _datos(fecha_limite=(hoy - timedelta(days=1)).isoformat()), _categorias(proyecto),
             )
@@ -157,7 +157,7 @@ class TestActualizarProyecto:
         ('fecha_cumplimiento', 'Formato de fecha de cumplimiento inválido.'),
     ])
     def test_formato_de_fecha_invalido(self, proyecto, campo, mensaje):
-        with pytest.raises(ErrorEdicionProyecto) as exc:
+        with pytest.raises(ErrorProyectoInvalido) as exc:
             actualizar_proyecto(proyecto, _datos(**{campo: '2030/12/31'}), _categorias(proyecto))
         assert str(exc.value) == mensaje
 
@@ -173,7 +173,7 @@ class TestActualizarProyecto:
         assert proyecto.fecha_cumplimiento is None
 
     def test_tipo_solucion_invalido(self, proyecto):
-        with pytest.raises(ErrorEdicionProyecto, match='tipo de solución seleccionado no es válido'):
+        with pytest.raises(ErrorProyectoInvalido, match='tipo de solución seleccionado no es válido'):
             actualizar_proyecto(proyecto, _datos(tipo_solucion='nada'), _categorias(proyecto))
 
     def test_categoria_dinamica_sincroniza_tipo_solucion(self, proyecto):
