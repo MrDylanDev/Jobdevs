@@ -2328,3 +2328,141 @@ class TestEmpresaOfertasHtmx:
         assert resp_reabrir.status_code == 302
 
 
+
+
+class TestEditarProyectoCaracterizacion:
+    """Fija ramas de editar_proyecto que no cubrían los tests previos."""
+
+    def _proyecto(self, empresa, **extra):
+        return Proyecto.objects.create(
+            empresa=empresa, titulo='Editable', descripcion='E',
+            tipo_solucion='sitio_web', estado='publicado', vacantes=2, **extra,
+        )
+
+    @staticmethod
+    def _payload(proyecto, **override):
+        base = {
+            'titulo': 'Nuevo titulo', 'descripcion': 'Nueva desc',
+            'tipo_solucion': proyecto.tipo_solucion, 'prioridad': 'media',
+            'modalidad': 'remoto', 'vacantes': '2',
+        }
+        base.update(override)
+        return base
+
+    def _post(self, client, proyecto, json_=False, **override):
+        extra = {'HTTP_ACCEPT': 'application/json'} if json_ else {}
+        return client.post(
+            reverse('editar_proyecto', args=[proyecto.id]),
+            self._payload(proyecto, **override), **extra,
+        )
+
+    def test_fecha_limite_en_el_pasado_se_rechaza_con_redirect_y_sin_guardar(
+        self, auth_client, empresa_user,
+    ):
+        proyecto = self._proyecto(empresa_user)
+        ayer = (timezone.now().date() - timedelta(days=1)).isoformat()
+        response = self._post(auth_client, proyecto, json_=True, fecha_limite=ayer)
+        # Los errores previos al modelo redirigen incluso cuando el cliente pide JSON.
+        assert response.status_code == 302
+        proyecto.refresh_from_db()
+        assert proyecto.titulo == 'Editable'
+
+    @pytest.mark.parametrize('campo', ['fecha_limite', 'fecha_cumplimiento'])
+    def test_formato_de_fecha_invalido_no_guarda(self, auth_client, empresa_user, campo):
+        proyecto = self._proyecto(empresa_user)
+        response = self._post(auth_client, proyecto, **{campo: '31/12/2030'})
+        assert response.status_code == 302
+        proyecto.refresh_from_db()
+        assert proyecto.titulo == 'Editable'
+
+    def test_fecha_cumplimiento_en_el_pasado_no_guarda(self, auth_client, empresa_user):
+        proyecto = self._proyecto(empresa_user)
+        ayer = (timezone.localdate() - timedelta(days=1)).isoformat()
+        response = self._post(auth_client, proyecto, fecha_cumplimiento=ayer)
+        assert response.status_code == 302
+        proyecto.refresh_from_db()
+        assert proyecto.titulo == 'Editable' and proyecto.fecha_cumplimiento is None
+
+    def test_fecha_cumplimiento_vacia_la_borra_cuando_se_envia(self, auth_client, empresa_user):
+        proyecto = self._proyecto(empresa_user)
+        proyecto.fecha_cumplimiento = timezone.localdate() + timedelta(days=10)
+        proyecto.save()
+        self._post(auth_client, proyecto, fecha_cumplimiento='')
+        proyecto.refresh_from_db()
+        assert proyecto.fecha_cumplimiento is None
+
+    def test_tipo_solucion_invalido_no_guarda(self, auth_client, empresa_user):
+        proyecto = self._proyecto(empresa_user)
+        response = self._post(auth_client, proyecto, tipo_solucion='inexistente')
+        assert response.status_code == 302
+        proyecto.refresh_from_db()
+        assert proyecto.titulo == 'Editable' and proyecto.tipo_solucion == 'sitio_web'
+
+    def test_modalidad_invalida_cae_a_remoto_y_remoto_borra_ciudad(self, auth_client, empresa_user):
+        proyecto = self._proyecto(empresa_user, modalidad='presencial', ciudad='Cali')
+        self._post(auth_client, proyecto, modalidad='marciana', ciudad='Cali')
+        proyecto.refresh_from_db()
+        assert proyecto.modalidad == 'remoto' and proyecto.ciudad == ''
+
+    def test_presencial_sin_ciudad_responde_400_json_y_redirect_html(self, auth_client, empresa_user):
+        proyecto = self._proyecto(empresa_user)
+        res_json = self._post(auth_client, proyecto, json_=True, modalidad='presencial', ciudad='  ')
+        assert res_json.status_code == 400
+        body = res_json.json()
+        assert body['status'] == 'error'
+        assert body['message'].startswith('Error de validación: ')
+        assert 'ciudad es obligatoria' in body['message']
+        res_html = self._post(auth_client, proyecto, modalidad='presencial', ciudad='')
+        assert res_html.status_code == 302
+        proyecto.refresh_from_db()
+        assert proyecto.titulo == 'Editable'
+
+    def test_edicion_valida_responde_json_ok(self, auth_client, empresa_user):
+        proyecto = self._proyecto(empresa_user)
+        response = self._post(auth_client, proyecto, json_=True)
+        assert response.status_code == 200
+        assert response.json() == {
+            'status': 'ok', 'message': "Proyecto 'Nuevo titulo' actualizado exitosamente.",
+        }
+
+    def test_edicion_basica_responde_json_ok_y_conserva_el_resto(self, auth_client, empresa_user):
+        from contrataciones.models import Contratacion
+
+        proyecto = self._proyecto(empresa_user)
+        dev = User.objects.create_user(
+            username='dev_basica', email='dev_basica@test.jobdevs', nombre='Dev',
+            rol='desarrollador', estado='activo', password='TestPass123!',
+        )
+        Contratacion.objects.create(
+            proyecto=proyecto, desarrollador=dev, empresa=empresa_user, estado='activa',
+        )
+        response = auth_client.post(
+            reverse('editar_proyecto', args=[proyecto.id]),
+            {'titulo': 'Solo titulo', 'prioridad': 'alta', 'descripcion': 'NO'},
+            HTTP_ACCEPT='application/json',
+        )
+        assert response.status_code == 200
+        assert response.json()['message'] == 'Datos básicos del proyecto actualizados.'
+        proyecto.refresh_from_db()
+        assert (proyecto.titulo, proyecto.prioridad, proyecto.descripcion) == (
+            'Solo titulo', 'alta', 'E')
+
+    @pytest.mark.parametrize('titulo', ['', '   ', 'x' * 201])
+    def test_edicion_basica_rechaza_titulo_vacio_o_largo(self, auth_client, empresa_user, titulo):
+        from contrataciones.models import Contratacion
+
+        proyecto = self._proyecto(empresa_user)
+        dev = User.objects.create_user(
+            username='dev_basica2', email='dev_basica2@test.jobdevs', nombre='Dev',
+            rol='desarrollador', estado='activo', password='TestPass123!',
+        )
+        Contratacion.objects.create(
+            proyecto=proyecto, desarrollador=dev, empresa=empresa_user, estado='activa',
+        )
+        response = auth_client.post(
+            reverse('editar_proyecto', args=[proyecto.id]),
+            {'titulo': titulo, 'prioridad': 'alta'},
+        )
+        assert response.status_code == 302
+        proyecto.refresh_from_db()
+        assert proyecto.titulo == 'Editable'

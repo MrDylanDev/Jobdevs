@@ -12,6 +12,7 @@ llamada al servicio y traducción de la excepción en un mensaje + redirect.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from datetime import datetime, timedelta
 from decimal import ROUND_HALF_UP, Decimal
 from fractions import Fraction
@@ -19,7 +20,7 @@ from typing import Any
 
 from django.core.exceptions import PermissionDenied, ValidationError
 from django.db import transaction
-from django.db.models import Avg, Count, QuerySet, Sum
+from django.db.models import Avg, Count, Q, QuerySet, Sum
 from django.utils import timezone
 
 from contrataciones.models import Contratacion
@@ -27,6 +28,7 @@ from logs.services import registrar_auditoria
 from usuarios.models import PerfilDesarrollador, PerfilEmpresa, Usuario
 
 from .models import (
+    CategoriaSolucion,
     ConfiguracionReputacion,
     Proyecto,
     RegularizacionCierreProyecto,
@@ -749,3 +751,116 @@ def crear_hito_proyecto(
             )
 
     return hito
+
+
+class ErrorEdicionProyecto(Exception):
+    """Domain error raised when project edit input is rejected before reaching the model."""
+
+
+def permite_edicion_tecnica(proyecto: Proyecto) -> bool:
+    """Las condiciones técnicas solo se editan en un proyecto publicado sin compromisos."""
+    return (
+        proyecto.estado == 'publicado'
+        and not Contratacion.objects.filter(proyecto=proyecto).exists()
+        and not proyecto.postulaciones.filter(estado='en_negociacion').exists()
+    )
+
+
+def categorias_para_edicion(proyecto: Proyecto) -> QuerySet[CategoriaSolucion]:
+    """Categorías activas; conserva visible la actual aunque haya sido desactivada."""
+    if proyecto.categoria_id:
+        return CategoriaSolucion.objects.filter(Q(activo=True) | Q(pk=proyecto.categoria_id))
+    return CategoriaSolucion.objects.filter(activo=True)
+
+
+def actualizar_datos_basicos_proyecto(proyecto: Proyecto, titulo: str | None, prioridad: str | None) -> None:
+    """Edita solo título y prioridad (proyecto con compromisos vigentes)."""
+    titulo = (titulo or '').strip()
+    if not titulo or len(titulo) > 200 or prioridad not in dict(Proyecto.PRIORIDAD):
+        raise ErrorEdicionProyecto("Título o prioridad inválidos.")
+    proyecto.titulo = titulo
+    proyecto.prioridad = prioridad
+    proyecto.save(update_fields=['titulo', 'prioridad'])
+
+
+def _validar_fecha_no_pasada(valor: str, hoy, msg_pasado: str, msg_formato: str) -> None:
+    try:
+        fecha = datetime.strptime(valor, '%Y-%m-%d').date()
+    except ValueError:
+        raise ErrorEdicionProyecto(msg_formato) from None
+    if fecha < hoy:
+        raise ErrorEdicionProyecto(msg_pasado)
+
+
+def actualizar_proyecto(
+    proyecto: Proyecto,
+    datos: Mapping[str, Any],
+    categorias_solucion: QuerySet[CategoriaSolucion],
+) -> Proyecto:
+    """Valida y guarda la edición completa de un proyecto publicado sin compromisos.
+
+    Lanza `ErrorEdicionProyecto` ante entradas rechazadas antes del modelo y deja
+    propagar el `ValidationError` de `full_clean()`.
+    """
+    try:
+        vacantes = int(datos.get('vacantes', 1))
+    except (ValueError, TypeError):
+        vacantes = 0
+    if vacantes < 1:
+        raise ErrorEdicionProyecto("Las vacantes deben ser un número mayor o igual a 1.")
+
+    contratos_activos = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
+    negociaciones_activas = proyecto.postulaciones.filter(estado='en_negociacion').count()
+    comprometidas = contratos_activos + negociaciones_activas
+    if vacantes < comprometidas:
+        raise ErrorEdicionProyecto(
+            f"No puedes reducir las vacantes a {vacantes} porque ya hay {comprometidas} "
+            f"vacante(s) comprometida(s) ({contratos_activos} contratos activos y "
+            f"{negociaciones_activas} en negociación)."
+        )
+
+    fecha_limite = datos.get('fecha_limite') or None
+    if fecha_limite:
+        _validar_fecha_no_pasada(
+            fecha_limite, timezone.now().date(),
+            "La fecha límite no puede ser anterior a la fecha actual.",
+            "Formato de fecha límite inválido.",
+        )
+
+    fecha_cumplimiento = (
+        datos.get('fecha_cumplimiento') or None
+        if 'fecha_cumplimiento' in datos
+        else proyecto.fecha_cumplimiento
+    )
+    if 'fecha_cumplimiento' in datos and fecha_cumplimiento:
+        _validar_fecha_no_pasada(
+            fecha_cumplimiento, timezone.localdate(),
+            "La fecha de cumplimiento no puede estar en el pasado.",
+            "Formato de fecha de cumplimiento inválido.",
+        )
+
+    proyecto.titulo = datos.get('titulo')
+    proyecto.descripcion = datos.get('descripcion')
+    tipo_solucion = datos.get('tipo_solucion')
+    categoria = categorias_solucion.filter(slug=tipo_solucion).first()
+    if categoria is None and tipo_solucion not in dict(Proyecto.TIPO_SOLUCION):
+        raise ErrorEdicionProyecto("Error: el tipo de solución seleccionado no es válido.")
+    proyecto.categoria = categoria
+    proyecto.tipo_solucion = categoria.slug if categoria else tipo_solucion
+    proyecto.prioridad = datos.get('prioridad', 'media')
+    modalidad = datos.get('modalidad', 'remoto')
+    if modalidad not in dict(Proyecto.MODALIDAD):
+        modalidad = 'remoto'
+    ciudad = (datos.get('ciudad') or '').strip()
+    if modalidad == 'remoto':
+        ciudad = ''
+    proyecto.modalidad = modalidad
+    proyecto.ciudad = ciudad
+    proyecto.vacantes = vacantes
+    proyecto.fecha_limite = fecha_limite
+    proyecto.fecha_cumplimiento = fecha_cumplimiento
+    # tipo_solucion se excluye porque admite slugs dinámicos de CategoriaSolucion
+    # (ya validado contra TIPO_SOLUCION arriba cuando no hay categoría).
+    proyecto.full_clean(exclude=['tipo_solucion'])
+    proyecto.save()
+    return proyecto
