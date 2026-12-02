@@ -15,7 +15,7 @@ GOLDEN_DIR = Path(__file__).parent / 'golden'
 # Claves del contexto cuyo valor es un pk (o lista de pks) y a qué tipo de objeto apuntan.
 _CLAVES_ID = {
     'proyecto_id': 'proyecto', 'empresa_id': 'usuario', 'desarrollador_id': 'usuario',
-    'admin_id': 'usuario', 'favoritos_ids': 'proyecto', 'usuario_id': 'usuario',
+    'admin_id': 'usuario', 'admin_ids': 'usuario', 'favoritos_ids': 'proyecto', 'usuario_id': 'usuario',
 }
 
 
@@ -82,6 +82,11 @@ def normalizar(valor, etiquetas, clave=None):
             return [etiquetas.id(tipo, v) for v in valor]
         if isinstance(valor, int):
             return etiquetas.id(tipo, valor)
+    if clave == 'ids' and isinstance(valor, str):
+        return f'<{len(valor.split(",")) if valor else 0} pks>'
+    if (clave == 'id' or (clave or '').endswith('_id')) and isinstance(valor, int) and not isinstance(valor, bool):
+        # pk crudo sin etiqueta: PostgreSQL no reinicia las secuencias entre tests.
+        return '<pk>'
     if valor is None or isinstance(valor, (bool, int, str)):
         return valor
     if isinstance(valor, float):
@@ -129,4 +134,11 @@ def comparar_con_golden(nombre, normalizado):
         return
     assert ruta.exists(), f'Falta el golden {ruta}; generalo con UPDATE_GOLDEN=1'
     esperado = json.loads(ruta.read_text())
-    assert json.loads(texto) == esperado
+    obtenido = json.loads(texto)
+    distintas = sorted(k for k in set(esperado) | set(obtenido) if esperado.get(k) != obtenido.get(k))
+    detalle = '\n'.join(
+        f'{k}:\n  esperado={json.dumps(esperado.get(k), ensure_ascii=False)[:300]}'
+        f'\n  obtenido={json.dumps(obtenido.get(k), ensure_ascii=False)[:300]}'
+        for k in distintas
+    )
+    assert not distintas, f'Claves distintas del golden {nombre}:\n{detalle}'

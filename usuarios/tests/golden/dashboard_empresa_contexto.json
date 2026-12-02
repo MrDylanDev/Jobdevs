@@ -7,10 +7,10 @@
    "archivo_url": "",
    "desarrollador_nombre": "Dev Test",
    "descripcion": "Avance pendiente",
-   "entregable_id": 2,
+   "entregable_id": "<pk>",
    "entregable_titulo": "Hito 2",
    "fecha_hora": "<datetime>",
-   "id": 1,
+   "id": "<pk>",
    "proyecto_id": "P desarrollo",
    "proyecto_titulo": "P desarrollo"
   }
@@ -67,7 +67,7 @@
     "descripcion": "Avance pendiente",
     "entregable_titulo": "Hito 2",
     "fecha_hora": "<datetime>",
-    "id": 1
+    "id": "<pk>"
    },
    "cumplimiento_vencido": false,
    "desarrolladores": "Dev Test",
@@ -75,24 +75,24 @@
    "fecha_fin": "2099-01-01",
    "hitos_completados": 1,
    "hitos_totales": 2,
-   "ids": "3",
+   "ids": "<1 pks>",
    "lista_hitos": [
     {
      "descripcion": null,
      "estado": "completado",
-     "id": 1,
+     "id": "<pk>",
      "titulo": "Hito 1"
     },
     {
      "descripcion": null,
      "estado": "pendiente",
-     "id": 2,
+     "id": "<pk>",
      "titulo": "Hito 2"
     }
    ],
    "num_desarrolladores": 1,
    "permite_edicion_basica": true,
-   "primer_dev_id": 3,
+   "primer_dev_id": "<pk>",
    "proyecto_id": "P desarrollo",
    "titulo": "P desarrollo",
    "ultimo_avance": null,
@@ -251,13 +251,13 @@
    {
     "descripcion": null,
     "estado": "completado",
-    "id": 1,
+    "id": "<pk>",
     "titulo": "Hito 1"
    },
    {
     "descripcion": null,
     "estado": "pendiente",
-    "id": 2,
+    "id": "<pk>",
     "titulo": "Hito 2"
    }
   ],
@@ -282,13 +282,13 @@
     {
      "descripcion": null,
      "estado": "completado",
-     "id": 1,
+     "id": "<pk>",
      "titulo": "Hito 1"
     },
     {
      "descripcion": null,
      "estado": "pendiente",
-     "id": 2,
+     "id": "<pk>",
      "titulo": "Hito 2"
     }
    ],

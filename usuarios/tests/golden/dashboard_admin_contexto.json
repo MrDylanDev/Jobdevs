@@ -1,0 +1,165 @@
+{
+ "__plantilla__": "administrador/Administrador.html",
+ "admin_id": "admin_test",
+ "admin_ids": [
+  "system_admin",
+  "admin_test"
+ ],
+ "desarrolladores_activos": 2,
+ "empresas_activas": 1,
+ "fecha_desde": "",
+ "fecha_hasta": "",
+ "logs_auditoria": [
+  [
+   "dev_test",
+   "Accion B",
+   "tabla_b",
+   "<datetime>"
+  ],
+  [
+   "empresa_test",
+   "Accion A",
+   "tabla_a",
+   "<datetime>"
+  ]
+ ],
+ "notificaciones": [],
+ "notificaciones_pendientes_count": 0,
+ "post_pen": 1,
+ "promedio_global": 3.5,
+ "ranking_bajo": [
+  [
+   "Dev Bajo",
+   0,
+   2.0,
+   "adm_dev2",
+   {
+    "cantidad": 1,
+    "minimo_confianza": 5,
+    "promedio_global": "3.5",
+    "promedio_global_exacto": "7/2",
+    "promedio_simple": "2",
+    "promedio_simple_exacto": "2",
+    "referencia_inicial": false,
+    "reputacion": "3.25"
+   }
+  ]
+ ],
+ "ranking_empresas": [
+  [
+   "Empresa Test",
+   "",
+   5.0,
+   1,
+   "empresa_test",
+   {
+    "cantidad": 1,
+    "minimo_confianza": 5,
+    "promedio_global": "3.5",
+    "promedio_global_exacto": "7/2",
+    "promedio_simple": "5",
+    "promedio_simple_exacto": "5",
+    "referencia_inicial": false,
+    "reputacion": "3.75"
+   }
+  ]
+ ],
+ "ranking_empresas_bajo": [
+  [
+   "Empresa Baja",
+   "",
+   2.0,
+   1,
+   "adm_emp2",
+   {
+    "cantidad": 1,
+    "minimo_confianza": 5,
+    "promedio_global": "3.5",
+    "promedio_global_exacto": "7/2",
+    "promedio_simple": "2",
+    "promedio_simple_exacto": "2",
+    "referencia_inicial": false,
+    "reputacion": "3.25"
+   }
+  ]
+ ],
+ "ranking_talento": [
+  [
+   "Dev Test",
+   0,
+   5.0,
+   "dev_test",
+   {
+    "cantidad": 1,
+    "minimo_confianza": 5,
+    "promedio_global": "3.5",
+    "promedio_global_exacto": "7/2",
+    "promedio_simple": "5",
+    "promedio_simple_exacto": "5",
+    "referencia_inicial": false,
+    "reputacion": "3.75"
+   }
+  ]
+ ],
+ "resenas_auditoria": [
+  [
+   "Dev Test",
+   "Empresa Baja",
+   2,
+   "Poco clara",
+   "desarrollador"
+  ],
+  [
+   "Dev Test",
+   "Empresa Test",
+   5,
+   "Buena empresa",
+   "desarrollador"
+  ],
+  [
+   "Empresa Test",
+   "Dev Bajo",
+   2,
+   "Mejorable bastante",
+   "empresa"
+  ],
+  [
+   "Empresa Test",
+   "Dev Test",
+   5,
+   "Excelente trabajo",
+   "empresa"
+  ]
+ ],
+ "salud_global": [
+  3.5,
+  1
+ ],
+ "tendencia_mensual_json": {
+  "meses": 6,
+  "proyectos": 5,
+  "usuarios": 6
+ },
+ "total_devs": 2,
+ "total_empresas": 2,
+ "total_usuarios": 6,
+ "user_estado": "",
+ "user_q": "",
+ "user_rol": "",
+ "usuarios_activos": 5,
+ "usuarios_inactivos": 0,
+ "usuarios_suspendidos": 1,
+ "usuarios_todos": {
+  "__page__": 1,
+  "items": [
+   "<Usuario:adm_emp2>",
+   "<Usuario:adm_dev2>",
+   "<Usuario:dev_test>",
+   "<Usuario:empresa_test>",
+   "<Usuario:admin_test>",
+   "<Usuario:system_admin>"
+  ],
+  "paginas": 1,
+  "total": 6
+ }
+}
