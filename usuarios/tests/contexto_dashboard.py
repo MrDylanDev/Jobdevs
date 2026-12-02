@@ -15,7 +15,7 @@ GOLDEN_DIR = Path(__file__).parent / 'golden'
 # Claves del contexto cuyo valor es un pk (o lista de pks) y a qué tipo de objeto apuntan.
 _CLAVES_ID = {
     'proyecto_id': 'proyecto', 'empresa_id': 'usuario', 'desarrollador_id': 'usuario',
-    'admin_id': 'usuario', 'favoritos_ids': 'proyecto', 'usuario_id': 'usuario',
+    'admin_id': 'usuario', 'admin_ids': 'usuario', 'favoritos_ids': 'proyecto', 'usuario_id': 'usuario',
 }
 
 
