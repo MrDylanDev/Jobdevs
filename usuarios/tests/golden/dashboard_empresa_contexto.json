@@ -1,0 +1,340 @@
+{
+ "__plantilla__": "empresa/empresa.html",
+ "admin_id": "admin",
+ "avances_pendientes_revision": [
+  {
+   "archivo_adjunto": null,
+   "archivo_url": "",
+   "desarrollador_nombre": "Dev Test",
+   "descripcion": "Avance pendiente",
+   "entregable_id": 2,
+   "entregable_titulo": "Hito 2",
+   "fecha_hora": "<datetime>",
+   "id": 1,
+   "proyecto_id": "P desarrollo",
+   "proyecto_titulo": "P desarrollo"
+  }
+ ],
+ "breakdown_stack": [
+  {
+   "color": "#00c853",
+   "dash_length": 238.8,
+   "dash_offset": -0.0,
+   "es_cantidad_proyectos": false,
+   "label": "Sitio Web",
+   "porcentaje": 100,
+   "total": 2500.0
+  }
+ ],
+ "cancelaciones_pendientes_count": 0,
+ "categorias_solucion": [
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>",
+  "<CategoriaSolucion:sin etiqueta>"
+ ],
+ "colaboradores_activos": [
+  "<Contratacion:P desarrollo>"
+ ],
+ "conteo_estrellas": {
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "5": 1
+ },
+ "contratos_cancelables": [
+  "<Contratacion:P desarrollo>"
+ ],
+ "contratos_pendientes_firma_count": 1,
+ "disputas_activas": [],
+ "disputas_activas_count": 0,
+ "disputas_filtradas": [],
+ "disputas_por_estado": {
+  "abierta": 0,
+  "cancelada": 0,
+  "en_mediacion": 0,
+  "resuelta": 0
+ },
+ "disputas_resueltas": [],
+ "en_desarrollo_v": [
+  {
+   "avance_pendiente": {
+    "archivo_adjunto": null,
+    "archivo_url": "",
+    "desarrollador_nombre": "Dev Test",
+    "descripcion": "Avance pendiente",
+    "entregable_titulo": "Hito 2",
+    "fecha_hora": "<datetime>",
+    "id": 1
+   },
+   "cumplimiento_vencido": false,
+   "desarrolladores": "Dev Test",
+   "estado": "en_desarrollo",
+   "fecha_fin": "2099-01-01",
+   "hitos_completados": 1,
+   "hitos_totales": 2,
+   "ids": "3",
+   "lista_hitos": [
+    {
+     "descripcion": null,
+     "estado": "completado",
+     "id": 1,
+     "titulo": "Hito 1"
+    },
+    {
+     "descripcion": null,
+     "estado": "pendiente",
+     "id": 2,
+     "titulo": "Hito 2"
+    }
+   ],
+   "num_desarrolladores": 1,
+   "permite_edicion_basica": true,
+   "primer_dev_id": 3,
+   "proyecto_id": "P desarrollo",
+   "titulo": "P desarrollo",
+   "ultimo_avance": null,
+   "vacantes_disponibles": 1,
+   "vacantes_totales": 3
+  }
+ ],
+ "es_cuenta_nueva": false,
+ "fecha_minima_reapertura": "<relativo a hoy>",
+ "filtro_estado_actual": "",
+ "fondos_en_custodia": "1000.00",
+ "fondos_liberados": "1000",
+ "ha_contratado": true,
+ "ha_publicado": true,
+ "historial": [
+  {
+   "__modelo__": "<Proyecto:P finalizado>",
+   "num_desarrolladores": 1
+  }
+ ],
+ "historial_estado_actual": "",
+ "historial_inactivos": [
+  {
+   "__modelo__": "<Proyecto:P disputa>",
+   "hitos_completados": 0,
+   "hitos_totales": 0,
+   "num_desarrolladores": 0,
+   "tiene_pendientes_calificar": false
+  },
+  {
+   "__modelo__": "<Proyecto:P inactivo>",
+   "hitos_completados": 0,
+   "hitos_totales": 0,
+   "num_desarrolladores": 0,
+   "tiene_pendientes_calificar": false
+  },
+  {
+   "__modelo__": "<Proyecto:P rechazado>",
+   "hitos_completados": 0,
+   "hitos_totales": 0,
+   "num_desarrolladores": 0,
+   "tiene_pendientes_calificar": false
+  },
+  {
+   "__modelo__": "<Proyecto:P finalizado>",
+   "hitos_completados": 0,
+   "hitos_totales": 0,
+   "num_desarrolladores": 1,
+   "tiene_pendientes_calificar": true
+  }
+ ],
+ "historial_inactivos_count": 4,
+ "historial_por_estado": {
+  "en_disputa": 1,
+  "finalizado": 1,
+  "inactivo": 1,
+  "rechazado": 1
+ },
+ "inicio_activity_json": "{\"serie_stub\": true}",
+ "ledger_stub": true,
+ "mensajes_no_leidos": 1,
+ "mis_contratos_digitales": [
+  "<ContratoDigital:P publicado>",
+  "<ContratoDigital:P desarrollo>"
+ ],
+ "mis_ofertas": [
+  {
+   "__modelo__": "<Proyecto:P reabrible>",
+   "cierra_pronto": false,
+   "num_candidatos": 0,
+   "num_contratos": 1,
+   "num_contratos_activos": 0,
+   "num_contratos_cancelados": 1,
+   "num_negociaciones": 0,
+   "num_pendientes": 0,
+   "puede_reabrir": true
+  },
+  {
+   "__modelo__": "<Proyecto:P cierra pronto>",
+   "cierra_pronto": true,
+   "num_candidatos": 0,
+   "num_contratos": 0,
+   "num_contratos_activos": 0,
+   "num_contratos_cancelados": 0,
+   "num_negociaciones": 0,
+   "num_pendientes": 0,
+   "puede_reabrir": false
+  },
+  {
+   "__modelo__": "<Proyecto:P publicado>",
+   "cierra_pronto": false,
+   "num_candidatos": 1,
+   "num_contratos": 0,
+   "num_contratos_activos": 0,
+   "num_contratos_cancelados": 0,
+   "num_negociaciones": 0,
+   "num_pendientes": 1,
+   "puede_reabrir": false
+  }
+ ],
+ "moneda_principal": "COP",
+ "notificaciones": [],
+ "notificaciones_pendientes_count": 0,
+ "onboarding_completados": 2,
+ "onboarding_porcentaje": 50,
+ "pasos_onboarding": [
+  {
+   "clave": "perfil",
+   "completado": false,
+   "descripcion": "Añade el logo y una descripción que genere confianza en el talento.",
+   "en_revision": false,
+   "titulo": "Completa el perfil de tu empresa"
+  },
+  {
+   "clave": "verificacion",
+   "completado": false,
+   "descripcion": "Obtén el sello de empresa verificada y publica con mayor respaldo.",
+   "en_revision": false,
+   "titulo": "Verifica tu NIT"
+  },
+  {
+   "clave": "publicar",
+   "completado": true,
+   "descripcion": "Describe tu proyecto y encuentra el talento que necesitas.",
+   "en_revision": false,
+   "titulo": "Publica tu primera convocatoria"
+  },
+  {
+   "clave": "contratar",
+   "completado": true,
+   "descripcion": "Inicia un contrato activo con un desarrollador de la plataforma.",
+   "en_revision": false,
+   "titulo": "Contrata tu primer talento"
+  }
+ ],
+ "perfil": "<PerfilEmpresa:sin etiqueta>",
+ "porcentaje_estrellas": {
+  "1": 0,
+  "2": 0,
+  "3": 0,
+  "4": 0,
+  "5": 100
+ },
+ "porcentaje_fondos_liberados": 50,
+ "postulaciones_pendientes": [
+  "<Postulacion:P publicado>"
+ ],
+ "presupuesto_total_comprometido": "2000.00",
+ "promedio_empresa": 5.0,
+ "proxima_entrega_info": {
+  "dias_restantes": "<relativo a hoy>",
+  "es_primero": true,
+  "fecha": "2099-01-01",
+  "hito_activo_titulo": "Hito 2",
+  "hitos": [
+   {
+    "descripcion": null,
+    "estado": "completado",
+    "id": 1,
+    "titulo": "Hito 1"
+   },
+   {
+    "descripcion": null,
+    "estado": "pendiente",
+    "id": 2,
+    "titulo": "Hito 2"
+   }
+  ],
+  "hitos_completados": 1,
+  "hitos_totales": 2,
+  "porcentaje": 50,
+  "proyecto_id": "P desarrollo",
+  "titulo": "P desarrollo",
+  "vencido": false
+ },
+ "proyectos_activos": 1,
+ "proyectos_disputables": [
+  "<Proyecto:P desarrollo>"
+ ],
+ "proyectos_roadmap": [
+  {
+   "dias_restantes": "<relativo a hoy>",
+   "es_primero": true,
+   "fecha": "2099-01-01",
+   "hito_activo_titulo": "Hito 2",
+   "hitos": [
+    {
+     "descripcion": null,
+     "estado": "completado",
+     "id": 1,
+     "titulo": "Hito 1"
+    },
+    {
+     "descripcion": null,
+     "estado": "pendiente",
+     "id": 2,
+     "titulo": "Hito 2"
+    }
+   ],
+   "hitos_completados": 1,
+   "hitos_totales": 2,
+   "porcentaje": 50,
+   "proyecto_id": "P desarrollo",
+   "titulo": "P desarrollo",
+   "vencido": false
+  }
+ ],
+ "resumen_monedas_secundarias": [],
+ "solicitudes_cancelacion": [],
+ "tiene_datos_reales_stack": true,
+ "tipos_documento": [
+  [
+   "NIT",
+   "NIT"
+  ],
+  [
+   "CC",
+   "Cédula de Ciudadanía"
+  ],
+  [
+   "CE",
+   "Cédula de Extranjería"
+  ]
+ ],
+ "tipos_persona": [
+  [
+   "juridica",
+   "Persona Jurídica (Empresa)"
+  ],
+  [
+   "natural",
+   "Persona Natural / Negocio"
+  ]
+ ],
+ "total_avances_pendientes": 1,
+ "total_contratados": 1,
+ "total_disputas": 0,
+ "total_postulaciones": 1,
+ "total_proyectos": 3,
+ "total_vacantes_ofertas": 11,
+ "total_valoraciones": 1,
+ "valoraciones_recibidas": [
+  "<Valoracion:P finalizado>"
+ ]
+}

@@ -38,6 +38,15 @@ class Etiquetas:
         return self.por_tipo[tipo].get(valor, '<id sin etiqueta>')
 
 
+def _atributos_extra(instancia):
+    """Anotaciones y atributos que la vista añade al objeto (no son campos del modelo)."""
+    campos = {f.attname for f in instancia._meta.concrete_fields}
+    return {
+        k: v for k, v in vars(instancia).items()
+        if not k.startswith('_') and k not in campos
+    }
+
+
 def _etiqueta_modelo(valor, etiquetas):
     """Etiqueta registrada o, en su defecto, el título del proyecto al que pertenece."""
     registrada = etiquetas.por_modelo.get((type(valor).__name__, valor.pk))
@@ -55,9 +64,18 @@ def _etiqueta_modelo(valor, etiquetas):
     return 'sin etiqueta'
 
 
+_CLAVES_RELATIVAS_A_HOY = {'dias_restantes', 'fecha_minima_reapertura'}
+
+
 def normalizar(valor, etiquetas, clave=None):
+    if clave in _CLAVES_RELATIVAS_A_HOY and valor is not None:
+        return '<relativo a hoy>'
     if isinstance(valor, models.Model):
-        return f"<{type(valor).__name__}:{_etiqueta_modelo(valor, etiquetas)}>"
+        base = f"<{type(valor).__name__}:{_etiqueta_modelo(valor, etiquetas)}>"
+        extras = _atributos_extra(valor)
+        if not extras:
+            return base
+        return {'__modelo__': base, **{k: normalizar(v, etiquetas, clave=k) for k, v in sorted(extras.items())}}
     if clave in _CLAVES_ID and not isinstance(valor, (dict, str)) and valor is not None:
         tipo = _CLAVES_ID[clave]
         if isinstance(valor, (list, tuple, set)):
