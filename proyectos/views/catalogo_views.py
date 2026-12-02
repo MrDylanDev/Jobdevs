@@ -72,7 +72,7 @@ def listar_proyectos(request):
             # Excepción de producto: también en desarrollo, pero nunca sin cupo libre.
             Q(estado__in=('publicado', 'en_desarrollo')),
             Q(disponibles_anotadas__gt=0),
-            (Q(fecha_limite__isnull=True) | Q(fecha_limite__gte=timezone.now().date())),
+            (Q(fecha_limite__isnull=True) | Q(fecha_limite__gte=timezone.localdate())),
         )
     )
 

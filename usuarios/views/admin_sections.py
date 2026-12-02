@@ -219,7 +219,7 @@ def _contexto_sec_proyectos(request=None, proy_stats=None, p_ret=None, active_se
         if p.ultimo_avance:
             dias = (timezone.now() - p.ultimo_avance).days
         elif p.contratos_activos:
-            dias = (timezone.now().date() - p.contratos_activos[0].fecha_inicio).days
+            dias = (timezone.localdate() - p.contratos_activos[0].fecha_inicio).days
         alertas_retraso.append((p.titulo, p.empresa.nombre, dev_nombre, dias, p.empresa_id))
 
     categorias_solucion = CategoriaSolucion.objects.annotate(

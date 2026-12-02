@@ -17,7 +17,7 @@ MESES_NOMBRES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 
 
 def build_dev_activity_series(desarrollador: Any, mis_postulaciones: Any) -> tuple[list[dict[str, Any]], int, int]:
     """Build 6-month activity series (milestones, applications, average rating) for a developer."""
-    hoy_grafica = timezone.now().date()
+    hoy_grafica = timezone.localdate()
     ventana_meses = [
         (
             hoy_grafica.year - (1 if (hoy_grafica.month - i - 1) < 0 else 0),
