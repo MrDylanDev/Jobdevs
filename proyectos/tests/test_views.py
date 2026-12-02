@@ -2466,3 +2466,27 @@ class TestEditarProyectoCaracterizacion:
         assert response.status_code == 302
         proyecto.refresh_from_db()
         assert proyecto.titulo == 'Editable'
+
+
+class TestEditarProyectoErrorInesperado:
+    def test_un_error_interno_no_expone_su_detalle(self, client, empresa_user, monkeypatch):
+        from proyectos import services
+
+        proyecto = Proyecto.objects.create(
+            empresa=empresa_user, titulo='Edit Err', descripcion='D',
+            tipo_solucion='sitio_web', estado='publicado',
+        )
+
+        def falla(*args, **kwargs):
+            raise RuntimeError('detalle-interno-secreto')
+
+        monkeypatch.setattr(services, 'actualizar_proyecto', falla)
+        client.force_login(empresa_user)
+        respuesta = client.post(
+            reverse('editar_proyecto', args=[proyecto.id]), {'titulo': 'X'},
+            HTTP_X_REQUESTED_WITH='XMLHttpRequest', HTTP_ACCEPT='application/json',
+        )
+
+        assert respuesta.status_code == 500
+        assert 'detalle-interno-secreto' not in respuesta.content.decode()
+        assert respuesta.json()['message'] == "Ocurrió un error interno al actualizar el proyecto."

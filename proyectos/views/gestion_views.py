@@ -323,8 +323,9 @@ def editar_proyecto(request, proyecto_id):
             if _espera_json(request):
                 return JsonResponse({'status': 'error', 'message': msg}, status=400)
             return redirect('editar_proyecto', proyecto_id=proyecto.id)
-        except Exception as e:
-            msg = f"Error: {e}"
+        except Exception:
+            logger.exception("Error inesperado editando proyecto %s", proyecto.id)
+            msg = "Ocurrió un error interno al actualizar el proyecto."
             messages.error(request, msg)
             if _espera_json(request):
                 return JsonResponse({'status': 'error', 'message': msg}, status=500)
