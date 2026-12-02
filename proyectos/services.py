@@ -809,6 +809,15 @@ def actualizar_proyecto(
     if vacantes < 1:
         raise ErrorEdicionProyecto("Las vacantes deben ser un número mayor o igual a 1.")
 
+    with transaction.atomic():
+        # Mismo lock que iniciar_negociacion_service: sin él, una negociación que se abre
+        # entre el conteo y el guardado dejaría más cupos comprometidos que vacantes.
+        Proyecto.objects.select_for_update().get(pk=proyecto.pk)
+        _validar_vacantes_no_comprometidas(proyecto, vacantes)
+        return _guardar_edicion_proyecto(proyecto, datos, categorias_solucion, vacantes)
+
+
+def _validar_vacantes_no_comprometidas(proyecto: Proyecto, vacantes: int) -> None:
     contratos_activos = Contratacion.objects.filter(proyecto=proyecto, estado='activa').count()
     negociaciones_activas = proyecto.postulaciones.filter(estado='en_negociacion').count()
     comprometidas = contratos_activos + negociaciones_activas
@@ -818,6 +827,14 @@ def actualizar_proyecto(
             f"vacante(s) comprometida(s) ({contratos_activos} contratos activos y "
             f"{negociaciones_activas} en negociación)."
         )
+
+
+def _guardar_edicion_proyecto(
+    proyecto: Proyecto,
+    datos: Mapping[str, Any],
+    categorias_solucion: QuerySet[CategoriaSolucion],
+    vacantes: int,
+) -> Proyecto:
 
     fecha_limite = datos.get('fecha_limite') or None
     if fecha_limite:
