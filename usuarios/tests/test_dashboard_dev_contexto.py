@@ -76,7 +76,10 @@ def contexto_dev(monkeypatch, empresa_user, desarrollador_user, dev_client):
 
 def test_contexto_del_dashboard_desarrollador_coincide_con_el_golden(contexto_dev):
     capturado, etiquetas = contexto_dev
-    normalizado = normalizar(dict(capturado), etiquetas)
+    contexto = dict(capturado)
+    # La vista no ordena `mis_postulaciones`; se fija el orden por pk para comparar.
+    contexto['mis_postulaciones'] = sorted(contexto['mis_postulaciones'], key=lambda p: p.pk)
+    normalizado = normalizar(contexto, etiquetas)
     # La serie depende de la fecha actual: se fija solo su forma.
     normalizado['serie_actividad_json'] = {'puntos': len(json.loads(capturado['serie_actividad_json']))}
     comparar_con_golden('dashboard_desarrollador_contexto', normalizado)
