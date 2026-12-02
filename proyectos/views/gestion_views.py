@@ -5,14 +5,13 @@ from datetime import timedelta
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db.models import Count, Q
 from django.http import HttpResponse, JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_http_methods, require_POST
 
-from postulaciones.models import Postulacion
+from usuarios import selectors_empresa
 
 from .. import services
 from ..models import Proyecto
@@ -82,58 +81,9 @@ def crear_proyecto(request):
 def _render_ofertas_htmx(request, *, toast=None):
     """Renderiza el partial _tab_ofertas.html actualizado para respuestas HTMX."""
     hoy = timezone.localdate()
-    limite_48h = hoy + timedelta(days=2)
-    mis_ofertas = list(
-        Proyecto.objects.filter(empresa=request.user, estado='publicado')
-        .select_related('categoria')
-        .annotate(
-            num_candidatos=Count(
-                'postulaciones',
-                filter=Q(postulaciones__estado__in=['pendiente', 'en_negociacion']),
-                distinct=True,
-            ),
-            num_pendientes=Count(
-                'postulaciones',
-                filter=Q(postulaciones__estado='pendiente'),
-                distinct=True,
-            ),
-            num_contratos=Count('contrataciones', distinct=True),
-            num_contratos_cancelados=Count(
-                'contrataciones',
-                filter=Q(contrataciones__estado='cancelada'),
-                distinct=True,
-            ),
-            num_contratos_activos=Count(
-                'contrataciones',
-                filter=Q(contrataciones__estado='activa'),
-                distinct=True,
-            ),
-            num_negociaciones=Count(
-                'postulaciones',
-                filter=Q(postulaciones__estado='en_negociacion'),
-                distinct=True,
-            ),
-        )
-        .order_by('-fecha_publicacion')
-    )
-    for proyecto in mis_ofertas:
-        proyecto.cierra_pronto = bool(
-            proyecto.fecha_limite and hoy <= proyecto.fecha_limite <= limite_48h
-        )
-        proyecto.puede_reabrir = bool(
-            proyecto.fecha_limite
-            and proyecto.fecha_limite < hoy
-            and proyecto.num_contratos_cancelados
-            and proyecto.vacantes
-            > proyecto.num_contratos_activos + proyecto.num_negociaciones
-        )
-
+    mis_ofertas = selectors_empresa.ofertas_publicadas(request.user, hoy)
     total_vacantes_ofertas = sum(p.vacantes for p in mis_ofertas)
-    total_postulaciones = Postulacion.objects.filter(
-        proyecto__empresa=request.user,
-        estado='pendiente',
-        proyecto__estado__in=['publicado', 'en_desarrollo'],
-    ).count()
+    total_postulaciones = selectors_empresa.postulaciones_pendientes(request.user).count()
 
     response = render(
         request,

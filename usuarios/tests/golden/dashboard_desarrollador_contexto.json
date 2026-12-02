@@ -12,7 +12,12 @@
   "<CategoriaSolucion:sin etiqueta>"
  ],
  "contrataciones_pendientes_calificar": [
-  "<Contratacion:P finalizado>"
+  {
+   "__modelo__": "<Contratacion:P finalizado>",
+   "num_desarrolladores": 1,
+   "valoracion": "<Valoracion:P finalizado>",
+   "ya_califico_empresa": false
+  }
  ],
  "contratos_cancelables_dev": [],
  "contratos_digitales_page": {
@@ -161,7 +166,12 @@
   }
  ],
  "mis_proyectos_finalizados": [
-  "<Contratacion:P finalizado>"
+  {
+   "__modelo__": "<Contratacion:P finalizado>",
+   "num_desarrolladores": 1,
+   "valoracion": "<Valoracion:P finalizado>",
+   "ya_califico_empresa": false
+  }
  ],
  "notificaciones": [],
  "notificaciones_pendientes_count": 0,
@@ -230,14 +240,82 @@
   "<Proyecto:P activo>"
  ],
  "proyectos_explorar": [
-  "<Proyecto:P explorar>",
-  "<Proyecto:P favorito>"
+  {
+   "__modelo__": "<Proyecto:P explorar>",
+   "contratos_activos": 0,
+   "disponibles_anotadas": 3,
+   "empresa_metricas_reputacion": {
+    "cantidad": 0,
+    "minimo_confianza": 5,
+    "promedio_global": "3",
+    "promedio_global_exacto": "3",
+    "promedio_simple": "0",
+    "promedio_simple_exacto": "0",
+    "referencia_inicial": true,
+    "reputacion": "3.00"
+   },
+   "empresa_reputacion": 3.0,
+   "negociaciones_abiertas": 0,
+   "num_postulaciones": 0
+  },
+  {
+   "__modelo__": "<Proyecto:P favorito>",
+   "contratos_activos": 0,
+   "disponibles_anotadas": 3,
+   "empresa_metricas_reputacion": {
+    "cantidad": 0,
+    "minimo_confianza": 5,
+    "promedio_global": "3",
+    "promedio_global_exacto": "3",
+    "promedio_simple": "0",
+    "promedio_simple_exacto": "0",
+    "referencia_inicial": true,
+    "reputacion": "3.00"
+   },
+   "empresa_reputacion": 3.0,
+   "negociaciones_abiertas": 0,
+   "num_postulaciones": 0
+  }
  ],
  "proyectos_explorar_page": {
   "__page__": 1,
   "items": [
-   "<Proyecto:P explorar>",
-   "<Proyecto:P favorito>"
+   {
+    "__modelo__": "<Proyecto:P explorar>",
+    "contratos_activos": 0,
+    "disponibles_anotadas": 3,
+    "empresa_metricas_reputacion": {
+     "cantidad": 0,
+     "minimo_confianza": 5,
+     "promedio_global": "3",
+     "promedio_global_exacto": "3",
+     "promedio_simple": "0",
+     "promedio_simple_exacto": "0",
+     "referencia_inicial": true,
+     "reputacion": "3.00"
+    },
+    "empresa_reputacion": 3.0,
+    "negociaciones_abiertas": 0,
+    "num_postulaciones": 0
+   },
+   {
+    "__modelo__": "<Proyecto:P favorito>",
+    "contratos_activos": 0,
+    "disponibles_anotadas": 3,
+    "empresa_metricas_reputacion": {
+     "cantidad": 0,
+     "minimo_confianza": 5,
+     "promedio_global": "3",
+     "promedio_global_exacto": "3",
+     "promedio_simple": "0",
+     "promedio_simple_exacto": "0",
+     "referencia_inicial": true,
+     "reputacion": "3.00"
+    },
+    "empresa_reputacion": 3.0,
+    "negociaciones_abiertas": 0,
+    "num_postulaciones": 0
+   }
   ],
   "paginas": 1,
   "total": 2
