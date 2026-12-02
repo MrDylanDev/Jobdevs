@@ -1,25 +1,27 @@
 import json
 import logging
 import re
-from decimal import Decimal, InvalidOperation
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required
 from django.core.exceptions import PermissionDenied, ValidationError
-from django.db import transaction
 from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
-from logs.services import registrar_auditoria
-
 from ..models import ContratoDigital
 from ..services import (
+    MENSAJE_CONTRATO_NO_EDITABLE,
     ErrorFirmaContrato,
+    ErrorTerminosContrato,
     activar_contratacion_formal,
+    actualizar_terminos_contrato,
+    contrato_es_editable,
+    expirar_si_vencido,
     firmar_contrato_digital_service,
+    validar_terminos_contrato,
 )
 from ._helpers import (
     _es_htmx,
@@ -113,7 +115,7 @@ def _render_contrato_htmx(
         'mensaje_postulacion_bloques': _parsear_mensaje_postulacion((perfil or {}).get('mensaje_postulacion')),
         'clausulas_items': _parsear_clausulas(contrato.clausulas or ''),
         'rol_contrato': rol_contrato,
-        'puede_editar': rol_contrato == 'empresa' and _contrato_editable(contrato),
+        'puede_editar': rol_contrato == 'empresa' and contrato_es_editable(contrato),
         'puede_firmar': puede_firmar,
         'ya_firmo': ya_firmo,
         'monedas': ContratoDigital.MONEDAS,
@@ -215,7 +217,7 @@ def _serializar_contrato_digital(contrato, rol_contrato):
         'hash_documento': contrato.hash_documento,
         'hash_contrato': contrato.hash_contrato,
         'esta_firmado': contrato.esta_firmado,
-        'puede_editar': rol_contrato == 'empresa' and _contrato_editable(contrato),
+        'puede_editar': rol_contrato == 'empresa' and contrato_es_editable(contrato),
         'puede_firmar': puede_firmar,
         'ya_firmo': ya_firmo,
         'url_firmar': reverse('firmar_contrato_digital', args=[contrato.id]),
@@ -224,14 +226,20 @@ def _serializar_contrato_digital(contrato, rol_contrato):
     }
 
 
-def _contrato_editable(contrato):
-    """Los términos solo se editan mientras no exista ninguna firma ni formalización."""
-    return (
-        contrato.estado in ('borrador', 'pendiente_firma')
-        and not contrato.firmado_empresa
-        and not contrato.firmado_desarrollador
-        and contrato.postulacion.estado == 'en_negociacion'
-    )
+def _respuesta_terminos_error(request, contrato, rol_contrato, errores, *, status, form_values=None):
+    """Responde un error de edición de términos en el formato que pidió el cliente."""
+    mensaje = ' '.join(errores)
+    if _es_xhr(request):
+        return JsonResponse({'status': 'error', 'message': mensaje}, status=status)
+    if _es_htmx(request):
+        extra = {} if form_values is None else {'form_values': form_values}
+        return _render_contrato_htmx(
+            request, contrato, rol_contrato,
+            error_terminos=mensaje, toast=('error', mensaje), **extra,
+        )
+    for error in errores:
+        messages.error(request, error)
+    return redirect('ver_contrato_digital', contrato_id=contrato.id)
 
 
 @login_required
@@ -246,17 +254,7 @@ def ver_contrato_digital(request, contrato_id):
     if rol_contrato is None:
         raise PermissionDenied
 
-    postulacion = contrato.postulacion
-    if (
-        contrato.estado in ('borrador', 'pendiente_firma')
-        and postulacion.estado == 'en_negociacion'
-        and postulacion.fecha_limite_negociacion
-        and postulacion.fecha_limite_negociacion < timezone.now()
-    ):
-        from postulaciones.services import expirar_negociacion
-        expirar_negociacion(postulacion.id)
-        contrato.refresh_from_db()
-        postulacion.refresh_from_db()
+    if expirar_si_vencido(contrato):
         messages.warning(request, "El plazo para formalizar este contrato ha expirado.")
 
     if request.method == 'GET' and _peticion_ajax(request):
@@ -281,107 +279,36 @@ def ver_contrato_digital(request, contrato_id):
     if request.method == 'POST':
         if rol_contrato != 'empresa':
             raise PermissionDenied
-        if not _contrato_editable(contrato):
-            msg = "El contrato ya no puede editarse porque tiene firmas o no está en negociación."
-            if _es_xhr(request):
-                return JsonResponse({'status': 'error', 'message': msg}, status=400)
-            if _es_htmx(request):
-                return _render_contrato_htmx(
-                    request, contrato, rol_contrato,
-                    error_terminos=msg,
-                    toast=('error', msg),
-                )
-            messages.error(request, msg)
-            return redirect('ver_contrato_digital', contrato_id=contrato.id)
+        if not contrato_es_editable(contrato):
+            return _respuesta_terminos_error(
+                request, contrato, rol_contrato, [MENSAJE_CONTRATO_NO_EDITABLE], status=400,
+            )
 
-        errores = []
         try:
-            monto = Decimal(request.POST.get('monto', '').strip().replace(',', '.'))
-            if not monto.is_finite() or monto < 0 or monto >= Decimal('10000000000'):
-                raise InvalidOperation
-            monto = monto.quantize(Decimal('0.01'))
-        except (InvalidOperation, ValueError):
-            errores.append("El monto debe ser un número válido mayor o igual a cero.")
-            monto = None
-
-        moneda = request.POST.get('moneda', '')
-        if moneda not in dict(ContratoDigital.MONEDAS):
-            errores.append("Moneda no válida.")
-        forma_pago = request.POST.get('forma_pago', '')
-        if forma_pago not in dict(ContratoDigital.FORMAS_PAGO):
-            errores.append("Forma de pago no válida.")
-        medio_pago = request.POST.get('medio_pago', '').strip() or contrato.medio_pago or 'transferencia'
-        if medio_pago not in dict(ContratoDigital.MEDIOS_PAGO):
-            errores.append("Medio de pago no válido.")
-
-        if errores:
-            if _es_xhr(request):
-                return JsonResponse({'status': 'error', 'message': ' '.join(errores)}, status=400)
-            if _es_htmx(request):
-                msg_err = ' '.join(errores)
-                return _render_contrato_htmx(
-                    request, contrato, rol_contrato,
-                    error_terminos=msg_err,
-                    form_values={
-                        'monto': request.POST.get('monto', '').strip(),
-                        'moneda': moneda or contrato.moneda,
-                        'forma_pago': forma_pago or contrato.forma_pago,
-                        'medio_pago': medio_pago,
-                        'comentarios_adicionales': request.POST.get('comentarios_adicionales', '').strip(),
-                    },
-                    toast=('error', msg_err),
-                )
-            for e in errores:
-                messages.error(request, e)
-            return redirect('ver_contrato_digital', contrato_id=contrato.id)
-
-        with transaction.atomic():
-            # H-03: bloquear y releer contrato dentro de la transacción para serializar
-            # contra firmas concurrentes y nunca sobrescribir firmas/hashes con estado obsoleto.
-            contrato = (
-                ContratoDigital.objects.select_for_update()
-                .select_related('postulacion__proyecto__empresa', 'postulacion__desarrollador')
-                .get(id=contrato_id)
+            terminos = validar_terminos_contrato(
+                request.POST, medio_pago_actual=contrato.medio_pago,
             )
-            postulacion = contrato.postulacion
-            if (
-                contrato.estado in ('borrador', 'pendiente_firma')
-                and postulacion.estado == 'en_negociacion'
-                and postulacion.fecha_limite_negociacion
-                and postulacion.fecha_limite_negociacion < timezone.now()
-            ):
-                from postulaciones.services import expirar_negociacion
-                expirar_negociacion(postulacion.id)
-                contrato.refresh_from_db()
-                postulacion.refresh_from_db()
-
-            if not _contrato_editable(contrato):
-                msg = "El contrato ya no puede editarse porque tiene firmas o no está en negociación."
-                if _es_xhr(request):
-                    return JsonResponse({'status': 'error', 'message': msg}, status=409)
-                if _es_htmx(request):
-                    return _render_contrato_htmx(
-                        request, contrato, rol_contrato,
-                        error_terminos=msg,
-                        toast=('error', msg),
-                    )
-                messages.error(request, msg)
-                return redirect('ver_contrato_digital', contrato_id=contrato.id)
-
-            contrato.monto = monto
-            contrato.moneda = moneda
-            contrato.forma_pago = forma_pago
-            contrato.medio_pago = medio_pago
-            contrato.comentarios_adicionales = request.POST.get('comentarios_adicionales', '').strip()
-            contrato.save(
-                update_fields=['monto', 'moneda', 'forma_pago', 'medio_pago', 'comentarios_adicionales']
+        except ErrorTerminosContrato as exc:
+            return _respuesta_terminos_error(
+                request, contrato, rol_contrato, exc.errores, status=exc.status,
+                form_values={
+                    'monto': request.POST.get('monto', '').strip(),
+                    'moneda': request.POST.get('moneda', '') or contrato.moneda,
+                    'forma_pago': request.POST.get('forma_pago', '') or contrato.forma_pago,
+                    'medio_pago': request.POST.get('medio_pago', '').strip()
+                    or contrato.medio_pago or 'transferencia',
+                    'comentarios_adicionales': request.POST.get('comentarios_adicionales', '').strip(),
+                },
             )
-            registrar_auditoria(
-                usuario=request.user,
-                accion=f"Actualizó los términos del contrato digital #{contrato.id}",
-                tabla_afectada='contratos_digitales',
-                registro_id=contrato.id,
+
+        try:
+            contrato = actualizar_terminos_contrato(contrato.id, request.user, terminos)
+        except ErrorTerminosContrato as exc:
+            contrato.refresh_from_db()
+            return _respuesta_terminos_error(
+                request, contrato, rol_contrato, exc.errores, status=exc.status,
             )
+
         if _es_xhr(request):
             return JsonResponse({
                 'status': 'ok',
@@ -409,7 +336,7 @@ def ver_contrato_digital(request, contrato_id):
         'perfil_profesional': contrato.obtener_perfil_profesional(),
         'perfil_congelado': contrato.perfil_profesional is not None,
         'rol_contrato': rol_contrato,
-        'puede_editar': rol_contrato == 'empresa' and _contrato_editable(contrato),
+        'puede_editar': rol_contrato == 'empresa' and contrato_es_editable(contrato),
         'puede_firmar': puede_firmar,
         'ya_firmo': ya_firmo,
         'monedas': ContratoDigital.MONEDAS,

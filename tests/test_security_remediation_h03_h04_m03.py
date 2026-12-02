@@ -59,7 +59,7 @@ class TestH03EdicionContratoVsFirmaConcurrente:
             return original_atomic(*args, **kwargs)
 
         url = reverse('ver_contrato_digital', args=[contrato.id])
-        with patch('contrataciones.views.contrato_digital_views.transaction.atomic', side_effect=atomic_con_firma_concurrente):
+        with patch('contrataciones.services.transaction.atomic', side_effect=atomic_con_firma_concurrente):
             resp = auth_client.post(
                 url,
                 {
